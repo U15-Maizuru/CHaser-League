@@ -1,28 +1,39 @@
 # ゲーム規則の重複調査
 
-## 結論
-**ゲーム規則の実装は少なくとも3系統ある**ことを確認した。さらにセルの数値表現が一致しない。単一の `packages/engine` に集約する根拠は十分。
+根拠: `chaser/server.js` (move_player/look/search/put_wall/game_result_check)、`public/javascripts/tutorial_board.js` (get_map_data/move_player/put_wall)、`public/javascripts/python/lib/pyCHaser.local.py` (class Game) を実際に読んで比較した。ブラウザで動かしての検証はまだ。
 
-| 実装 | 場所 | 言語 | セル表現 |
+## 実装の所在
+| 実装 | 場所 | 状態の持ち方 |
+|---|---|---|
+| オンライン対戦 | `chaser/server.js` | グローバル `server_store` を直接変更、同じ関数内で socket emit。マップ上に cool=4/hot=5/重なり=45 を埋め込む |
+| チュートリアル | `public/javascripts/tutorial_board.js` | グローバル `stage_data`。同じ埋め込み方式。ステージクリア条件が別にある |
+| Python練習 | `pyCHaser.local.py` | プレイヤー座標をマップと別管理。外周に壁を足したマップ (サイズ+2) |
+
+ランダムマップ生成も `map_random_gen.js` / `pyCHaser.local.py` / `server.js(create_map)` に分かれている。
+
+## 一致している点 (クライアントに返す値の意味)
+- 9マス/look/search の返り値: 0=空き, 1=敵, 2=ブロックまたは範囲外, 3=アイテム。
+- look = 進行方向に 1〜3 マス先の 3x3 範囲、search = 進行方向に 1〜9 マス先の直線。
+- アイテム取得: score+1、取得マスは空き、**移動元がブロックになる**。
+- put: 隣接マスをブロックにする。範囲外なら何も起きない。
+- 内部のセル数値が server=4/5/45 と Python=1 で違うのは内部表現の違いで、出力には出ない。→ 新 engine ではプレイヤーをグリッドに埋め込まず、座標で別管理する。
+
+## 差がある点 (要決定)
+| 項目 | server.js | pyCHaser.local.py | tutorial_board.js |
 |---|---|---|---|
-| オンライン対戦 | `chaser/server.js` (`move_player`/`look`/`search`/`put_wall`/`game_result_check`) | JS (グローバル状態 `server_store` を直接変更し、同じ関数内で socket emit) | floor=0, block=2, item=3, cool=4, hot=5, 同マス重なり=45 |
-| チュートリアル (ブラウザ) | `public/javascripts/tutorial_board.js` (`move_player`/`look`/`search`/`put_wall`/`cpu`/`stage_result` 等) | JS | 未精査 |
-| Python 練習 (Pyodide) | `public/javascripts/python/lib/pyCHaser.local.py` (`class Game`: `process_walk`/`process_put`/`process_look`/`process_search`/`judge_winner`) | Python | **M_FLOOR=0, M_CHARA=1, M_BLOCK=2, M_ITEM=3** (サーバーと別) |
+| 範囲外へ移動 | 移動せず、その手番側が負け (ブロック衝突) | 外周が壁なのでブロックへの移動と同じ | 即ゲームオーバー |
+| ブロックへ移動 | 負け (ブロック衝突) | 負け (ブロックに埋まる) | 実行を停止するだけで、座標は動かさない |
+| 双方が同時に負け条件 | 引き分け | 最後に判定された側の相手の勝ち (`put_winner`) | — (対戦相手が受動的) |
+| 双方が閉じ込め | 引き分け | 同上 `put_winner` | — |
+| ターン終了時 | **ターン残り0のときはスコア比較を最優先**し、同手番の衝突・閉じ込めは見ない | `is_game_over` 後に `judge_winner`: 先に死亡判定、生存ならスコア | クリア条件は別 |
+| ターンの数え方 | hot の行動後に残りターンを-1 | get_ready の呼び出し回数から算出 | — |
 
-加えて、ランダムマップ生成が `map_random_gen.js` / `pyCHaser.local.py` (`generate_random_map_data`) / `server.js` (`create_map`) に存在する。
+## 決定 (新 engine の仕様)
+- **オンライン対戦 (server.js) を正とする。** 大会で使われる規則で、他の2つは練習用の派生だから。
+- Python練習・チュートリアルも同じ engine を使う。差は engine の差ではなく**モード(終了条件)の差**として表現する。
+- server.js の「ターン0ではスコア比較を最優先」は、意図かどうか不明な挙動だが、規則として**そのまま維持**し、テストで固定する (変えるなら別途ユーザーに確認)。
+- Python練習で「双方死亡は引き分け」に変わる点は、server.js に合わせるので挙動が変わる。**要ユーザー確認事項**として後でまとめて確認する。
 
-## server.js から読み取れた規則 (engine の仕様化の出発点)
-- 移動: 範囲外へは動かず、ターンのみ消費。item(3) を踏むと score+1 し、**元いた側のマスがブロック(2)に変わる**。相手のマスに入ると 45(重なり)。
-- 勝敗 (`game_result_check`, 優先順): ターン0でスコア比較 / 双方が自分のマスに居ない→引き分け(アタック) / 自分が居ない側が負け(ブロック衝突 or アタック) / 四方が壁で閉じ込め→負け、双方なら引き分け。
-- 範囲外は壁(2)として扱う。
-- 時間切れ: 手番側の負け。
-
-## 未確認 (engine 着手前に必ずやる)
-1. `tutorial_board.js` と `pyCHaser.local.py` が server.js と**同一の勝敗・アイテム規則か**。差があれば、どれを正とするか決める (原則: オンライン対戦の server.js を正とし、差は「意図した仕様」か「バグ」かをユーザーに確認)。
-2. `look`/`search`/`put_wall` の返り値のコード体系 (Python 側は変換層を持つ可能性)。
-3. 既存テスト (`board_scan.test.js` ほか) がどこまで規則を固定しているか。
-
-## 方針
-1. `server.js` の規則を、状態を引数/戻り値で受け渡す純粋関数として `packages/engine` に抽出する。
-2. 旧3系統に同じシナリオを流し、結果を比較する「差分テスト」を先に書く。
-3. 差を解消してから、tutorial / Python ブリッジを engine 呼び出しに置き換える (Python は Pyodide から JS の engine を呼ぶ薄い橋渡しにする)。
+## 残り
+1. ブラウザで3系統に同じシナリオを流し、上の表を実測で確認する (差分テスト)。
+2. チュートリアルのステージ固有のクリア条件の洗い出し (`stage_result`)。
