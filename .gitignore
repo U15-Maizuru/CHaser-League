@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+.DS_Store
+*.log
+playwright-report/
+test-results/
+__pycache__/
+*.pyc
