@@ -8,6 +8,7 @@ import { GameBoard } from '../../components/GameBoard';
 import { downloadBlob, exportBlch, importProgramFile, LoadError, loadProgramText } from '../../blockly/files';
 import { generateRunnableCode } from '../../blockly/setup';
 import { useWorkspace } from '../../blockly/useWorkspace';
+import { playClear } from '../../lib/sound';
 import { isCleared, markCleared, readMode, savedProgram } from '../../lib/progress';
 import { loadSettings } from '../../lib/settings';
 import { findStage, toolboxFor } from '../../tutorial/data';
@@ -107,6 +108,7 @@ function StageView({ stage }: { stage: StageDef }) {
         outcome: (o) => {
           setOutcome(o);
           if (o.kind === 'clear') {
+            playClear();
             setOverLimit(over);
             // 目標のブロック数以内でクリアしたときだけ「クリアずみ」にする (旧版と同じ)
             if (!over) {

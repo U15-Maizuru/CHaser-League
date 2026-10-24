@@ -1,4 +1,5 @@
 // 観戦画面 (旧版の /watching)。部屋に入らず、盤面と結果だけを見る。
+import { battleSound } from '../../lib/sound';
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -36,15 +37,20 @@ export function Watch() {
     const detach = attachGameFeed(socket, {
       joined: (j) => setNames({ cool: j.coolName, hot: j.hotName }),
       board: (b, isNew) => {
+        battleSound.ensure();
         setBoard(b);
         if (isNew) setResult(null);
       },
-      result: (r) => setResult(r),
+      result: (r) => {
+        battleSound.finish();
+        setResult(r);
+      },
       error: (m) => setError(m),
     });
     socket.emit(EVENTS.LOOKER_JOIN, `${room}?${token}`);
     return () => {
       cancelled = true;
+      battleSound.stop();
       detach();
       socket.close();
     };

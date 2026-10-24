@@ -1,5 +1,6 @@
 // つくる (Python)。Python でプログラムを書き、ひとりで練習するか、サーバーで対戦する。
 // 書き方は pyCHaser と同じ (main(port, name, host) と while True:)。
+import { battleSound } from '../lib/sound';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
@@ -137,6 +138,7 @@ export function CreatePython() {
   useEffect(
     () => () => {
       programRef.current?.stop();
+      battleSound.stop();
       setPythonConsole(null);
     },
     [],
@@ -152,12 +154,19 @@ export function CreatePython() {
     setResult(null);
     setBoard(null);
     setNotice(null);
+    battleSound.stop();
     setPythonConsole(print);
 
     const events = {
       joined: (j: { coolName: string; hotName: string }) => setNames({ cool: j.coolName, hot: j.hotName }),
-      board: (b: BoardUpdate) => setBoard(b),
-      result: (r: GameResultEvent) => setResult(r),
+      board: (b: BoardUpdate) => {
+        battleSound.ensure();
+        setBoard(b);
+      },
+      result: (r: GameResultEvent) => {
+        battleSound.finish();
+        setResult(r);
+      },
       error: (m: string) => setNotice(m),
     };
 
@@ -200,6 +209,7 @@ export function CreatePython() {
     setRunning(true);
     program.start();
     void program.finished.then(() => {
+      battleSound.quiet();
       cleanup();
       programRef.current = null;
       setRunning(false);

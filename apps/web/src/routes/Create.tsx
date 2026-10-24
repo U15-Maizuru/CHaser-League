@@ -10,6 +10,7 @@ import { useWorkspace } from '../blockly/useWorkspace';
 import { fetchRooms } from '../lib/api';
 import { connectGameSocket } from '../lib/socket';
 import { loadSettings, readLastRun, saveSettings, writeLastRun, type Settings } from '../lib/settings';
+import { battleSound } from '../lib/sound';
 import * as Blockly from 'blockly/core';
 import './Create.css';
 import { changeLang, LANG_LABEL, t, tf, type Lang } from '../i18n';
@@ -67,7 +68,13 @@ export function Create() {
     runnerRef.current?.stop();
   }, []);
 
-  useEffect(() => () => runnerRef.current?.stop(), []);
+  useEffect(
+    () => () => {
+      runnerRef.current?.stop();
+      battleSound.stop();
+    },
+    [],
+  );
 
   const run = useCallback(() => {
     if (!workspace || runnerRef.current) return;
@@ -75,6 +82,7 @@ export function Create() {
     setResult(null);
     setBoard(null);
     setNotice(null);
+    battleSound.stop();
 
     const code = generateRunnableCode(workspace);
     if (settings.autoSave) writeLastRun(JSON.stringify(Blockly.serialization.workspaces.save(workspace)));
@@ -83,8 +91,14 @@ export function Create() {
     socketRef.current = socket;
     const api = new NetGameApi(socket, {
       joined: (j) => setNames({ cool: j.coolName, hot: j.hotName }),
-      board: (b) => setBoard(b),
-      result: (r) => setResult(r),
+      board: (b) => {
+        battleSound.ensure();
+        setBoard(b);
+      },
+      result: (r) => {
+        battleSound.finish();
+        setResult(r);
+      },
       error: (m) => setNotice(m),
     });
     const runner = new ProgramRunner(
@@ -101,6 +115,7 @@ export function Create() {
     setRunning(true);
     runner.start();
     void runner.finished.then(() => {
+      battleSound.quiet();
       api.dispose();
       socket.close();
       socketRef.current = null;

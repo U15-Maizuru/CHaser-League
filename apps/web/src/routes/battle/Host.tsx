@@ -13,6 +13,7 @@ import { fetchRoom, type RoomDetail } from '../../lib/api';
 import { CPU_LEVELS } from '../../lib/rooms';
 import { connectGameSocket } from '../../lib/socket';
 import { loadSettings } from '../../lib/settings';
+import { battleSound } from '../../lib/sound';
 import './battle.css';
 import { t } from '../../i18n';
 
@@ -96,10 +97,12 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
       joined: (j) => setNames({ cool: j.coolName, hot: j.hotName }),
       board: (b) => {
         clearInterval(poll);
+        battleSound.ensure();
         setBoard(b);
         setPhase((p) => (p === 'finished' ? p : 'playing'));
       },
       result: (r) => {
+        battleSound.finish();
         setResult(r);
         setPhase('finished');
         if (keyRef.current) socket.emit(EVENTS.MATCH_END, { room_id: fullId, key: keyRef.current });
@@ -130,6 +133,7 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
 
     return () => {
       clearInterval(poll);
+      battleSound.stop();
       detach();
       socket.off(EVENTS.MATCH_INIT_REC, onInit);
       socket.off(EVENTS.MATCH_START_CHECK_REC, onCheck);

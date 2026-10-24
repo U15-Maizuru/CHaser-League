@@ -10,6 +10,7 @@ const PAGES: { name: string; path: string; ready: string }[] = [
   { name: 'python', path: '/create/python', ready: '.cm-content' },
   { name: 'battle', path: '/battle', ready: '.cards__item' },
   { name: 'maps', path: '/maps', ready: '.egrid' },
+  { name: 'settings', path: '/settings', ready: '.settings__body' },
 ];
 
 for (const p of PAGES) {

@@ -9,6 +9,7 @@ import { PythonProgram, type BoardUpdate } from '@blockly-chaser/runtime';
 import { goalText, instantiateStage, spawnedNow, TutorialGame, type StageDef, type StageOutcome } from '@blockly-chaser/tutorial';
 import { GameBoard } from '../../components/GameBoard';
 import { downloadBlob } from '../../blockly/files';
+import { playClear } from '../../lib/sound';
 import { isCleared, markCleared, savedProgram } from '../../lib/progress';
 import { getPythonHost, pythonSources, setPythonConsole, warmUpPython } from '../../python/host';
 import { PythonEditor } from '../../python/PythonEditor';
@@ -134,6 +135,7 @@ export function StagePythonView({ stage }: { stage: StageDef }) {
         outcome: (o) => {
           setOutcome(o);
           if (o.kind === 'clear') {
+            playClear();
             setOverLimit(tooLong);
             // 目標の行数以内のときだけ「クリアずみ」にする (ブロック版と同じ考え方)
             if (!tooLong) markCleared(stage.id, { mode: 'python', withinLimit: true, program: code });
