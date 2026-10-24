@@ -18,9 +18,9 @@ import {
   type Side,
   type TerrainCode,
   type Verdict,
-  type WinReason,
+  REASON_TEXT,
 } from '@blockly-chaser/engine';
-import { ActionCpu, createStrategy, pickCpuSpec, type CpuSpec, type Strategy } from '@blockly-chaser/cpu';
+import { createCpuPlayer, pickCpuSpec, type CpuPlayer, type CpuSpec } from '@blockly-chaser/cpu';
 import { EVENTS, type BoardEffect } from '@blockly-chaser/protocol';
 import type { RoomDef } from './catalog.js';
 import { config } from './config.js';
@@ -43,13 +43,6 @@ export type ActionKind = 'walk' | 'put' | 'look' | 'search';
 
 const APPLY: Record<ActionKind, (s: GameState, side: Side, dir: Direction) => ActionOutcome> = { walk, put, look, search };
 
-const INFO: Record<WinReason, string> = {
-  score: 'スコアより',
-  attack: 'アタックにより',
-  block: 'ブロック衝突により',
-  trapped: 'ブロック閉じ込めにより',
-};
-
 export const CPU_NAME = 'cpu';
 const CPU_DELAY_MS = 100;
 const START_DELAY_MS = 500;
@@ -61,7 +54,7 @@ interface CpuRuntime {
   turn: Side;
   level: number | string;
   spec?: CpuSpec;
-  brain?: ActionCpu | Strategy;
+  brain?: CpuPlayer;
 }
 
 export interface RoomHooks {
@@ -249,7 +242,7 @@ export class GameRoom {
       effect,
     });
 
-    const result = forced ?? (verdict ? { winner: verdict.winner, info: INFO[verdict.reason] } : null);
+    const result = forced ?? (verdict ? { winner: verdict.winner, info: REASON_TEXT[verdict.reason] } : null);
     if (result) {
       this.out.toRoom(this.id, EVENTS.GAME_RESULT, result);
       this.finish();
@@ -278,46 +271,12 @@ export class GameRoom {
     if (!view) return;
 
     cpu.spec ??= pickCpuSpec(cpu.level);
-    const spec = cpu.spec;
+    cpu.brain ??= createCpuPlayer(cpu.spec);
+    const move = cpu.brain.decide(view);
     const epoch = this.epoch;
-    const later = (kind: ActionKind, dir: Direction, reply?: (seen: SeenCode[]) => void): void => {
-      setTimeout(() => {
-        if (epoch === this.epoch) this.act(side, kind, dir, reply);
-      }, CPU_DELAY_MS);
-    };
-
-    switch (spec.kind) {
-      case 'random': {
-        // 壁でない方向へランダムに動く。動ける方向がなければ動かず上を見る (旧版は未定義の方向へ歩いていた)
-        const open = (
-          [
-            [1, 'top'],
-            [3, 'left'],
-            [5, 'right'],
-            [7, 'bottom'],
-          ] as [number, Direction][]
-        ).filter(([i]) => view[i] !== 2);
-        const pick = open[Math.floor(Math.random() * open.length)];
-        if (pick) later('walk', pick[1]);
-        else later('look', 'top');
-        break;
-      }
-      case 'action': {
-        if (!(cpu.brain instanceof ActionCpu)) cpu.brain = new ActionCpu(spec.params);
-        const d = cpu.brain.decide(view);
-        later(d.type === 'attack' ? 'put' : d.type === 'move' ? 'walk' : 'look', d.dir);
-        break;
-      }
-      case 'strategy': {
-        if (!cpu.brain || cpu.brain instanceof ActionCpu) cpu.brain = createStrategy(spec.profile);
-        const d = (cpu.brain as Strategy).decide(view);
-        if (d.type === 'look') later('look', d.dir, (seen) => d.onResult?.(seen));
-        else later(d.type === 'attack' ? 'put' : 'walk', d.dir);
-        break;
-      }
-      default:
-        // 不正なレベル: 上を見続けるだけ (安全側の動き)
-        later('look', 'top');
-    }
+    setTimeout(() => {
+      if (epoch !== this.epoch) return;
+      this.act(side, move.kind, move.dir, move.onResult ? (seen) => move.onResult!(seen) : undefined);
+    }, CPU_DELAY_MS);
   }
 }

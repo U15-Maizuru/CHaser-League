@@ -77,14 +77,16 @@ async function playUntilResult(s: Socket, side: string, label = 'p'): Promise<{ 
       const view: number[] | undefined = r.rec_data;
       if (!view) return;
       const dirs: [number, string][] = [[1, 'top'], [3, 'left'], [5, 'right'], [7, 'bottom']];
+      // 行ける方向を、右・下を優先して選ぶ
       const open_ = dirs.filter(([i]) => view[i] === 0);
-      s.emit('move_player', (open_[0] ?? dirs[0]!)[1]);
+      const pick = open_.find(([, d]) => d === 'bottom') ?? open_.find(([, d]) => d === 'right') ?? open_[0] ?? dirs[0]!;
+      s.emit('move_player', pick[1]);
     });
-    s.on('new_board', myTurn);
-    s.on('move_rec', () => undefined);
     s.on('update_board', (u) => {
       if (u.effect.p !== side) myTurn();
     });
+    // 呼び出し時点で new_board は受信済み (cool の手番) なので、最初の get_ready は自分で送る
+    myTurn();
   });
 }
 
@@ -98,6 +100,8 @@ describe('参加と対戦', () => {
     expect(await joined).toEqual({ x_size: 5, y_size: 5, cool_name: 'テスト', hot_name: 'cpu' });
     expect((await board).map_data.flat()).toContain(4);
     const result = await playUntilResult(p, 'cool');
+    // 制限時間(10秒)切れではなく、ゲームの規則で決着したことを確かめる
+    expect(result.info).not.toBe('タイムアウトより');
     expect(['cool', 'hot', 'draw']).toContain(result.winner);
     expect(typeof result.info).toBe('string');
   }, 30000);

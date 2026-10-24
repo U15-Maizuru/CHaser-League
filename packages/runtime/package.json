@@ -1,0 +1,17 @@
+{
+  "name": "@blockly-chaser/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": { "typecheck": "tsc --noEmit", "test": "vitest run --passWithNoTests" },
+  "dependencies": {
+    "@blockly-chaser/cpu": "workspace:*",
+    "@blockly-chaser/engine": "workspace:*",
+    "@blockly-chaser/protocol": "workspace:*",
+    "js-interpreter": "^6.0.2",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": { "typescript": "^5.6.0", "vitest": "^2.1.0" }
+}

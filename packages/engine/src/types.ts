@@ -43,3 +43,11 @@ export interface ActionOutcome {
   /** 勝敗が決まったとき */
   verdict: Verdict | null;
 }
+
+/** 決着の理由を表示用の文章にしたもの (旧版の GAME_RESULT の info と同じ) */
+export const REASON_TEXT: Record<WinReason, string> = {
+  score: 'スコアより',
+  attack: 'アタックにより',
+  block: 'ブロック衝突により',
+  trapped: 'ブロック閉じ込めにより',
+};
