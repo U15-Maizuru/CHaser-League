@@ -89,7 +89,7 @@ export function Watch() {
           <div className="result-card" role="status">
             <img src={WIN_IMAGE[result.winner]} alt={WIN_TEXT[result.winner]} />
             <strong>{WIN_TEXT[result.winner]}</strong>
-            <span>{result.info}</span>
+            <span>{t(result.info)}</span>
           </div>
         )}
       </div>

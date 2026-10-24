@@ -21,7 +21,7 @@ export default defineConfig({
   ],
   webServer: {
     // フロントをビルドし、サーバーが配信する本番と同じ構成で起動する
-    command: 'pnpm --filter @blockly-chaser/web build && pnpm --filter @blockly-chaser/server start',
+    command: 'pnpm --filter @blockly-chaser/web build && pnpm --filter @blockly-chaser/desktop build && pnpm --filter @blockly-chaser/server start',
     url: `http://localhost:${PORT}/api/rooms`,
     env: { PORT: String(PORT) },
     reuseExistingServer: !process.env.CI,

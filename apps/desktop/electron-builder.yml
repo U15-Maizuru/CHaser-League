@@ -1,0 +1,25 @@
+appId: Blockly.CHaser
+productName: Blockly CHaser
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/main.cjs
+  - package.json
+# 画面とゲームのデータは、アプリのファイルの外 (resources/) に置く。サーバーがファイルとして読む
+extraResources:
+  - from: ../web/dist
+    to: web
+  - from: ../../data
+    to: data
+    filter: ['**/*']
+win:
+  icon: ../web/public/icons/icon-512.png
+  target:
+    - target: portable
+      arch: [x64]
+mac:
+  icon: ../web/public/icons/icon-512.png
+  target:
+    - target: dmg
+      arch: [universal]

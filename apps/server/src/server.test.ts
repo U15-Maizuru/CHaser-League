@@ -337,3 +337,14 @@ describe('HTTP', () => {
     expect(list.some((r) => r.id === 'vs_001' && !r.cpu)).toBe(true);
   });
 });
+
+describe('起動', () => {
+  it('ポートが使用中なら、エラーで知らせる (デスクトップ版が別のポートを試せる)', async () => {
+    const first = await startServer({ port: 0, catalog: new Catalog() });
+    try {
+      await expect(startServer({ port: first.port, catalog: new Catalog() })).rejects.toMatchObject({ code: 'EADDRINUSE' });
+    } finally {
+      await first.close();
+    }
+  });
+});

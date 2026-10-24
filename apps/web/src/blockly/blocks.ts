@@ -3,6 +3,7 @@
 // 表示文言は Blockly.Msg から引くので、言語を切り替えたら registerChaserBlocks() をもう一度呼ぶ。
 
 import * as Blockly from 'blockly/core';
+import { t } from '../i18n';
 import { loops as loopBlocks } from 'blockly/blocks';
 
 type Opt = [string, string];
@@ -33,10 +34,10 @@ const posOptions = (): Opt[] => [
 const numOptions = (): Opt[] => Array.from({ length: 9 }, (_, i): Opt => [String(i + 1), String(i)]);
 
 const itemOptions = (): Opt[] => [
-  ['アイテム', '3'],
-  ['ブロック', '2'],
-  ['プレイヤー', '1'],
-  ['なにもない', '0'],
+  [t('アイテム'), '3'],
+  [t('ブロック'), '2'],
+  [t('プレイヤー'), '1'],
+  [t('なにもない'), '0'],
 ];
 
 /** サーバーに参加するブロックの「マップ」の選択肢。ルーム一覧を取得したら setRoomOptions で差し替える */
@@ -63,7 +64,7 @@ const define = (type: string, def: Def): void => {
 function actionBlock(type: string, field: string, suffixMsg: string, devVars?: string[]): void {
   define(type, {
     init() {
-      this.appendDummyInput().appendField(new Blockly.FieldDropdown(dirOptions()), field).appendField('方向' + msg(suffixMsg));
+      this.appendDummyInput().appendField(new Blockly.FieldDropdown(dirOptions()), field).appendField(t('方向') + msg(suffixMsg));
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
@@ -95,9 +96,9 @@ function condBlock(type: string, labelMsg: string, positions: () => Opt[], suffi
       this.appendDummyInput()
         .appendField(msg(labelMsg))
         .appendField(new Blockly.FieldDropdown(positions()), 'map_position')
-        .appendField(suffix + msg('MAP_VALUE_INFO') + 'が')
+        .appendField(suffix + msg('MAP_VALUE_INFO') + t('が'))
         .appendField(new Blockly.FieldDropdown(itemOptions()), 'map_item')
-        .appendField('なら');
+        .appendField(t('なら'));
       this.setInputsInline(true);
       this.setOutput(true, 'Boolean');
       this.setColour(COLOUR_COND);
@@ -139,9 +140,9 @@ function condBlockExp(type: string, labelMsg: string, posCheck: string): void {
     init() {
       this.appendDummyInput().appendField(msg(labelMsg));
       this.appendValueInput('map_position').setCheck(posCheck);
-      this.appendDummyInput().appendField(msg('MAP_VALUE_INFO') + 'が');
+      this.appendDummyInput().appendField(msg('MAP_VALUE_INFO') + t('が'));
       this.appendValueInput('map_item').setCheck('Item4');
-      this.appendDummyInput().appendField('なら');
+      this.appendDummyInput().appendField(t('なら'));
       this.setInputsInline(true);
       this.setOutput(true, 'Boolean');
       this.setColour(COLOUR_COND);
@@ -163,7 +164,7 @@ function listBlock(type: string, label: string): void {
 export function registerChaserBlocks(): void {
   define('wait', {
     init() {
-      this.appendDummyInput().appendField(new Blockly.FieldNumber(0, 0, 60, 0.1), 'seconds').appendField('秒　待つ');
+      this.appendDummyInput().appendField(new Blockly.FieldNumber(0, 0, 60, 0.1), 'seconds').appendField(t('秒　待つ'));
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
@@ -174,24 +175,24 @@ export function registerChaserBlocks(): void {
   define('server_join', {
     init() {
       const modeOptions: Opt[] = [
-        ['CPU対戦', 'auto'],
-        ['ユーザー対戦', 'vs'],
+        [t('CPU対戦'), 'auto'],
+        [t('ユーザー対戦'), 'vs'],
       ];
       this.appendDummyInput()
-        .appendField('合言葉')
+        .appendField(t('合言葉'))
         // 合言葉は ASCII のみ (ルームの内部キーに使うため)
         .appendField(new Blockly.FieldTextInput('', (v: string) => (/^[\x00-\x7F]*$/.test(v) ? v : '')), 'room_token')
-        .appendField('で')
+        .appendField(t('で'))
         // 保存済みのプログラムが指す部屋が今の一覧になくても、選択を失わないよう現在値を選択肢に含める
         .appendField(
           new Blockly.FieldDropdown(function (this: Blockly.FieldDropdown): Opt[] {
             const current = this.getValue();
-            const list = roomOptions.length ? roomOptions : [['(読み込み中)', '']] as Opt[];
+            const list = roomOptions.length ? roomOptions : [[t('(読み込み中)'), '']] as Opt[];
             return current && !list.some(([, v]) => v === current) ? [...list, [current, current]] : list;
           }),
           'map_id',
         )
-        .appendField('の')
+        .appendField(t('の'))
         .appendField(new Blockly.FieldDropdown(modeOptions), 'mode')
         .appendField(msg('SERVER_JOIN_BEFORE'))
         .appendField(new Blockly.FieldTextInput(''), 'name')
@@ -222,22 +223,22 @@ export function registerChaserBlocks(): void {
 
   define('random_move', {
     init() {
-      this.appendDummyInput().appendField('ランダムに移動する');
+      this.appendDummyInput().appendField(t('ランダムに移動する'));
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
       this.setColour(COLOUR_ACTION);
-      this.setTooltip('ブロックを避けてランダムに移動する');
+      this.setTooltip(t('ブロックを避けてランダムに移動する'));
     },
   });
 
-  readBlock('get_value', 'MYSELF', posOptions, 'の', 'Number', COLOUR_VALUE);
-  readBlock('get_look_value', 'LOOK_VAL', posOptions, 'の', 'Number', COLOUR_VALUE);
-  readBlock('get_search_value', 'SEARCH_VAL', numOptions, '番目の', 'Number', COLOUR_VALUE);
+  readBlock('get_value', 'MYSELF', posOptions, t('の'), 'Number', COLOUR_VALUE);
+  readBlock('get_look_value', 'LOOK_VAL', posOptions, t('の'), 'Number', COLOUR_VALUE);
+  readBlock('get_search_value', 'SEARCH_VAL', numOptions, t('番目の'), 'Number', COLOUR_VALUE);
   // 旧版は get_value 系の見出しが「自分の」+ 位置 + 「の」+ マス、search だけ「N番目の」+ マス。上の呼び出しで再現している
-  condBlock('if_value', 'MYSELF', posOptions, 'の');
-  condBlock('if_look_value', 'LOOK_VAL', posOptions, 'の');
-  condBlock('if_search_value', 'SEARCH_VAL', numOptions, '番目の');
+  condBlock('if_value', 'MYSELF', posOptions, t('の'));
+  condBlock('if_look_value', 'LOOK_VAL', posOptions, t('の'));
+  condBlock('if_search_value', 'SEARCH_VAL', numOptions, t('番目の'));
 
   define('infinite_loop', {
     init() {
@@ -263,7 +264,7 @@ export function registerChaserBlocks(): void {
   // ---- 発展編 ----
   define('direction4_value', {
     init() {
-      this.appendDummyInput().appendField(new Blockly.FieldDropdown(dirOptions()), 'direction_value').appendField('方向');
+      this.appendDummyInput().appendField(new Blockly.FieldDropdown(dirOptions()), 'direction_value').appendField(t('方向'));
       this.setInputsInline(true);
       this.setOutput(true, 'Direction4');
       this.setColour(COLOUR_ACTION);
@@ -271,7 +272,7 @@ export function registerChaserBlocks(): void {
   });
   define('position9_value', {
     init() {
-      this.appendDummyInput().appendField(new Blockly.FieldDropdown(posOptions()), 'position_value').appendField('の');
+      this.appendDummyInput().appendField(new Blockly.FieldDropdown(posOptions()), 'position_value').appendField(t('の'));
       this.setInputsInline(true);
       this.setOutput(true, 'Position9');
       this.setColour(COLOUR_POS);
@@ -279,7 +280,7 @@ export function registerChaserBlocks(): void {
   });
   define('position9_num_value', {
     init() {
-      this.appendDummyInput().appendField(new Blockly.FieldDropdown(numOptions()), 'position_num_value').appendField('番目の');
+      this.appendDummyInput().appendField(new Blockly.FieldDropdown(numOptions()), 'position_num_value').appendField(t('番目の'));
       this.setInputsInline(true);
       this.setOutput(true, 'Position9_num');
       this.setColour(COLOUR_POS);
@@ -299,9 +300,9 @@ export function registerChaserBlocks(): void {
   actionBlockExp('look_exp', 'look', 'LOOK_MSG', ['look_info']);
   actionBlockExp('search_exp', 'search', 'SEARCH_MSG', ['search_info']);
 
-  listBlock('get_ready_list', '周辺情報リスト');
-  listBlock('look_list', '近隣情報リスト');
-  listBlock('search_list', '遠方情報リスト');
+  listBlock('get_ready_list', t('周辺情報リスト'));
+  listBlock('look_list', t('近隣情報リスト'));
+  listBlock('search_list', t('遠方情報リスト'));
 
   readBlockExp('get_value_exp', 'MYSELF', 'Position9');
   readBlockExp('get_look_value_exp', 'LOOK_VAL', 'Position9');
@@ -316,7 +317,7 @@ export function registerChaserBlocks(): void {
       this.setColour('#FFF9C4');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setTooltip('コードには影響しないコメントブロック');
+      this.setTooltip(t('コードには影響しないコメントブロック'));
     },
   });
 }

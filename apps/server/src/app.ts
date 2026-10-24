@@ -23,7 +23,14 @@ export async function startServer(opt: { port: number; catalog?: Catalog; corsOr
   const game = new GameServer(io, catalog);
   httpServer.on('request', createHttpApp(game));
 
-  await new Promise<void>((resolve) => httpServer.listen(opt.port, resolve));
+  // ポートが使用中などで開けないときは、呼び出し側が別のポートを試せるよう、エラーで知らせる
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once('error', reject);
+    httpServer.listen(opt.port, () => {
+      httpServer.off('error', reject);
+      resolve();
+    });
+  });
   const address = httpServer.address();
   const port = typeof address === 'object' && address ? address.port : opt.port;
 

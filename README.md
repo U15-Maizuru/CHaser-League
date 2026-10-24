@@ -1,10 +1,31 @@
 # Blockly CHaser v3
 
-U15舞鶴プロコン向け Blockly CHaser の再構築版。計画は [docs/rewrite/plan.md](docs/rewrite/plan.md)。
+U15舞鶴プロコン向け Blockly CHaser の再構築版。計画は [docs/rewrite/plan.md](docs/rewrite/plan.md)、進み具合は [docs/rewrite/05-progress.md](docs/rewrite/05-progress.md)。
 
 ## 開発
 ```bash
 pnpm install
 pnpm typecheck
-pnpm test
+pnpm test                      # 単体・統合テスト (e2e を含む。e2e だけなら下)
+pnpm --filter @blockly-chaser/e2e test    # Playwright (デスクトップ / タブレット横 / タブレット縦)。前面で実行すること
 ```
+
+## 起動
+| 使い方 | コマンド | 備考 |
+|---|---|---|
+| 開発 (画面だけ再読み込みが速い) | `pnpm --filter @blockly-chaser/server dev` と `pnpm --filter @blockly-chaser/web dev` | 画面は http://localhost:5173、サーバーは 3000。LAN 内の端末からも開ける |
+| 本番と同じ構成 | `pnpm --filter @blockly-chaser/web build` → `pnpm --filter @blockly-chaser/server start` | サーバーが画面を配信する (http://localhost:3000) |
+| デスクトップ版 (Electron) | `pnpm --filter @blockly-chaser/desktop start` | サーバーと画面を同梱。同じネットワークの端末から接続できる (メニュー「ファイル」→「他の端末から接続するアドレス」) |
+
+## 配布
+```bash
+pnpm --filter @blockly-chaser/desktop dist:win    # Windows (ポータブル版の exe)。apps/desktop/release/ に出る
+pnpm --filter @blockly-chaser/desktop dist:mac    # macOS (dmg)。macOS 上で実行すること
+```
+- 配布版は、画面 (`web/`) とゲームのデータ (`data/`) を `resources/` の下に置き、サーバーが読む。
+- ポートは 3000 を優先し、使用中なら空いているポートを使う (`BLOCKLY_CHASER_PORT` で変更できる)。
+- VS Code の端末などで `ELECTRON_RUN_AS_NODE=1` が設定されていると、Electron がただの Node として動いて起動に失敗する。`pnpm --filter @blockly-chaser/desktop start` はこの変数を外して起動するが、`electron` を直接呼ぶときは自分で外すこと。
+
+## オフライン (PWA)
+- 本番ビルドの画面は Service Worker で、画面のファイルと Python の実行環境 (約 14MB) を保存する。いちど開いたあとは、ネットワークがなくても「まなぶ」と「つくる (ひとりで練習)」が使える。対戦・マップのアップロードにはサーバーが要る。
+- https か localhost でないと、ブラウザは Service Worker を許さない。LAN 内の別の端末から `http://<IP>:3000` で開く場合は、オフライン機能は働かない (通常の利用には影響しない)。

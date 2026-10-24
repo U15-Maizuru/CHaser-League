@@ -59,7 +59,7 @@ export function StageMap() {
           <div className="resume__text">
             <span className="resume__label">{done.size === 0 ? t("始めよう") : t("続きから")}</span>
             <strong>{next.name}</strong>
-            <span className="resume__info">{next.info}</span>
+            <span className="resume__info">{t(next.info)}</span>
           </div>
           <Link className="btn btn--primary btn--big" to={`/learn/${next.id}`}>
             ▶ {done.size === 0 ? t("始める") : t("続ける")}
@@ -148,7 +148,7 @@ function StageCard({ stage, cleared, isNext, selected, onSelect, onStart }: Card
             <span className="stage__badge">{t("次")}</span>
           ) : null}
         </span>
-        <span className="stage__info">{stage.info}</span>
+        <span className="stage__info">{t(stage.info)}</span>
         <span className="stage__goal">
           {stage.variant && <span className="randombadge" title={t("遊ぶたびに場所が変わります")}>🎲 {t("ランダム")}</span>}
           {stage.mode === 'gethart' ? tf('🌻 {n}こ', { n: stage.goalItems }) : t("🧱 HOTにブロック")}
@@ -174,7 +174,7 @@ function Detail({ stage, cleared }: { stage: StageDef; cleared: boolean }) {
       <h2 className="detail__name">
         {stage.name} {cleared && <span className="stage__mark stage__mark--done">✓</span>}
       </h2>
-      <p className="detail__info">{stage.info}</p>
+      <p className="detail__info">{t(stage.info)}</p>
       <MapPreview cells={cells} cool={stage.spon.cool?.length ? null : preview.players.cool} hot={stage.spon.hot?.length ? null : hot} ghosts={ghosts} />
       {stage.variant && (
         <p className="detail__note detail__note--random">

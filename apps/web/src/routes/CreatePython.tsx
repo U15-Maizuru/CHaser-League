@@ -362,7 +362,7 @@ export function CreatePython() {
           {result && (
             <div className={`result result--${result.winner}`} role="status">
               <strong>{RESULT_TEXT[result.winner] ?? result.winner}</strong>
-              <span>{result.info}</span>
+              <span>{t(result.info)}</span>
             </div>
           )}
           <pre className="console" ref={outputRef} aria-label={t("プログラムの出力")} aria-live="polite">

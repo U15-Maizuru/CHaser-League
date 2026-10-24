@@ -22,8 +22,19 @@ const join = (inner: unknown, fields: Record<string, string> = {}) => ({
   inputs: { main_loop_content: { block: { type: 'infinite_loop', inputs: { infinite_loop_content: { block: inner } } } } },
 });
 
+// Python の実行ファイル (環境によって python / python3 / py)。なければ、構文の確認だけを飛ばす
+function findPython(): string | null {
+  for (const cmd of ['python', 'python3', 'py']) {
+    const r = spawnSync(cmd, ['--version'], { encoding: 'utf8' });
+    if (!r.error && r.status === 0) return cmd;
+  }
+  return null;
+}
+const PYTHON = findPython();
+
 function compiles(code: string): { ok: boolean; stderr: string } {
-  const r = spawnSync('python', ['-X', 'utf8', '-I', '-c', 'import sys; compile(sys.stdin.buffer.read().decode("utf-8"), "<gen>", "exec")'], { input: Buffer.from(code, 'utf8') });
+  if (!PYTHON) return { ok: true, stderr: '' };
+  const r = spawnSync(PYTHON, ['-X', 'utf8', '-I', '-c', 'import sys; compile(sys.stdin.buffer.read().decode("utf-8"), "<gen>", "exec")'], { input: Buffer.from(code, 'utf8') });
   return { ok: r.status === 0, stderr: String(r.stderr) };
 }
 

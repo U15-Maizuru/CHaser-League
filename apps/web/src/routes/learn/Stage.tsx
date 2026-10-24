@@ -173,7 +173,7 @@ function StageView({ stage }: { stage: StageDef }) {
           {t("← 一覧")}
         </Link>
         <h1 className="create__title">{stage.name}</h1>
-        <span className="stagepage__info">{stage.info}</span>
+        <span className="stagepage__info">{t(stage.info)}</span>
         <div className="create__actions">
           {running ? (
             <button className="btn btn--danger" onClick={stop}>

@@ -36,6 +36,15 @@ function usedKeys(): Map<string, string> {
   // エンジンが返す「マップのチェック」の文
   const tools = readFileSync(join(SRC, '../../../packages/engine/src/editor-tools.ts'), 'utf8');
   for (const m of tools.matchAll(/message: '([^']+)'/g)) keys.set(m[1]!, 'engine/editor-tools.ts');
+  // ステージの説明 (data/tutorial_stage_data)
+  const dataDir = join(SRC, '../../../data/tutorial_stage_data');
+  for (const f of readdirSync(dataDir).filter((x) => x.endsWith('.json'))) {
+    const info = (JSON.parse(readFileSync(join(dataDir, f), 'utf8')) as { info?: string }).info;
+    if (info) keys.set(info, 'data/' + f);
+  }
+  // 対戦の結果の理由 (通信の約束として日本語の文のまま流れるので、表示のときに訳す)
+  const wire = [join(SRC, '../../../packages/engine/src/types.ts'), join(SRC, '../../../apps/server/src/room.ts'), join(SRC, '../../../apps/server/src/gameServer.ts')];
+  for (const file of wire) for (const m of readFileSync(file, 'utf8').matchAll(/'([^']*より)'/g)) keys.set(m[1]!, file.replace(SRC, ''));
   return keys;
 }
 
