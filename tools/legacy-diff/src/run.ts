@@ -196,7 +196,7 @@ async function playGame(index: number, r: () => number): Promise<string[]> {
 
     const act = randomAction(r, state, side);
     const recP = tryOnce<{ rec_data: number[] }>(sock, REC[act.kind], oobWalk(state, side, act) ? 100 : 1500);
-    const updP = once<UpdateBoard>(other, 'updata_board', 2000).catch(() => null);
+    const updP = once<UpdateBoard>(other, (process.env.UPDATE_EVENT ?? 'updata_board'), 2000).catch(() => null);
     sock.emit(EVENT[act.kind], act.dir);
     const [rec, upd] = await Promise.all([recP, updP]);
     await new Promise((ok) => setTimeout(ok, 40)); // game_result は update_board の直後に届く
