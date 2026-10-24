@@ -14,3 +14,11 @@ createRoot(document.getElementById('root')!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// オフラインでも使えるようにする (本番のビルドだけ。開発サーバーでは、古いファイルが残って紛らわしいので使わない)。
+// https か localhost でないと、ブラウザが Service Worker を許さない。
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined); // 登録できなくても、普通に使える
+  });
+}
