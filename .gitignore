@@ -1,0 +1,16 @@
+node_modules/
+dist/
+release/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+league-data/
+apps/watcher/data/
+playwright-report/
+test-results/
+test-results/
+e2e/test-results/
+__pycache__/
+*.pyc

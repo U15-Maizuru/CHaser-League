@@ -1,0 +1,16 @@
+{
+  "name": "chaser-league",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Blockly CHaser と、Bot を出すと自動で対戦してランキングを出すリーグ (CHaser League)",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "packageManager": "pnpm@11.8.0",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "node scripts/build-web.mjs",
+    "start": "pnpm --filter @league/service start",
+    "package:linux": "node scripts/package-linux.mjs"
+  }
+}
