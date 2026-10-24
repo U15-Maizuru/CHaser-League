@@ -1,0 +1,23 @@
+{
+    "name": "ランダム【密】マップ",
+    "room_id": "auto_003",
+    "map_size_x": 15,
+    "map_size_y": 17,
+    "map_data":[],
+    "auto_block": 12,
+    "auto_point": 85,
+    "auto_symmetry": false,
+    "cool": {
+        "status": false,
+        "turn": false
+    },
+    "hot": {
+        "status": false,
+        "turn": false
+    },
+    "cpu": {
+        "level":4,
+        "turn":"hot"
+    },
+    "turn":200
+}

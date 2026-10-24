@@ -1,0 +1,12 @@
+<xml xmlns="https://developers.google.com/blockly/xml" id="toolbox" style="display: none">
+    
+    <block type="move_player"></block>
+    
+    <block type="controls_repeat_ext">
+        <value name="TIMES">
+          <shadow type="math_number_dropdown">
+            <field name="NUM">1</field>
+          </shadow>
+        </value>
+    </block>
+</xml>

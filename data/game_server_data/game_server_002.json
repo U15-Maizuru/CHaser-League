@@ -1,0 +1,23 @@
+{
+    "name": "対称マップ",
+    "room_id": "auto_002",
+    "map_size_x": 15,
+    "map_size_y": 17,
+    "map_data":[],
+    "auto_block": 24,
+    "auto_point": 35,
+    "auto_symmetry": true,
+    "cool": {
+        "status": false,
+        "turn": false
+    },
+    "hot": {
+        "status": false,
+        "turn": false
+    },
+    "cpu": {
+        "level":1,
+        "turn":"hot"
+    },
+    "turn":100
+}
