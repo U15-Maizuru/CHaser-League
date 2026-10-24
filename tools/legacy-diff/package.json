@@ -1,0 +1,20 @@
+{
+  "name": "@blockly-chaser/legacy-diff",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "diff": "tsx src/run.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "echo skip (要旧版サーバー)"
+  },
+  "dependencies": {
+    "@blockly-chaser/engine": "workspace:*",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}

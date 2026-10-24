@@ -82,6 +82,11 @@ describe('put', () => {
     expect(put(s, 'cool', 'right').verdict).toEqual({ winner: 'cool', reason: 'attack' });
   });
 
+  it('埋めた直後、相手のマスはブロックとして返る (旧版との差分テストで判明)', () => {
+    const s = make([[4, 5, 0]]);
+    expect(put(s, 'cool', 'right').seen).toEqual([2, 2, 2, 2, 0, 2, 2, 2, 2]);
+  });
+
   it('範囲外には置けない (何も起きない)', () => {
     const s = make([[4, 0, 5]]);
     const r = put(s, 'cool', 'left');

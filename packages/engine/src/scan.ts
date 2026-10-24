@@ -5,10 +5,11 @@ export const opponentOf = (side: Side): Side => (side === 'cool' ? 'hot' : 'cool
 /** 1マスをプレイヤーから見た値に分類する。範囲外はブロック扱い */
 export function classifyCell(state: GameState, x: number, y: number, viewer: Side): SeenCode {
   if (x < 0 || x >= state.width || y < 0 || y >= state.height) return Seen.Block;
+  const cell = state.grid[y]![x]!;
+  // ブロックに埋まったプレイヤーは相手から見えない (旧版 server.js は map_data のブロックが敵を上書きする)
+  if (cell === Terrain.Block) return Seen.Block;
   const foe = state.players[opponentOf(viewer)];
   if (!foe.fell && foe.x === x && foe.y === y) return Seen.Enemy;
-  const cell = state.grid[y]![x]!;
-  if (cell === Terrain.Block) return Seen.Block;
   if (cell === Terrain.Item) return Seen.Item;
   return Seen.Floor;
 }
