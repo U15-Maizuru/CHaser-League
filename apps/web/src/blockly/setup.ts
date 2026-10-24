@@ -43,9 +43,10 @@ const theme = Blockly.Theme.defineTheme('chaser', {
   componentStyles: {},
 });
 
-export function createWorkspace(container: HTMLElement, mode: Mode): Blockly.WorkspaceSvg {
+/** toolboxXml を渡すと、モードの既定のツールボックスの代わりに使う (チュートリアルのステージ用) */
+export function createWorkspace(container: HTMLElement, mode: Mode, toolboxXml?: string): Blockly.WorkspaceSvg {
   return Blockly.inject(container, {
-    toolbox: Blockly.utils.xml.textToDom(mode === 'expert' ? expertToolbox : basicToolbox),
+    toolbox: Blockly.utils.xml.textToDom(toolboxXml ?? (mode === 'expert' ? expertToolbox : basicToolbox)),
     theme,
     grid: { spacing: 25, length: 3, colour: '#ccc', snap: true },
     trashcan: true,

@@ -129,6 +129,9 @@ export class ProgramRunner {
       return s as Direction;
     };
 
+    // 周辺情報の変数は、get_ready / look / search をする前から読めるように、全部 0 で始める (旧版と同じ)
+    for (const name of ['map_info', 'look_info', 'search_info']) i.setProperty(scope, name, '000000000');
+
     native('alert', (text: unknown) => {
       this.hooks.print(String(text));
     });

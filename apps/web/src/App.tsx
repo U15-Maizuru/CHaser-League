@@ -1,6 +1,8 @@
 import { NavLink, Route, Routes } from 'react-router';
 import { Home } from './routes/Home';
 import { Create } from './routes/Create';
+import { StageMap } from './routes/learn/StageMap';
+import { StagePage } from './routes/learn/Stage';
 import { Host } from './routes/battle/Host';
 import { Lobby } from './routes/battle/Lobby';
 import { Watch } from './routes/battle/Watch';
@@ -30,7 +32,8 @@ export function App() {
       <main className="main">
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/learn/*" element={<Placeholder title="まなぶ" note="チュートリアル (ステージ地図)" />} />
+          <Route path="/learn" element={<StageMap />} />
+          <Route path="/learn/:stageId" element={<StagePage />} />
           <Route path="/create" element={<Create />} />
           <Route path="/battle" element={<Lobby />} />
           <Route path="/battle/host" element={<Host />} />

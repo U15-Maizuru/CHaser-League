@@ -1,9 +1,18 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    // ゲームのデータ (チュートリアルのステージなど) はリポジトリ直下の data/ にある。画面に同梱して、サーバーなしでも遊べるようにする
+    alias: { '@data': path.resolve(here, '../../data') },
+  },
   server: {
+    fs: { allow: [path.resolve(here, '../..')] },
     host: true, // タブレットなど LAN 内の端末から開発サーバーに接続できるようにする
     proxy: {
       '/api': 'http://localhost:3000',
