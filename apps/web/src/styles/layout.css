@@ -1,0 +1,101 @@
+/* アプリ全体のシェル: 広い画面は左レール、狭い画面 (タブレット縦・スマホ) は下タブ */
+.shell {
+  display: grid;
+  min-height: 100%;
+  grid-template-columns: 88px 1fr;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-2);
+  background: var(--c-surface);
+  border-right: 1px solid var(--c-border);
+}
+
+.nav__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  border-radius: var(--r-1);
+  color: var(--c-text-sub);
+  text-decoration: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.nav__link[aria-current='page'] {
+  background: var(--c-surface-2);
+  color: var(--c-primary);
+}
+
+.nav__icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.main {
+  padding: var(--sp-5);
+  min-width: 0;
+}
+
+.page-title {
+  margin: 0 0 var(--sp-4);
+  font-size: var(--fs-xl);
+}
+
+.tile-grid {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 160px;
+  text-decoration: none;
+}
+
+.tile__icon {
+  font-size: 2.5rem;
+}
+
+.tile__title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.tile__desc {
+  color: var(--c-text-sub);
+}
+
+@media (max-width: 820px) {
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+
+  .nav {
+    order: 2;
+    flex-direction: row;
+    justify-content: space-around;
+    border-right: 0;
+    border-top: 1px solid var(--c-border);
+    padding-bottom: max(var(--sp-2), env(safe-area-inset-bottom));
+  }
+
+  .nav__link {
+    flex: 1;
+    min-height: var(--tap);
+  }
+
+  .main {
+    padding: var(--sp-4);
+  }
+}

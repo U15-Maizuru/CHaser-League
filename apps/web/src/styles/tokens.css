@@ -1,0 +1,62 @@
+/* デザイントークン。色・余白・文字サイズはここだけで決め、各画面では var() で参照する。
+   タッチ前提: 操作できる要素は --tap (44px) 以上にする。 */
+:root {
+  color-scheme: light dark;
+
+  --c-bg: #f6f7fb;
+  --c-surface: #ffffff;
+  --c-surface-2: #eef1f8;
+  --c-text: #1b2033;
+  --c-text-sub: #5a6280;
+  --c-border: #d5daea;
+  --c-primary: #0b5fff;
+  --c-primary-text: #ffffff;
+  --c-focus: #ffb703;
+
+  /* ゲームの陣営色。色だけに頼らず、アイコンや文字でも区別する */
+  --c-cool: #1c8fe3;
+  --c-hot: #e5484d;
+  --c-ok: #1f9d55;
+  --c-warn: #d97706;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  --r-1: 8px;
+  --r-2: 14px;
+
+  --tap: 44px;
+  --fs-body: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.75rem;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --c-bg: #11131c;
+    --c-surface: #1b1f2e;
+    --c-surface-2: #252a3d;
+    --c-text: #eceefa;
+    --c-text-sub: #a3abc9;
+    --c-border: #343a55;
+    --c-primary: #5b8cff;
+    --c-primary-text: #0a0f24;
+  }
+}
+
+:root[data-theme='dark'] {
+  --c-bg: #11131c;
+  --c-surface: #1b1f2e;
+  --c-surface-2: #252a3d;
+  --c-text: #eceefa;
+  --c-text-sub: #a3abc9;
+  --c-border: #343a55;
+  --c-primary: #5b8cff;
+  --c-primary-text: #0a0f24;
+}
