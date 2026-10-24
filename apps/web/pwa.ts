@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 
 /** 大きくて、保存に失敗してもよいもの (Python の実行環境) */
-const OPTIONAL = /^\/pyodide\//;
+const OPTIONAL = /^\/(pyodide|kuromoji)\//;
 
 function walk(dir: string, base = ''): string[] {
   if (!fs.existsSync(dir)) return [];

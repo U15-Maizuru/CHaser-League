@@ -1,11 +1,11 @@
 // ブロック → Python (旧版 public/javascripts/generators/python_chaser.js の移植)。
 // 出力は pyCHaser (lib/pyCHaser.py) を使う、サーバー接続用の Python プログラム。
 // 旧版との違い:
-//   - 日本語の変数名は、旧版は kuroshiro でローマ字にしていたが、Python 3 は日本語の名前をそのまま使えるので、
-//     辞書を持たずに日本語のまま出す (Blockly の標準は日本語を _ に潰して名前が衝突するため、名前の安全化だけ差し替える)。
+//   - 変数名・関数名の 2 バイト文字は、旧版と同じく kuroshiro でローマ字にする (transliterate.ts)。
 
 import * as Blockly from 'blockly/core';
 import { pythonGenerator, Order } from 'blockly/python';
+import { preprocessName, warmNames } from './transliterate';
 
 type Gen = typeof pythonGenerator;
 const forBlock = pythonGenerator.forBlock;
@@ -84,17 +84,6 @@ let registered = false;
 export function registerPythonGenerators(): void {
   if (registered) return;
   registered = true;
-
-  // Python 3 の名前に使える文字 (日本語など) は、そのまま残す。
-  // Blockly の標準は日本語を _E3_81... のように潰すので、Python 用の名前表だけ差し替える (JavaScript 側は変えない)
-  const init = pythonGenerator.init.bind(pythonGenerator);
-  pythonGenerator.init = (workspace: Blockly.Workspace) => {
-    init(workspace);
-    (pythonGenerator.nameDB_ as unknown as { safeName: (name: string) => string }).safeName = (name: string): string => {
-      const safe = (name || 'unnamed').replace(/ /g, '_').replace(/[^\p{L}\p{N}_]/gu, '_');
-      return /^\p{N}/u.test(safe) ? `my_${safe}` : safe;
-    };
-  };
 
   // 旧版は wait(n); と出していたが、pyCHaser に wait はない。標準の time.sleep にする
   forBlock['wait'] = (block, gen: Gen) => {
@@ -215,8 +204,23 @@ export function registerPythonGenerators(): void {
   forBlock['comment_block'] = (block) => `pass  # ${String(block.getFieldValue('COMMENT')).replace(/[\r\n]+/g, ' ')}\n`;
 }
 
-/** ワークスペースを Python のプログラムにする。ブロックが何もなければ空 */
-export function workspaceToPython(workspace: Blockly.Workspace): string {
-  pythonGenerator.STATEMENT_PREFIX = null as unknown as string;
-  return pythonGenerator.workspaceToCode(workspace);
+/**
+ * ワークスペースを Python のプログラムにする。ブロックが何もなければ空。
+ * 変数名・関数名は、日本語などの 2 バイト文字をローマ字にしてから Blockly の名前の安全化 (safeName) に渡す (旧版と同じ)。
+ * 標準のままだと "_EF_BC_92_E5_80_8D" のように 16 進になる。
+ * ローマ字の用意 (辞書の読み込み) を待つので非同期。JavaScript 側の名前には掛けないよう、生成している間だけ差し替える。
+ */
+export async function workspaceToPython(workspace: Blockly.Workspace): Promise<string> {
+  await warmNames(workspace);
+  const proto = Blockly.Names.prototype as unknown as { safeName: (this: unknown, name: string) => string };
+  const original = proto.safeName;
+  proto.safeName = function (this: unknown, name: string): string {
+    return original.call(this, preprocessName(name));
+  };
+  try {
+    pythonGenerator.STATEMENT_PREFIX = null as unknown as string;
+    return pythonGenerator.workspaceToCode(workspace);
+  } finally {
+    proto.safeName = original;
+  }
 }

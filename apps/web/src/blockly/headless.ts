@@ -26,7 +26,7 @@ export async function programFileToPython(file: File, lang: Lang): Promise<strin
   const ws = new Blockly.Workspace();
   try {
     await importProgramFile(file, ws);
-    return workspaceToPython(ws);
+    return await workspaceToPython(ws);
   } finally {
     ws.dispose();
   }

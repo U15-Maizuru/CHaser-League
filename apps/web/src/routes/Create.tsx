@@ -146,9 +146,9 @@ export function Create() {
     [workspace],
   );
 
-  const showPython = () => {
+  const showPython = async () => {
     if (!workspace) return;
-    const code = workspaceToPython(workspace);
+    const code = await workspaceToPython(workspace);
     if (!code.trim()) setNotice(t("ブロックがありません。「CHaser に参加する」ブロックから作ってみよう。"));
     else setPythonCode(code);
   };
@@ -187,7 +187,7 @@ export function Create() {
             {t("読み込み")}
             <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void load(e.target.files?.[0]).then(() => (e.target.value = ''))} />
           </label>
-          <button className="btn" onClick={showPython} disabled={!workspace}>
+          <button className="btn" onClick={() => void showPython()} disabled={!workspace}>
             🐍 {t("Python で見る")}
           </button>
           <button className="btn" onClick={clear} disabled={!workspace || running}>

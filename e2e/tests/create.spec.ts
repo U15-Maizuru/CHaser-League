@@ -147,3 +147,46 @@ test('ブロック → Python: 設定の変換で、保存したファイルを 
   expect(text).toContain("default='E2E'");
   await expect(page.locator('.notice')).toContainText('Python に変換しました');
 });
+
+test('ブロック → Python: 日本語の変数名は、辞書 (kuromoji) でローマ字になる (ブラウザ)', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const withVariable = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: 'server_join',
+          x: 20,
+          y: 20,
+          fields: { room_token: 'e2etest', map_id: 'auto_001', mode: 'auto', name: 'E2E' },
+          inputs: {
+            main_loop_content: {
+              block: {
+                type: 'infinite_loop',
+                inputs: {
+                  infinite_loop_content: { block: { type: 'variables_set', fields: { VAR: { id: 'v1' } }, inputs: { VALUE: { block: { type: 'math_number', fields: { NUM: 3 } } } } } },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+    variables: [{ name: 'てきのかず', id: 'v1' }],
+  };
+  const file = path.join(os.tmpdir(), `blockly-chaser-e2e-var-${testInfo.project.name}.json`);
+  fs.writeFileSync(file, JSON.stringify(withVariable));
+
+  await page.goto('/create');
+  await expect(page.locator('.blocklySvg')).toBeVisible();
+  await page.locator('input[type=file]').setInputFiles(file);
+  await page.getByRole('button', { name: /Python で見る/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Python のコード' })).toBeVisible({ timeout: 60_000 });
+
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Python で編集' }).click();
+  await expect(page).toHaveURL(/\/create\/python$/);
+  const saved = await page.evaluate(() => localStorage.getItem('blockly-chaser.python.code') ?? '');
+  expect(saved).toMatch(/^ +teki_noka_zu = 3$/m);
+  expect(saved).not.toMatch(/_E3_81/); // 16 進の名前にならない
+});
