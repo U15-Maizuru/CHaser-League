@@ -5,5 +5,7 @@ release/
 *.log
 playwright-report/
 test-results/
+test-results/
+e2e/test-results/
 __pycache__/
 *.pyc

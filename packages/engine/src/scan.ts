@@ -68,3 +68,29 @@ export function scanSearch(state: GameState, side: Side, dir: Direction): SeenCo
       return scanCells(state, side, p.x, p.y, LINE, [0]);
   }
 }
+
+/** look / search が見る範囲を、原点からの相対座標で返す (画面で見える範囲を強調するために使う) */
+export function scanRange(kind: 'look' | 'search', dir: Direction): { xs: readonly number[]; ys: readonly number[] } {
+  if (kind === 'look') {
+    switch (dir) {
+      case 'top':
+        return { xs: AROUND, ys: [-3, -2, -1] };
+      case 'bottom':
+        return { xs: AROUND, ys: [1, 2, 3] };
+      case 'left':
+        return { xs: [-3, -2, -1], ys: AROUND };
+      case 'right':
+        return { xs: [1, 2, 3], ys: AROUND };
+    }
+  }
+  switch (dir) {
+    case 'top':
+      return { xs: [0], ys: LINE_NEG };
+    case 'bottom':
+      return { xs: [0], ys: LINE };
+    case 'left':
+      return { xs: LINE_NEG, ys: [0] };
+    case 'right':
+      return { xs: LINE, ys: [0] };
+  }
+}

@@ -1,5 +1,6 @@
 import { NavLink, Route, Routes } from 'react-router';
 import { Home } from './routes/Home';
+import { Create } from './routes/Create';
 import { Placeholder } from './routes/Placeholder';
 
 const NAV = [
@@ -27,7 +28,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/learn/*" element={<Placeholder title="まなぶ" note="チュートリアル (ステージ地図)" />} />
-          <Route path="/create/*" element={<Placeholder title="つくる" note="ブロック基本 / 発展 / Python" />} />
+          <Route path="/create" element={<Create />} />
           <Route path="/battle/*" element={<Placeholder title="たたかう" note="CPU対戦・ルーム参加・観戦" />} />
           <Route path="/maps/*" element={<Placeholder title="マップ" note="マップエディタ・一覧" />} />
           <Route path="*" element={<Placeholder title="ページが見つかりません" />} />

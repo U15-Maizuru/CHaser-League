@@ -1,0 +1,173 @@
+/* つくる画面: 広い画面(PC・タブレット横)は左にエディタ、右に盤面と出力。狭い画面は縦に積む */
+.create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  height: calc(100dvh - 2 * var(--sp-5));
+  min-height: 560px;
+}
+
+.create__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.create__title {
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+
+.create__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+.create__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+  gap: var(--sp-3);
+}
+
+.create__editor {
+  position: relative;
+  min-height: 360px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-2);
+  overflow: hidden;
+  /* ブロックを指でドラッグしてもページがスクロール・ズームされないようにする */
+  touch-action: none;
+}
+
+.create__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.console {
+  flex: 1;
+  min-height: 120px;
+  margin: 0;
+  padding: var(--sp-3);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-1);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  overflow-y: auto;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+
+.seg__btn {
+  min-height: var(--tap);
+  padding: 0 var(--sp-4);
+  border: 0;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.seg__btn[aria-selected='true'] {
+  background: var(--c-primary);
+  color: var(--c-primary-text);
+}
+
+.btn--danger {
+  background: var(--c-hot);
+  border-color: var(--c-hot);
+  color: #fff;
+}
+
+.btn:disabled,
+.seg__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+}
+
+.select {
+  min-height: var(--tap);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-1);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+}
+
+.notice {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-warn);
+  border-radius: var(--r-1);
+  background: color-mix(in srgb, var(--c-warn) 14%, var(--c-surface));
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--sp-3);
+  border-radius: var(--r-1);
+  background: var(--c-surface-2);
+  border: 2px solid var(--c-border);
+}
+
+.result strong {
+  font-size: var(--fs-lg);
+}
+
+.result--cool {
+  border-color: var(--c-cool);
+}
+
+.result--hot {
+  border-color: var(--c-hot);
+}
+
+@media (max-width: 900px) {
+  .create {
+    height: auto;
+  }
+
+  .create__body {
+    grid-template-columns: 1fr;
+  }
+
+  .create__editor {
+    height: 46dvh;
+    min-height: 300px;
+  }
+
+  .create__side {
+    --board-max-h: 38dvh;
+  }
+}

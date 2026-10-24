@@ -1,0 +1,210 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Socket } from 'socket.io-client';
+import { NetGameApi, ProgramRunner, type BoardUpdate, type GameResultEvent } from '@blockly-chaser/runtime';
+import { GameBoard } from '../components/GameBoard';
+import { exportBlch, downloadBlob, importProgramFile, loadProgramText, LoadError } from '../blockly/files';
+import { generateRunnableCode, setRoomsForJoinBlock, type Mode } from '../blockly/setup';
+import { useWorkspace } from '../blockly/useWorkspace';
+import { fetchRooms } from '../lib/api';
+import { connectGameSocket } from '../lib/socket';
+import { loadSettings, readLastRun, saveSettings, writeLastRun, type Settings } from '../lib/settings';
+import * as Blockly from 'blockly/core';
+import './Create.css';
+
+const RESULT_TEXT: Record<string, string> = { cool: 'COOL の勝ち', hot: 'HOT の勝ち', draw: '引き分け' };
+
+export function Create() {
+  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const [mode, setMode] = useState<Mode>('basic');
+  const [roomsReady, setRoomsReady] = useState(false);
+  const [board, setBoard] = useState<BoardUpdate | null>(null);
+  const [names, setNames] = useState<{ cool: string; hot: string }>({ cool: 'COOL', hot: 'HOT' });
+  const [result, setResult] = useState<GameResultEvent | null>(null);
+  const [running, setRunning] = useState(false);
+  const [output, setOutput] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const runnerRef = useRef<ProgramRunner | null>(null);
+  const socketRef = useRef<Socket | null>(null);
+  const outputRef = useRef<HTMLPreElement>(null);
+
+  // 参加ブロックの「マップ」選択肢のために、先にルーム一覧を取得する
+  useEffect(() => {
+    let cancelled = false;
+    fetchRooms()
+      .then((rooms) => {
+        if (!cancelled) setRoomsForJoinBlock(rooms);
+      })
+      .catch(() => setNotice('ルーム一覧を取得できませんでした。サーバーにつながっているか確認してください。'))
+      .finally(() => !cancelled && setRoomsReady(true));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const { containerRef, workspace } = useWorkspace(mode, settings.lang, (ws, fresh) => {
+    // 初めて開いたときだけ、前回実行したプログラムを復元する
+    if (!fresh || !settings.autoSave) return;
+    const last = readLastRun();
+    if (!last) return;
+    try {
+      loadProgramText(last, ws);
+    } catch {
+      /* 壊れた保存データは無視する */
+    }
+  });
+
+  const print = useCallback((text: string) => setOutput((o) => o + (o ? '\n' : '') + text.replace(/^\n+/, '')), []);
+
+  useEffect(() => {
+    outputRef.current?.scrollTo({ top: outputRef.current.scrollHeight });
+  }, [output]);
+
+  const stop = useCallback(() => {
+    runnerRef.current?.stop();
+  }, []);
+
+  useEffect(() => () => runnerRef.current?.stop(), []);
+
+  const run = useCallback(() => {
+    if (!workspace || runnerRef.current) return;
+    setOutput('Program output:\n=================');
+    setResult(null);
+    setBoard(null);
+    setNotice(null);
+
+    const code = generateRunnableCode(workspace);
+    if (settings.autoSave) writeLastRun(JSON.stringify(Blockly.serialization.workspaces.save(workspace)));
+
+    const socket = connectGameSocket();
+    socketRef.current = socket;
+    const api = new NetGameApi(socket, {
+      joined: (j) => setNames({ cool: j.coolName, hot: j.hotName }),
+      board: (b) => setBoard(b),
+      result: (r) => setResult(r),
+      error: (m) => setNotice(m),
+    });
+    const runner = new ProgramRunner(
+      code,
+      api,
+      {
+        print,
+        highlight: (id) => workspace.highlightBlock(id ?? ''),
+        prompt: async (message) => window.prompt(message) ?? '',
+      },
+      { stepMode: settings.slowMode },
+    );
+    runnerRef.current = runner;
+    setRunning(true);
+    runner.start();
+    void runner.finished.then(() => {
+      api.dispose();
+      socket.close();
+      socketRef.current = null;
+      runnerRef.current = null;
+      setRunning(false);
+    });
+  }, [workspace, settings.autoSave, settings.slowMode, print]);
+
+  const save = useCallback(() => {
+    if (!workspace) return;
+    const name = window.prompt('ファイル名を入力してください', 'program');
+    if (name) downloadBlob(exportBlch(workspace), `${name}.blch`, 'application/zip');
+  }, [workspace]);
+
+  const load = useCallback(
+    async (file: File | undefined) => {
+      if (!file || !workspace) return;
+      try {
+        await importProgramFile(file, workspace);
+        setNotice(null);
+      } catch (e) {
+        setNotice(e instanceof LoadError ? e.message : 'ファイルを読み込めませんでした');
+      }
+    },
+    [workspace],
+  );
+
+  const clear = useCallback(() => {
+    if (!workspace) return;
+    const n = workspace.getAllBlocks(false).length;
+    if (n < 2 || window.confirm(`ブロック ${n} 個を すべて消しますか？`)) workspace.clear();
+  }, [workspace]);
+
+  const update = (patch: Partial<Settings>) => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    saveSettings(next);
+  };
+
+  return (
+    <div className="create">
+      <header className="create__bar">
+        <h1 className="create__title">つくる</h1>
+        <div className="seg" role="tablist" aria-label="むずかしさ">
+          {(['basic', 'expert'] as const).map((m) => (
+            <button key={m} role="tab" aria-selected={mode === m} className="seg__btn" onClick={() => !running && setMode(m)} disabled={running}>
+              {m === 'basic' ? '初級' : '上級'}
+            </button>
+          ))}
+        </div>
+        <div className="create__actions">
+          {running ? (
+            <button className="btn btn--danger" onClick={stop}>
+              ■ とめる
+            </button>
+          ) : (
+            <button className="btn btn--primary" onClick={run} disabled={!workspace || !roomsReady}>
+              ▶ じっこう
+            </button>
+          )}
+          <button className="btn" onClick={save} disabled={!workspace}>
+            保存
+          </button>
+          <label className="btn">
+            読み込み
+            <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void load(e.target.files?.[0]).then(() => (e.target.value = ''))} />
+          </label>
+          <button className="btn" onClick={clear} disabled={!workspace || running}>
+            全部消す
+          </button>
+          <label className="check">
+            <input type="checkbox" checked={settings.slowMode} onChange={(e) => update({ slowMode: e.target.checked })} />
+            ゆっくり
+          </label>
+          <select
+            className="select"
+            aria-label="ひょうき"
+            value={settings.lang}
+            onChange={(e) => update({ lang: e.target.value as Settings['lang'] })}
+            disabled={running}
+          >
+            <option value="ja">日本語</option>
+            <option value="ja-k">にほんご</option>
+          </select>
+        </div>
+      </header>
+
+      {notice && (
+        <div className="notice" role="alert">
+          {notice}
+        </div>
+      )}
+
+      <div className="create__body">
+        <div className="create__editor" ref={containerRef} />
+        <aside className="create__side">
+          <GameBoard board={board} coolName={names.cool} hotName={names.hot} />
+          {result && (
+            <div className={`result result--${result.winner}`} role="status">
+              <strong>{RESULT_TEXT[result.winner] ?? result.winner}</strong>
+              <span>{result.info}</span>
+            </div>
+          )}
+          <pre className="console" ref={outputRef} aria-label="プログラムの出力" aria-live="polite">
+            {output}
+          </pre>
+        </aside>
+      </div>
+    </div>
+  );
+}

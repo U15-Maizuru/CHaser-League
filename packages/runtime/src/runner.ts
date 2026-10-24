@@ -1,3 +1,4 @@
+/// <reference path="./js-interpreter.d.ts" />
 // Blockly が生成した JavaScript を JS-Interpreter で1手ずつ実行する (旧版 encode_core.js の ObjInterpreter 相当)。
 // 生成コードは get_ready() / move_player("top") のように同期で書かれているが、通信待ちはここで非同期関数として吸収する。
 // JS-Interpreter を使うのは、停止・ブロックの強調・1ステップ実行・無限ループの打ち切りが確実にできるため。

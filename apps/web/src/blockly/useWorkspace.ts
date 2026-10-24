@@ -1,0 +1,46 @@
+import { useEffect, useRef, useState } from 'react';
+import * as Blockly from 'blockly/core';
+import { createWorkspace, initBlockly, type Lang, type Mode } from './setup';
+
+/**
+ * Blockly のワークスペースを div に作って、画面サイズの変化に追従させる。
+ * mode や lang が変わると作り直すが、置いてあるブロックは引き継ぐ。
+ */
+export function useWorkspace(mode: Mode, lang: Lang, onReady?: (ws: Blockly.WorkspaceSvg, fresh: boolean) => void) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [workspace, setWorkspace] = useState<Blockly.WorkspaceSvg | null>(null);
+  // 作り直すとき(モード・言語の切替)に、ブロックを引き継ぐための退避
+  const carry = useRef<object | null>(null);
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    initBlockly(lang);
+    const ws = createWorkspace(el, mode);
+    const fresh = carry.current === null;
+    if (carry.current) {
+      try {
+        Blockly.serialization.workspaces.load(carry.current, ws);
+      } catch (e) {
+        console.warn('ブロックを引き継げませんでした', e);
+      }
+      carry.current = null;
+    }
+    setWorkspace(ws);
+    readyRef.current?.(ws, fresh);
+
+    const observer = new ResizeObserver(() => Blockly.svgResize(ws));
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      carry.current = Blockly.serialization.workspaces.save(ws);
+      ws.dispose();
+      setWorkspace(null);
+    };
+  }, [mode, lang]);
+
+  return { containerRef, workspace };
+}
