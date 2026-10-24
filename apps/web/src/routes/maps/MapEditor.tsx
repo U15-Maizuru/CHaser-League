@@ -25,6 +25,7 @@ import { MapCanvas, type Brush, type Material } from './MapCanvas';
 import { Palette } from './Palette';
 import { useMapEditor } from './useMapEditor';
 import './maps.css';
+import { t, tf } from '../../i18n';
 
 const ZOOM_STEPS = [1, 1.5, 2, 3, 4];
 
@@ -74,10 +75,10 @@ export function MapEditor() {
   const createRoom = async () => {
     if (!ed.name.trim()) {
       setPanel('settings');
-      return say('マップの なまえを いれてください', true);
+      return say(t("マップの名前を入れてください"), true);
     }
     setBusy(true);
-    say('つくっています…');
+    say(t("作っています…"));
     const res = await uploadMap(payload());
     setBusy(false);
     if (res.ok) void navigate(`/battle?select=${encodeURIComponent(res.room_id)}`);
@@ -95,23 +96,23 @@ export function MapEditor() {
     try {
       json = JSON.parse(await file.text());
     } catch {
-      return say('JSON を よみこめませんでした', true);
+      return say(t("JSON を読み込めませんでした"), true);
     }
     let next: EditorMap;
     if (json?.map && typeof json.map === 'object') next = editorMapFromFile(json.map);
     else if (isLegacyMapJson(json)) next = editorMapFromLegacy(json);
-    else return say('マップの データが みつかりませんでした', true);
+    else return say(t("マップのデータが見つかりませんでした"), true);
     if (typeof json.name === 'string') ed.setName(json.name.slice(0, 30));
     ed.replace(next);
     ed.setSavedId(undefined);
-    say('よみこみました');
+    say(t("読み込みました"));
   };
 
   const saveToMyMaps = () => {
     const n = ed.name.trim() || 'マイマップ';
     ed.setSavedId(saveMap(n, editorMapToFile(ed.map, n), ed.savedId));
     setSaved(listSaved());
-    say(`「${n}」を マイマップに ほぞんしました`);
+    say(tf('「{name}」をマイマップに保存しました', { name: n }));
   };
 
   const openSaved = (m: SavedMap) => {
@@ -119,7 +120,7 @@ export function MapEditor() {
     ed.setName(m.name);
     ed.setSavedId(m.id);
     setPanel(null);
-    say(`「${m.name}」を ひらきました`);
+    say(tf('「{name}」を開きました', { name: m.name }));
   };
 
   const inspector = (
@@ -149,20 +150,20 @@ export function MapEditor() {
       <header className="page__head maps__head">
         <h1 className="page-title">マップ</h1>
         <div className="maps__tools">
-          <button className="btn" onClick={ed.undo} disabled={!ed.canUndo} aria-label="元に戻す">
-            ↶ もどす
+          <button className="btn" onClick={ed.undo} disabled={!ed.canUndo} aria-label={t("元に戻す")}>
+            {t("↶ 戻す")}
           </button>
-          <button className="btn" onClick={ed.redo} disabled={!ed.canRedo} aria-label="やり直す">
-            ↷ やりなおす
+          <button className="btn" onClick={ed.redo} disabled={!ed.canRedo} aria-label={t("やり直す")}>
+            {t("↷ やり直す")}
           </button>
-          <div className="zoom" role="group" aria-label="大きさの表示">
-            <button className="btn" onClick={() => setZoom(ZOOM_STEPS[Math.max(0, zoomIndex - 1)]!)} disabled={zoomIndex <= 0} aria-label="小さくする">
+          <div className="zoom" role="group" aria-label={t("大きさの表示")}>
+            <button className="btn" onClick={() => setZoom(ZOOM_STEPS[Math.max(0, zoomIndex - 1)]!)} disabled={zoomIndex <= 0} aria-label={t("小さくする")}>
               －
             </button>
-            <button className="btn zoom__fit" onClick={() => setZoom(1)} aria-label="ぴったりに もどす">
+            <button className="btn zoom__fit" onClick={() => setZoom(1)} aria-label={t("ぴったりに戻す")}>
               {Math.round(zoom * 100)}%
             </button>
-            <button className="btn" onClick={() => setZoom(ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, zoomIndex + 1)]!)} disabled={zoomIndex >= ZOOM_STEPS.length - 1} aria-label="大きくする">
+            <button className="btn" onClick={() => setZoom(ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, zoomIndex + 1)]!)} disabled={zoomIndex >= ZOOM_STEPS.length - 1} aria-label={t("大きくする")}>
               ＋
             </button>
           </div>
@@ -170,17 +171,17 @@ export function MapEditor() {
         <div className="maps__actions">
           {narrow && (
             <button className="btn" onClick={() => setPanel('settings')}>
-              ⚙ せってい
+              {t("⚙ 設定")}
             </button>
           )}
           <button className="btn" onClick={() => setPanel('mymaps')}>
             📚 マイマップ
           </button>
           <button className="btn" onClick={saveToMyMaps}>
-            💾 ほぞん
+            {t("💾 保存")}
           </button>
           <button className="btn btn--primary" onClick={() => void createRoom()} disabled={busy}>
-            ⚔️ たいせんの へやを つくる
+            {t("⚔️ 対戦の部屋を作る")}
           </button>
         </div>
       </header>
@@ -201,14 +202,14 @@ export function MapEditor() {
       {narrow && <div className="maps__palette maps__palette--bottom">{palette}</div>}
 
       {panel === 'settings' && (
-        <Sheet title="マップの せってい" onClose={() => setPanel(null)}>
+        <Sheet title={t("マップの設定")} onClose={() => setPanel(null)}>
           {inspector}
         </Sheet>
       )}
       {panel === 'mymaps' && (
         <Sheet title="マイマップ" onClose={() => setPanel(null)}>
           {saved.length === 0 ? (
-            <p className="maps__empty">まだ ありません。「ほぞん」を おすと、ここに ならびます。</p>
+            <p className="maps__empty">{t("まだありません。「保存」を押すと、ここに並びます。")}</p>
           ) : (
             <ul className="mymaps">
               {saved.map((m) => (
@@ -221,19 +222,19 @@ export function MapEditor() {
                     </span>
                     <div className="mymaps__actions">
                       <button className="btn btn--primary" onClick={() => openSaved(m)}>
-                        ひらく
+                        {t("開く")}
                       </button>
                       <button
                         className="btn"
                         onClick={() => {
-                          if (window.confirm(`「${m.name}」を けしますか？`)) {
+                          if (window.confirm(tf('「{name}」を消しますか？', { name: m.name }))) {
                             deleteSaved(m.id);
                             if (ed.savedId === m.id) ed.setSavedId(undefined);
                             setSaved(listSaved());
                           }
                         }}
                       >
-                        けす
+                        {t("消す")}
                       </button>
                     </div>
                   </div>
@@ -259,7 +260,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose(): void; c
         <h2 className="sheet__title">{title}</h2>
         <div className="sheet__body">{children}</div>
         <button className="btn" onClick={onClose}>
-          とじる
+          {t("閉じる")}
         </button>
       </div>
     </div>

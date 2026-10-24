@@ -1,8 +1,9 @@
 import { useNavigate } from 'react-router';
+import { t } from '../i18n';
 
 export type CreateMode = 'basic' | 'expert' | 'python';
 
-const LABELS: Record<CreateMode, string> = { basic: '初級', expert: '上級', python: 'Python' };
+const LABELS: Record<CreateMode, string> = { basic: t("初級"), expert: t("上級"), python: 'Python' };
 
 interface Props {
   mode: CreateMode;
@@ -26,7 +27,7 @@ export function ModeTabs({ mode, onChange, disabled }: Props) {
     }
   };
   return (
-    <div className="seg" role="tablist" aria-label="つくりかた">
+    <div className="seg" role="tablist" aria-label={t("作り方")}>
       {(Object.keys(LABELS) as CreateMode[]).map((m) => (
         <button key={m} role="tab" aria-selected={mode === m} className="seg__btn" onClick={() => go(m)} disabled={disabled}>
           {LABELS[m]}

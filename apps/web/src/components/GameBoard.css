@@ -96,3 +96,47 @@
   background: color-mix(in srgb, var(--c-focus) 45%, transparent);
   pointer-events: none;
 }
+
+/* 今回ランダムに決まったマス: ポンと弾んで、輪が広がる */
+.cell--pop {
+  position: relative;
+  z-index: 1;
+  animation: cell-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) 1;
+}
+
+.cell--pop::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 3px solid var(--c-warn);
+  border-radius: 30%;
+  opacity: 0;
+  animation: cell-ring 0.9s ease-out 1;
+}
+
+@keyframes cell-pop {
+  0% {
+    transform: scale(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cell-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell--pop,
+  .cell--pop::after {
+    animation: none;
+  }
+}

@@ -318,3 +318,25 @@
 .chip b {
   font-size: var(--fs-lg);
 }
+
+/* ランダムに配置が決まるステージの札 */
+.randombadge {
+  display: inline-block;
+  margin-right: var(--sp-1);
+  padding: 0 var(--sp-2);
+  border-radius: 999px;
+  background: var(--c-warn);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.detail__note--random {
+  color: var(--c-text);
+}
+
+.chip--random {
+  border-color: var(--c-warn);
+  color: var(--c-warn);
+}

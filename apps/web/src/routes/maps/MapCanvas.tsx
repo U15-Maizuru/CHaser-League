@@ -4,6 +4,7 @@
 
 import { useRef, useState } from 'react';
 import { fillRegion, lineCells, paint, paintCells, rectCells, type EditorMap, type Pos, type Symmetry } from '@blockly-chaser/engine';
+import { t } from '../../i18n';
 
 export type Material = 'floor' | 'block' | 'item' | 'cool' | 'hot';
 export type Brush = 'pen' | 'line' | 'rect' | 'fill' | 'hand';
@@ -122,7 +123,7 @@ export function MapCanvas({ shown, base, material, brush, symmetry, zoom, onDraf
         onKeyDown={onKey}
         onBlur={() => setCursor(null)}
         role="application"
-        aria-label="マップの編集。マスを たっぷ、またはなぞって ぬります。キーボードでは 矢印で マスを えらび、スペースで ぬります"
+        aria-label={t("マップの編集。マスをタップ、またはなぞって塗ります。キーボードでは矢印でマスを選び、スペースで塗ります")}
       >
         {shown.cells.flatMap((row, y) =>
           row.map((v, x) => {

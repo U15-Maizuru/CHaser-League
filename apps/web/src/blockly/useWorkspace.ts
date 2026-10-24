@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Blockly from 'blockly/core';
 import { createWorkspace, initBlockly, type Lang, type Mode } from './setup';
+import { t } from '../i18n';
 
 /**
  * Blockly のワークスペースを div に作って、画面サイズの変化に追従させる。
@@ -24,7 +25,7 @@ export function useWorkspace(mode: Mode, lang: Lang, onReady?: (ws: Blockly.Work
       try {
         Blockly.serialization.workspaces.load(carry.current, ws);
       } catch (e) {
-        console.warn('ブロックを引き継げませんでした', e);
+        console.warn(t("ブロックを引き継げませんでした"), e);
       }
       carry.current = null;
     }

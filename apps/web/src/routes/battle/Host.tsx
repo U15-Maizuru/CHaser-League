@@ -14,13 +14,14 @@ import { CPU_LEVELS } from '../../lib/rooms';
 import { connectGameSocket } from '../../lib/socket';
 import { loadSettings } from '../../lib/settings';
 import './battle.css';
+import { t } from '../../i18n';
 
 type Side = 'cool' | 'hot';
 type Phase = 'connecting' | 'ready' | 'playing' | 'finished' | 'failed';
-const WAITING = '接続待機中';
+const WAITING = t("接続待機中");
 const other = (s: Side): Side => (s === 'cool' ? 'hot' : 'cool');
 const WIN_IMAGE: Record<string, string> = { cool: '/images/coolwin.png', hot: '/images/hotwin.png', draw: '/images/draw.png' };
-const WIN_TEXT: Record<string, string> = { cool: 'COOL の勝ち！', hot: 'HOT の勝ち！', draw: '引き分け' };
+const WIN_TEXT: Record<string, string> = { cool: t("COOL の勝ち！"), hot: t("HOT の勝ち！"), draw: t("引き分け") };
 
 export function Host() {
   const [params] = useSearchParams();
@@ -30,9 +31,9 @@ export function Host() {
   if (!room || !token) {
     return (
       <div className="page battle">
-        <p>対戦する部屋が指定されていません。</p>
+        <p>{t("対戦する部屋が指定されていません。")}</p>
         <Link className="btn" to="/battle">
-          もどる
+          {t("戻る")}
         </Link>
       </div>
     );
@@ -84,7 +85,7 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
   useEffect(() => {
     if (detail === undefined) return;
     if (detail === null) {
-      setFailure('存在しない部屋です');
+      setFailure(t("存在しない部屋です"));
       setPhase('failed');
       return;
     }
@@ -107,7 +108,7 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
     });
     const onInit = (m: { key?: string; error?: string }) => {
       if (m.error || !m.key) {
-        setFailure(m.error ?? '部屋を確保できませんでした');
+        setFailure(m.error ?? t("部屋を確保できませんでした"));
         setPhase('failed');
         return;
       }
@@ -159,10 +160,10 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
     return (
       <div className="page battle">
         <div className="notice" role="alert">
-          {failure ?? '対戦を始められませんでした'}
+          {failure ?? t("対戦を始められませんでした")}
         </div>
         <Link className="btn" to="/battle">
-          もどる
+          {t("戻る")}
         </Link>
       </div>
     );
@@ -171,10 +172,10 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
   return (
     <div className="page battle host">
       <header className="page__head battle__head">
-        <h1 className="page-title">{detail?.name?.replace('room_onetime_', '') ?? '対戦'}</h1>
-        <span className="host__token">あいことば: {token}</span>
+        <h1 className="page-title">{detail?.name?.replace('room_onetime_', '') ?? t("対戦")}</h1>
+        <span className="host__token">{t("合言葉:")} {token}</span>
         <button className="btn" onClick={() => void boardRef.current?.requestFullscreen?.()}>
-          ⛶ 大きくする
+          {t("⛶ 大きくする")}
         </button>
       </header>
 
@@ -209,7 +210,7 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
           {!playingNow && (
             <div className="host__start">
               <button className="btn btn--primary btn--big" disabled={!canStart || phase !== 'ready'} onClick={start}>
-                {canStart ? '▶ ゲームスタート' : '2人そろうのを まっています…'}
+                {canStart ? '▶ ゲームスタート' : t("2人そろうのを待っています…")}
               </button>
             </div>
           )}
@@ -224,10 +225,10 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
             <span>{result.info}</span>
             <div className="result-card__actions">
               <button className="btn btn--primary" onClick={onRematch}>
-                もう一度
+                {t("もう一度")}
               </button>
               <Link className="btn" to="/battle">
-                もどる
+                {t("戻る")}
               </Link>
             </div>
           </div>
@@ -265,7 +266,7 @@ function PlayerSlot({ side, fullId, matchKey, seatedName, released, onRelease }:
     try {
       code = await programFileToCode(file, loadSettings().lang);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'プログラムを読み込めませんでした');
+      setMessage(e instanceof Error ? e.message : t("プログラムを読み込めませんでした"));
       return;
     }
     setFileName(file.name);
@@ -287,7 +288,7 @@ function PlayerSlot({ side, fullId, matchKey, seatedName, released, onRelease }:
     });
   };
 
-  const status = released ? '開放中（ほかの人を まっています）' : running ? 'じっこう中' : seatedName ? '接続ずみ' : 'あいています';
+  const status = released ? t("開放中（ほかの人を待っています）") : running ? t("実行中") : seatedName ? t("接続済み") : t("空いています");
 
   return (
     <section className={`slot slot--${side}${seatedName ? ' slot--seated' : ''}`}>
@@ -304,16 +305,16 @@ function PlayerSlot({ side, fullId, matchKey, seatedName, released, onRelease }:
       <div className="slot__actions">
         {running ? (
           <button className="btn btn--danger" onClick={stop}>
-            ■ とめる
+            {t("■ 止める")}
           </button>
         ) : (
           <label className={`btn btn--primary${!matchKey || released || seatedName ? ' btn--disabled' : ''}`}>
-            📂 プログラムを えらんで じっこう
+            {t("📂 プログラムを選んで実行")}
             <input type="file" accept=".blch,.zip,.json,.xml" hidden disabled={!matchKey || released || !!seatedName} onChange={(e) => void runFile(e.target.files?.[0]).then(() => (e.target.value = ''))} />
           </label>
         )}
         <button className="btn" onClick={onRelease} disabled={!matchKey || released || running || !!seatedName}>
-          🔓 ほかの人に あける
+          {t("🔓 ほかの人に開ける")}
         </button>
       </div>
     </section>

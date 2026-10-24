@@ -1,8 +1,9 @@
 import type { Symmetry } from '@blockly-chaser/engine';
 import type { Brush, Material } from './MapCanvas';
+import { t } from '../../i18n';
 
 const MATERIALS: { id: Material; label: string }[] = [
-  { id: 'floor', label: '床' },
+  { id: 'floor', label: t("床") },
   { id: 'block', label: 'ブロック' },
   { id: 'item', label: 'アイテム' },
   { id: 'cool', label: 'COOL' },
@@ -11,16 +12,16 @@ const MATERIALS: { id: Material; label: string }[] = [
 
 const BRUSHES: { id: Brush; icon: string; label: string }[] = [
   { id: 'pen', icon: '✏️', label: 'ペン' },
-  { id: 'line', icon: '📏', label: '直線' },
-  { id: 'rect', icon: '⬛', label: '四角' },
-  { id: 'fill', icon: '🪣', label: 'ぬりつぶし' },
-  { id: 'hand', icon: '✋', label: '動かす' },
+  { id: 'line', icon: '📏', label: t("直線") },
+  { id: 'rect', icon: '⬛', label: t("四角") },
+  { id: 'fill', icon: '🪣', label: t("塗りつぶし") },
+  { id: 'hand', icon: '✋', label: t("動かす") },
 ];
 
 const SYMMETRIES: { id: Symmetry; icon: string; label: string }[] = [
-  { id: 'none', icon: '▫️', label: '通常' },
+  { id: 'none', icon: '▫️', label: t("通常") },
   { id: 'mirror', icon: '↔️', label: 'ミラー' },
-  { id: 'rotate', icon: '🔄', label: '回転対称' },
+  { id: 'rotate', icon: '🔄', label: t("回転対称") },
 ];
 
 interface Props {
@@ -42,7 +43,7 @@ export function Palette({ material, brush, symmetry, canPan, onMaterial, onBrush
   const single = material === 'cool' || material === 'hot';
   return (
     <div className="palette">
-      <div className="palette__group" role="radiogroup" aria-label="おく もの">
+      <div className="palette__group" role="radiogroup" aria-label={t("置くもの")}>
         {MATERIALS.map((m) => (
           <button key={m.id} role="radio" aria-checked={material === m.id} className={`pbtn${material === m.id ? ' pbtn--on' : ''}`} onClick={() => onMaterial(m.id)}>
             <span className={`pbtn__tile ${tileClass(m.id)}`} aria-hidden="true" />
@@ -50,11 +51,11 @@ export function Palette({ material, brush, symmetry, canPan, onMaterial, onBrush
           </button>
         ))}
       </div>
-      <div className="palette__group" role="radiogroup" aria-label="どうやって おく">
+      <div className="palette__group" role="radiogroup" aria-label={t("どうやって置く")}>
         {BRUSHES.map((b) => {
           const disabled = (b.id === 'hand' && !canPan) || (single && (b.id === 'line' || b.id === 'rect' || b.id === 'fill'));
           return (
-            <button key={b.id} role="radio" aria-checked={brush === b.id} disabled={disabled} className={`pbtn${brush === b.id ? ' pbtn--on' : ''}`} onClick={() => onBrush(b.id)} title={disabled && b.id === 'hand' ? '大きくすると つかえます' : undefined}>
+            <button key={b.id} role="radio" aria-checked={brush === b.id} disabled={disabled} className={`pbtn${brush === b.id ? ' pbtn--on' : ''}`} onClick={() => onBrush(b.id)} title={disabled && b.id === 'hand' ? t("大きくすると使えます") : undefined}>
               <span className="pbtn__icon" aria-hidden="true">
                 {b.icon}
               </span>
@@ -63,7 +64,7 @@ export function Palette({ material, brush, symmetry, canPan, onMaterial, onBrush
           );
         })}
       </div>
-      <div className="palette__group" role="radiogroup" aria-label="たいしょう">
+      <div className="palette__group" role="radiogroup" aria-label={t("対称")}>
         {SYMMETRIES.map((s) => (
           <button key={s.id} role="radio" aria-checked={symmetry === s.id} className={`pbtn${symmetry === s.id ? ' pbtn--on' : ''}`} onClick={() => onSymmetry(s.id)}>
             <span className="pbtn__icon" aria-hidden="true">

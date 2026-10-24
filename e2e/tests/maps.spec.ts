@@ -4,13 +4,13 @@ const cell = (page: Page, x: number, y: number) => page.locator(`.egrid .ecell[d
 
 /** 狭い画面では、設定はシートに入っている。開く (広い画面では何もしない) */
 async function openSettings(page: Page): Promise<void> {
-  const button = page.getByRole('button', { name: /せってい/ });
+  const button = page.getByRole('button', { name: /設定/ });
   if (await button.isVisible()) await button.click();
 }
 
 async function closeSheet(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog');
-  if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'とじる' }).click();
+  if (await dialog.isVisible()) await dialog.getByRole('button', { name: '閉じる' }).click();
 }
 
 async function box(page: Page, x: number, y: number) {
@@ -30,7 +30,7 @@ test('マップを作って、対戦の部屋にできる (ロビーで選ばれ
 
   const name = `e2e-${testInfo.project.name}-${Date.now() % 100000}`;
   await openSettings(page);
-  await page.getByLabel('マップの なまえ').fill(name);
+  await page.getByLabel('マップの名前').fill(name);
   await closeSheet(page);
 
   // ブロックを1マス、COOL と HOT を1つずつ置く
@@ -46,7 +46,7 @@ test('マップを作って、対戦の部屋にできる (ロビーで選ばれ
 
   await page.screenshot({ path: testInfo.outputPath('editor.png') });
 
-  await page.getByRole('button', { name: /たいせんの へやを つくる/ }).click();
+  await page.getByRole('button', { name: /対戦の部屋を作る/ }).click();
   await expect(page).toHaveURL(/\/battle\?select=upload_/);
   await expect(page.getByRole('heading', { name })).toBeVisible();
 });
@@ -94,7 +94,7 @@ test('直線・四角・塗りつぶしの道具が使える', async ({ page }) 
 
   // 塗りつぶし: 空き地を全部アイテムにする。ブロックは変わらない
   await page.getByRole('radio', { name: 'アイテム' }).click();
-  await page.getByRole('radio', { name: 'ぬりつぶし' }).click();
+  await page.getByRole('radio', { name: '塗りつぶし' }).click();
   await cell(page, 14, 16).click();
   await expect(page.locator('.egrid .tile--block')).toHaveCount(13);
   await expect(page.locator('.egrid .tile--item')).toHaveCount(15 * 17 - 13);
@@ -122,28 +122,28 @@ test('マイマップに保存して、あとで開ける', async ({ page }, tes
   await page.goto('/maps');
   const name = `mine-${testInfo.project.name}`;
   await openSettings(page);
-  await page.getByLabel('マップの なまえ').fill(name);
+  await page.getByLabel('マップの名前').fill(name);
   await closeSheet(page);
   await page.getByRole('radio', { name: 'ブロック' }).click();
   await cell(page, 4, 4).click();
-  await page.getByRole('button', { name: /ほぞん/ }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'マイマップに ほぞん' })).toBeVisible();
+  await page.getByRole('button', { name: /保存/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'マイマップに保存' })).toBeVisible();
 
   // 全部消してから、マイマップから開く
   await openSettings(page);
-  await page.getByRole('button', { name: 'ぜんぶ けす' }).click();
+  await page.getByRole('button', { name: '全部消す' }).click();
   await closeSheet(page);
   await expect(page.locator('.egrid .tile--block')).toHaveCount(0);
   await page.getByRole('button', { name: /マイマップ/ }).click();
   await page.getByRole('dialog').getByText(name).waitFor();
-  await page.getByRole('dialog').getByRole('button', { name: 'ひらく' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: '開く' }).first().click();
   await expect(page.locator('.egrid .tile--block')).toHaveCount(1);
 });
 
 test('チェック: アイテムが無いと、教えてくれる', async ({ page }) => {
   await page.goto('/maps');
   await openSettings(page);
-  await expect(page.getByText('アイテムが ひとつも ありません')).toBeVisible();
+  await expect(page.getByText('アイテムが1つもありません')).toBeVisible();
 });
 
 test('拡大すると、手のひらで動かせる。ぴったりに戻すと手のひらは使えない', async ({ page }) => {
@@ -154,15 +154,15 @@ test('拡大すると、手のひらで動かせる。ぴったりに戻すと�
   await expect(hand).toBeEnabled();
   await hand.click();
   await expect(page.locator('.mcanvas--hand')).toBeVisible();
-  await page.getByRole('button', { name: 'ぴったりに もどす' }).click();
+  await page.getByRole('button', { name: 'ぴったりに戻す' }).click();
   await expect(hand).toBeDisabled();
 });
 
 test('不正なマップは、理由つきで断られる', async ({ page }) => {
   await page.goto('/maps');
   await openSettings(page);
-  await page.getByLabel('マップの なまえ').fill('');
+  await page.getByLabel('マップの名前').fill('');
   await closeSheet(page);
-  await page.getByRole('button', { name: /たいせんの へやを つくる/ }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'なまえ' })).toBeVisible();
+  await page.getByRole('button', { name: /対戦の部屋を作る/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: '名前' })).toBeVisible();
 });

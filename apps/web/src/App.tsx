@@ -9,12 +9,13 @@ import { Host } from './routes/battle/Host';
 import { Lobby } from './routes/battle/Lobby';
 import { Watch } from './routes/battle/Watch';
 import { Placeholder } from './routes/Placeholder';
+import { changeLang, currentLang, LANG_LABEL, t, type Lang } from './i18n';
 
 const NAV = [
-  { to: '/', icon: '🏠', label: 'ホーム', end: true },
-  { to: '/learn', icon: '📘', label: 'まなぶ' },
-  { to: '/create', icon: '🧩', label: 'つくる' },
-  { to: '/battle', icon: '⚔️', label: 'たたかう' },
+  { to: '/', icon: '🏠', label: t("ホーム"), end: true },
+  { to: '/learn', icon: '📘', label: t("学ぶ") },
+  { to: '/create', icon: '🧩', label: t("作る") },
+  { to: '/battle', icon: '⚔️', label: t("戦う") },
   { to: '/maps', icon: '🗺️', label: 'マップ' },
 ] as const;
 
@@ -30,6 +31,18 @@ export function App() {
             {n.label}
           </NavLink>
         ))}
+        {/* ことばの切り替え: 押すと、もう一方の言語になる (ページを読み込み直す) */}
+        <button
+          className="nav__link nav__lang"
+          onClick={() => changeLang((currentLang() === 'ja' ? 'ja-k' : 'ja') as Lang)}
+          aria-label={t("表示する言葉を切り替える")}
+          title={t("表示する言葉を切り替える")}
+        >
+          <span className="nav__icon" aria-hidden="true">
+            あ
+          </span>
+          {LANG_LABEL[currentLang() === 'ja' ? 'ja-k' : 'ja']}
+        </button>
       </nav>
       <main className="main">
         <Routes>
@@ -42,7 +55,7 @@ export function App() {
           <Route path="/battle/host" element={<Host />} />
           <Route path="/battle/watch" element={<Watch />} />
           <Route path="/maps" element={<MapEditor />} />
-          <Route path="*" element={<Placeholder title="ページが見つかりません" />} />
+          <Route path="*" element={<Placeholder title={t("ページが見つかりません")} />} />
         </Routes>
       </main>
     </div>

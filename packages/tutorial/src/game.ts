@@ -29,11 +29,11 @@ export type FailReason = 'turns' | 'trapped' | 'out' | 'blocked' | 'order';
 export type StageOutcome = { kind: 'clear' } | { kind: 'fail'; reason: FailReason };
 
 export const FAIL_TEXT: Record<FailReason, string> = {
-  turns: 'ターンを つかいきってしまった',
-  trapped: 'まわりが ブロックで ふさがれて うごけなくなった',
-  out: 'ばんめんの そとに でてしまった',
-  blocked: 'ブロックに ぶつかって とまった',
-  order: '「自分のターンを待つ」ブロックが ひつようです',
+  turns: 'ターンを使い切ってしまった',
+  trapped: '周りがブロックでふさがれて動けなくなった',
+  out: '盤面の外に出てしまった',
+  blocked: 'ブロックにぶつかって止まった',
+  order: '「自分のターンを待つ」ブロックが必要です',
 };
 
 export interface TutorialEvents extends GameEvents {

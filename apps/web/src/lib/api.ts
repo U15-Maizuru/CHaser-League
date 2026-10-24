@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 export interface RoomSummary {
   id: string;
   name: string;
@@ -17,7 +18,7 @@ export interface RoomDetail extends RoomSummary {
 
 export async function fetchRooms(): Promise<RoomSummary[]> {
   const res = await fetch('/api/rooms');
-  if (!res.ok) throw new Error('ルーム一覧を取得できませんでした');
+  if (!res.ok) throw new Error(t("ルーム一覧を取得できませんでした"));
   return res.json();
 }
 

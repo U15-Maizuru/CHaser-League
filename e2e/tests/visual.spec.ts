@@ -5,6 +5,7 @@ const PAGES: { name: string; path: string; ready: string }[] = [
   { name: 'home', path: '/', ready: '.menu-grid' },
   { name: 'learn', path: '/learn', ready: '.stage' },
   { name: 'stage', path: '/learn/tutorial_1', ready: '.blocklySvg' },
+  { name: 'stage-random', path: '/learn/tutorial_14', ready: '.blocklySvg' },
   { name: 'create', path: '/create', ready: '.blocklySvg' },
   { name: 'python', path: '/create/python', ready: '.cm-content' },
   { name: 'battle', path: '/battle', ready: '.cards__item' },
@@ -33,6 +34,15 @@ test('画面: 対戦の主催者 (準備) — はみ出さない', async ({ page
   await expect(page.getByText(/🤖 CPU/)).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: testInfo.outputPath('host.png') });
+  const h = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  expect(h).toBeLessThanOrEqual(1);
+});
+
+test('画面: まなぶの一覧 (ランダム配置のステージを選んだところ) — はみ出さない', async ({ page }, testInfo) => {
+  await page.goto('/learn');
+  await page.getByRole('button', { name: /ステージ 4-1/ }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: testInfo.outputPath('learn-random.png') });
   const h = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   expect(h).toBeLessThanOrEqual(1);
 });

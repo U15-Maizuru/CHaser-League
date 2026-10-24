@@ -34,27 +34,27 @@ function programFile(name: string): string {
 
 test('ロビーでマップをえらぶと、くわしい情報と対戦の設定が出る', async ({ page }) => {
   await page.goto('/battle');
-  await expect(page.getByRole('heading', { name: 'たたかう' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '戦う' })).toBeVisible();
   const first = page.getByRole('option').first();
   await expect(first).toBeVisible();
   await first.click();
-  await expect(page.getByRole('button', { name: /たいせん$/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /みる/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /対戦$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /観る/ })).toBeVisible();
   // CPU 付きのマップなので、CPU対戦とふたりで対戦を切り替えられる
-  await expect(page.getByRole('tab', { name: 'CPUと たいせん' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'ふたりで たいせん' }).click();
-  await expect(page.getByText('それぞれの プログラム')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'CPUと対戦' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'ふたりで対戦' }).click();
+  await expect(page.getByText('それぞれのプログラム')).toBeVisible();
 });
 
 test('CPU対戦: プログラムを座らせて始めると、盤面が進む', async ({ page }, testInfo) => {
   await page.goto('/battle');
   await page.getByRole('option').first().click();
-  await page.getByRole('button', { name: /たいせん$/ }).click();
+  await page.getByRole('button', { name: /対戦$/ }).click();
   await expect(page).toHaveURL(/\/battle\/host\?/);
 
   // 自分は COOL (CPU が HOT)。HOT 側には CPU が座っている
   await expect(page.getByText(/🤖 CPU/)).toBeVisible();
-  const start = page.getByRole('button', { name: /ゲームスタート|まっています/ });
+  const start = page.getByRole('button', { name: /ゲームスタート|待っています/ });
   await expect(start).toBeDisabled();
 
   await page.locator('input[type=file]').setInputFiles(programFile(`cpu-${testInfo.project.name}`));

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { analyzeMap, MAP_SIZE_MAX, MAP_SIZE_MIN, randomEditorMap, TURN_MAX, TURN_MIN, type EditorMap } from '@blockly-chaser/engine';
+import { t, tf } from '../../i18n';
 
 interface Props {
   map: EditorMap;
@@ -35,9 +36,9 @@ export function Inspector({ map, name, onName, onTurns, onReplace, onResize, onL
   return (
     <div className="inspector">
       <section className="inspector__sec">
-        <h2 className="inspector__h">マップの せってい</h2>
+        <h2 className="inspector__h">{t("マップの設定")}</h2>
         <label className="field">
-          マップの なまえ
+          {t("マップの名前")}
           <input className="input" value={name} maxLength={30} onChange={(e) => onName(e.target.value)} placeholder="マイマップ" />
         </label>
         <div className="field-row">
@@ -46,11 +47,11 @@ export function Inspector({ map, name, onName, onTurns, onReplace, onResize, onL
             <input className="input" type="number" min={TURN_MIN} max={TURN_MAX} value={map.turns} onChange={(e) => onTurns(clampInt(e.target.value, TURN_MIN, TURN_MAX, map.turns))} />
           </label>
           <label className="field">
-            よこ
+            {t("横")}
             <input className="input" type="number" min={MAP_SIZE_MIN} max={MAP_SIZE_MAX} value={size.w} onChange={(e) => setSize({ ...size, w: e.target.value })} />
           </label>
           <label className="field">
-            たて
+            {t("縦")}
             <input className="input" type="number" min={MAP_SIZE_MIN} max={MAP_SIZE_MAX} value={size.h} onChange={(e) => setSize({ ...size, h: e.target.value })} />
           </label>
         </div>
@@ -58,7 +59,7 @@ export function Inspector({ map, name, onName, onTurns, onReplace, onResize, onL
           className="btn"
           onClick={() => onResize(clampInt(size.w, MAP_SIZE_MIN, MAP_SIZE_MAX, map.width), clampInt(size.h, MAP_SIZE_MIN, MAP_SIZE_MAX, map.height))}
         >
-          大きさを かえる
+          {t("大きさを変える")}
         </button>
       </section>
 
@@ -73,11 +74,11 @@ export function Inspector({ map, name, onName, onTurns, onReplace, onResize, onL
           </span>
         </p>
         {report.issues.length === 0 ? (
-          <p className="inspector__ok">✓ もんだいは ありません</p>
+          <p className="inspector__ok">{t("✓ 問題はありません")}</p>
         ) : (
-          <ul className="inspector__issues" aria-label="気をつけること">
+          <ul className="inspector__issues" aria-label={t("気をつけること")}>
             {report.issues.map((i) => (
-              <li key={i.message} className={`issue issue--${i.level}`}>
+              <li key={tf(i.message, i.vars)} className={`issue issue--${i.level}`}>
                 {i.level === 'warn' ? '⚠ ' : 'ℹ '}
                 {i.message}
               </li>
@@ -87,7 +88,7 @@ export function Inspector({ map, name, onName, onTurns, onReplace, onResize, onL
       </section>
 
       <section className="inspector__sec">
-        <h2 className="inspector__h">ランダムに つくる</h2>
+        <h2 className="inspector__h">{t("ランダムに作る")}</h2>
         <div className="field-row">
           <label className="field">
             ブロック
@@ -106,7 +107,7 @@ export function Inspector({ map, name, onName, onTurns, onReplace, onResize, onL
             )
           }
         >
-          🎲 ランダムに つくる
+          {t("🎲 ランダムに作る")}
         </button>
       </section>
 
@@ -114,14 +115,14 @@ export function Inspector({ map, name, onName, onTurns, onReplace, onResize, onL
         <h2 className="inspector__h">ファイル</h2>
         <div className="field-row">
           <label className="btn">
-            📂 よみこむ
+            {t("📂 読み込む")}
             <input type="file" accept=".json" hidden onChange={(e) => { onLoadFile(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
           <button className="btn" onClick={onDownload}>
             ⬇ ダウンロード
           </button>
           <button className="btn" onClick={onClear}>
-            ぜんぶ けす
+            {t("全部消す")}
           </button>
         </div>
       </section>

@@ -17,6 +17,7 @@ import { getPythonHost, pythonSources, setPythonConsole, warmUpPython } from '..
 import { PythonEditor } from '../python/PythonEditor';
 import './Create.css';
 import './CreatePython.css';
+import { t, tf } from '../i18n';
 
 const CODE_KEY = 'blockly-chaser.python.code';
 
@@ -58,7 +59,7 @@ function readCode(): string {
   }
 }
 
-const RESULT_TEXT: Record<string, string> = { cool: 'COOL の勝ち', hot: 'HOT の勝ち', draw: '引き分け' };
+const RESULT_TEXT: Record<string, string> = { cool: t("COOL の勝ち"), hot: t("HOT の勝ち"), draw: t("引き分け") };
 
 type Where = 'local' | 'online';
 
@@ -70,7 +71,14 @@ const boardOf = (s: GameState): BoardUpdate => ({
 });
 
 export function CreatePython() {
-  const [code, setCode] = useState(readCode);
+  // コードを外から差し替えたとき (ファイルを開く等) は版番号を進めて、エディタに知らせる
+  const [revision, setRevision] = useState(0);
+  const [code, setCodeState] = useState(readCode);
+  const setCode = setCodeState;
+  const replaceCode = (next: string): void => {
+    setCodeState(next);
+    setRevision((r) => r + 1);
+  };
   const [where, setWhere] = useState<Where>('local');
   const [level, setLevel] = useState(DEFAULT_CPU_LEVEL);
   const [customMap, setCustomMap] = useState<{ name: string; state: () => GameState | null } | null>(null);
@@ -96,7 +104,7 @@ export function CreatePython() {
     let alive = true;
     getPythonHost().ready.then(
       () => alive && setPyReady(true),
-      () => alive && setNotice('Python を読み込めませんでした。ページを開き直してください。'),
+      () => alive && setNotice(t("Python を読み込めませんでした。ページを開き直してください。")),
     );
     return () => {
       alive = false;
@@ -159,13 +167,13 @@ export function CreatePython() {
 
     if (where === 'local') {
       const map = customMap?.state() ?? gameStateFromEditorMap(randomEditorMap({ width: 15, height: 17, turns: 100 }));
-      if (!map) return setNotice('マップに プレイヤーを おく ばしょが ありません');
+      if (!map) return setNotice(t("マップにプレイヤーを置く場所がありません"));
       setNames({ cool: 'あなた', hot: 'CPU' });
       const game = new LocalGame({ state: map, opponent: pickCpuSpec(level), events });
       game.start();
       api = game;
     } else {
-      if (!entry) return setNotice('へやを えらんでください');
+      if (!entry) return setNotice(t("部屋を選んでください"));
       const target = online === 'vs' ? (entry.vsId ?? entry.room.id) : (entry.cpuId ?? entry.room.id);
       const socket = connectGameSocket();
       socketRef.current = socket;
@@ -203,49 +211,49 @@ export function CreatePython() {
     try {
       const json = JSON.parse(await file.text());
       const editor = json?.map && typeof json.map === 'object' ? editorMapFromFile(json.map) : isLegacyMapJson(json) ? editorMapFromLegacy(json) : null;
-      if (!editor) return setNotice('マップの データが みつかりませんでした');
+      if (!editor) return setNotice(t("マップのデータが見つかりませんでした"));
       setCustomMap({ name: typeof json.name === 'string' ? json.name : file.name, state: () => gameStateFromEditorMap(editor) });
       setNotice(null);
     } catch {
-      setNotice('マップを よみこめませんでした');
+      setNotice(t("マップを読み込めませんでした"));
     }
   };
 
   const loadCode = async (file: File | undefined) => {
     if (!file) return;
-    setCode(await file.text());
+    replaceCode(await file.text());
   };
 
   return (
     <div className="page create pycreate">
       <header className="page__head create__bar">
-        <h1 className="create__title">つくる</h1>
+        <h1 className="create__title">{t("作る")}</h1>
         <ModeTabs mode="python" disabled={running} />
         <div className="create__actions">
           {running ? (
             <button className="btn btn--danger" onClick={() => programRef.current?.stop()}>
-              ■ とめる
+              {t("■ 止める")}
             </button>
           ) : (
             <button className="btn btn--primary" onClick={run} disabled={!pyReady}>
-              {pyReady ? '▶ じっこう' : 'Python を じゅんびちゅう…'}
+              {pyReady ? t("▶ 実行") : t("Python を準備中…")}
             </button>
           )}
           <button className="btn" onClick={() => downloadBlob(code, 'player.py', 'text/x-python')}>
-            保存
+            {t("保存")}
           </button>
           <label className="btn">
-            開く
+            {t("開く")}
             <input type="file" accept=".py,text/x-python,text/plain" hidden onChange={(e) => void loadCode(e.target.files?.[0]).then(() => (e.target.value = ''))} />
           </label>
           <button
             className="btn"
             disabled={running}
             onClick={() => {
-              if (window.confirm('コードを さいしょの ひな形に もどしますか？')) setCode(TEMPLATE);
+              if (window.confirm(t("コードを最初のひな形に戻しますか？"))) replaceCode(TEMPLATE);
             }}
           >
-            ひな形に もどす
+            {t("ひな形に戻す")}
           </button>
         </div>
       </header>
@@ -258,27 +266,27 @@ export function CreatePython() {
 
       <div className="page__split create__body">
         <div className="create__editor create__editor--code">
-          <PythonEditor value={code} onChange={setCode} readOnly={running} />
+          <PythonEditor value={code} onChange={setCode} revision={revision} readOnly={running} />
         </div>
 
         <aside className="create__side">
           <details className="card pycreate__setup" open={!running ? undefined : false}>
             <summary className="pycreate__summary">
-              ⚙ せってい: {where === 'local' ? `ひとりで れんしゅう（CPU ${CPU_LEVELS.find((l) => l.value === level)?.label}）` : `サーバーで たいせん（${entry?.room.name ?? 'へや みせってい'}）`}
+              {t("⚙ 設定:")} {where === 'local' ? tf('ひとりで練習（CPU {level}）', { level: CPU_LEVELS.find((l) => l.value === level)?.label ?? '' }) : tf('サーバーで対戦（{room}）', { room: entry?.room.name ?? t('部屋 未設定') })}
             </summary>
-            <div className="seg" role="tablist" aria-label="あそぶ ばしょ">
+            <div className="seg" role="tablist" aria-label={t("遊ぶ場所")}>
               <button className="seg__btn" role="tab" aria-selected={where === 'local'} onClick={() => setWhere('local')} disabled={running}>
-                ひとりで れんしゅう
+                {t("ひとりで練習")}
               </button>
               <button className="seg__btn" role="tab" aria-selected={where === 'online'} onClick={() => setWhere('online')} disabled={running}>
-                サーバーで たいせん
+                {t("サーバーで対戦")}
               </button>
             </div>
 
             {where === 'local' ? (
               <>
                 <label className="pycreate__field">
-                  CPUの つよさ
+                  {t("CPUの強さ")}
                   <select className="select" value={level} onChange={(e) => setLevel(Number(e.target.value))} disabled={running}>
                     {CPU_LEVELS.map((l) => (
                       <option key={l.value} value={l.value}>
@@ -288,14 +296,14 @@ export function CreatePython() {
                   </select>
                 </label>
                 <div className="pycreate__row">
-                  <span>マップ: {customMap ? customMap.name : 'ランダム'}</span>
+                  <span>{t('マップ:')} {customMap ? customMap.name : t('ランダム')}</span>
                   <label className="btn">
-                    マップを よみこむ
+                    {t("マップを読み込む")}
                     <input type="file" accept=".json" hidden onChange={(e) => void loadMap(e.target.files?.[0]).then(() => (e.target.value = ''))} />
                   </label>
                   {customMap && (
                     <button className="btn" onClick={() => setCustomMap(null)} disabled={running}>
-                      ランダムに もどす
+                      {t("ランダムに戻す")}
                     </button>
                   )}
                 </div>
@@ -303,9 +311,9 @@ export function CreatePython() {
             ) : (
               <>
                 <label className="pycreate__field">
-                  へや
+                  {t("部屋")}
                   <select className="select" value={roomId} onChange={(e) => setRoomId(e.target.value)} disabled={running || rooms.length === 0}>
-                    {rooms.length === 0 && <option value="">(サーバーに つながっていません)</option>}
+                    {rooms.length === 0 && <option value="">{t("（サーバーにつながっていません）")}</option>}
                     {rooms.map(({ room }) => (
                       <option key={room.id} value={room.id}>
                         {room.name}
@@ -314,7 +322,7 @@ export function CreatePython() {
                   </select>
                 </label>
                 {entry?.cpuId && entry?.vsId && (
-                  <div className="seg" role="tablist" aria-label="たいせんの しゅるい">
+                  <div className="seg" role="tablist" aria-label={t("対戦の種類")}>
                     <button className="seg__btn" role="tab" aria-selected={online === 'cpu'} onClick={() => setOnline('cpu')} disabled={running}>
                       CPU
                     </button>
@@ -324,11 +332,11 @@ export function CreatePython() {
                   </div>
                 )}
                 <label className="pycreate__field">
-                  あいことば
-                  <input className="input" value={token} onChange={(e) => setToken(e.target.value.replace(/[^\x21-\x7E]/g, ''))} placeholder="(なくてもOK)" disabled={running} />
+                  {t("合言葉")}
+                  <input className="input" value={token} onChange={(e) => setToken(e.target.value.replace(/[^\x21-\x7E]/g, ''))} placeholder={t("（なくてもOK）")} disabled={running} />
                 </label>
                 <label className="pycreate__field">
-                  プレイヤーの なまえ
+                  {t("プレイヤーの名前")}
                   <input className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} maxLength={32} disabled={running} />
                 </label>
               </>
@@ -346,7 +354,7 @@ export function CreatePython() {
               <span>{result.info}</span>
             </div>
           )}
-          <pre className="console" ref={outputRef} aria-label="プログラムの出力" aria-live="polite">
+          <pre className="console" ref={outputRef} aria-label={t("プログラムの出力")} aria-live="polite">
             {output}
           </pre>
         </aside>

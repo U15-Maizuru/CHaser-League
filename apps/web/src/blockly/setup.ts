@@ -6,7 +6,7 @@ import { javascriptGenerator } from 'blockly/javascript';
 import * as BlocklyJa from 'blockly/msg/ja';
 import { registerChaserBlocks, setRoomOptions } from './blocks';
 import { registerJavascriptGenerators } from './generators-js';
-import { MSG_JA, MSG_JA_K } from './messages';
+import { MSG_JA, MSG_JA_K } from '../i18n/blockly';
 import basicToolbox from './toolbox/basic.xml?raw';
 import expertToolbox from './toolbox/expert.xml?raw';
 

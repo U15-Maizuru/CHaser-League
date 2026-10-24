@@ -2,6 +2,7 @@
 // 旧版と同じく、CPU 付きの auto_* とその vs_* 版を1つのマップとして扱い、CPU 版のない vs_* は単独で出す。
 
 import type { RoomSummary } from './api';
+import { t } from '../i18n';
 
 export interface MapEntry {
   /** 一覧に出す名前や大きさの元になるルーム */
@@ -40,11 +41,11 @@ export function groupRooms(rooms: RoomSummary[]): GroupedRooms {
 
 /** CPU の強さ (旧版 chaser/cpu_level_table.js の1〜5段階) */
 export const CPU_LEVELS = [
-  { value: 1, label: 'とてもやさしい' },
-  { value: 2, label: 'やさしい' },
-  { value: 3, label: 'ふつう' },
-  { value: 4, label: 'むずかしい' },
-  { value: 5, label: 'とてもむずかしい' },
+  { value: 1, label: t("とても易しい") },
+  { value: 2, label: t("易しい") },
+  { value: 3, label: t("普通") },
+  { value: 4, label: t("難しい") },
+  { value: 5, label: t("とても難しい") },
 ] as const;
 
 export const DEFAULT_CPU_LEVEL = 3;

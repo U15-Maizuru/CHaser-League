@@ -94,12 +94,16 @@ export function parseStage(raw: RawStage): StageDef {
   };
 }
 
+/** {n} などを埋める文の組み立て。画面側が言語に合わせたものを渡す (既定は日本語のまま埋めるだけ) */
+export type Format = (ja: string, vars?: Record<string, string | number>) => string;
+const plain: Format = (ja, vars = {}) => ja.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+
 /** 画面や設定に出す、クリア条件の説明 */
-export function goalText(stage: StageDef): string[] {
+export function goalText(stage: StageDef, f: Format = plain): string[] {
   const lines: string[] = [];
-  lines.push(stage.mode === 'gethart' ? `アイテムを ${stage.goalItems} 個ゲットしてクリア` : 'HOT に ブロックを置いてクリア');
-  if (stage.blockLimit < 999) lines.push(`プログラムブロックを ${stage.blockLimit} 個以下でクリア`);
-  lines.push(`${stage.turns} ターン以内でクリア`);
+  lines.push(stage.mode === 'gethart' ? f('アイテムを {n} 個ゲットしてクリア', { n: stage.goalItems }) : f('HOT にブロックを置いてクリア'));
+  if (stage.blockLimit < 999) lines.push(f('プログラムブロックを {n} 個以下でクリア', { n: stage.blockLimit }));
+  lines.push(f('{n} ターン以内でクリア', { n: stage.turns }));
   return lines;
 }
 
@@ -163,4 +167,42 @@ export function groupStages(stages: StageDef[]): StageGroup[] {
   return [...groups.keys()]
     .sort(byGroup)
     .map((title) => ({ title, stages: groups.get(title)!.sort(byStage) }));
+}
+
+export interface SpawnMark {
+  x: number;
+  y: number;
+  kind: 'item' | 'block' | 'cool' | 'hot';
+}
+
+/** 配置が変わるステージで、「ここに出るかもしれない」場所の全部 (重なりなし)。固定のステージでは空 */
+export function spawnCandidates(stage: StageDef): SpawnMark[] {
+  if (!stage.variant) return [];
+  const seen = new Set<string>();
+  const out: SpawnMark[] = [];
+  const add = (x: number, y: number, kind: SpawnMark['kind']): void => {
+    const key = `${kind}:${x},${y}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push({ x, y, kind });
+    }
+  };
+  // アイテム・ブロックの位置は [行, 列]
+  for (const set of stage.spon.item ?? []) for (const [row, col] of set) add(col, row, 'item');
+  for (const set of stage.spon.block ?? []) for (const [row, col] of set) add(col, row, 'block');
+  for (const p of stage.spon.cool ?? []) add(p.x, p.y, 'cool');
+  for (const p of stage.spon.hot ?? []) add(p.x, p.y, 'hot');
+  return out;
+}
+
+/** instantiateStage で、今回ランダムに決まった場所 (盤面に「ポン」と出すのに使う) */
+export function spawnedNow(stage: StageDef, state: GameState): { x: number; y: number }[] {
+  if (!stage.variant) return [];
+  const out: { x: number; y: number }[] = [];
+  for (let y = 0; y < state.grid.length; y++) {
+    for (let x = 0; x < state.grid[y]!.length; x++) if (state.grid[y]![x] !== stage.cells[y]?.[x]) out.push({ x, y });
+  }
+  if (stage.spon.cool?.length) out.push({ x: state.players.cool.x, y: state.players.cool.y });
+  if (stage.spon.hot?.length && !state.players.hot.fell) out.push({ x: state.players.hot.x, y: state.players.hot.y });
+  return out;
 }

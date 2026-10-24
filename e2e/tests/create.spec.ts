@@ -33,7 +33,7 @@ const PROGRAM = {
 test('ホーム → つくる: ブロックを読み込んで実行し、盤面が動く', async ({ page }, testInfo) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Blockly CHaser' })).toBeVisible();
-  await page.getByRole('link', { name: /つくる/ }).first().click();
+  await page.getByRole('link', { name: /作る/ }).first().click();
   await expect(page).toHaveURL(/\/create$/);
 
   // Blockly が表示される
@@ -48,8 +48,8 @@ test('ホーム → つくる: ブロックを読み込んで実行し、盤面�
   await page.screenshot({ path: testInfo.outputPath('before-run.png') });
 
   // 実行すると、盤面が出てターンが減っていく
-  await page.getByRole('button', { name: /じっこう/ }).click();
-  await expect(page.getByRole('button', { name: /とめる/ })).toBeVisible();
+  await page.getByRole('button', { name: /実行/ }).click();
+  await expect(page.getByRole('button', { name: /止める/ })).toBeVisible();
   const turns = page.locator('.turns b');
   await expect(turns).toBeVisible({ timeout: 15_000 });
   const first = Number(await turns.textContent());
@@ -58,8 +58,8 @@ test('ホーム → つくる: ブロックを読み込んで実行し、盤面�
   await page.screenshot({ path: testInfo.outputPath('running.png') });
 
   // 止めると実行ボタンに戻る
-  await page.getByRole('button', { name: /とめる/ }).click();
-  await expect(page.getByRole('button', { name: /じっこう/ })).toBeVisible();
+  await page.getByRole('button', { name: /止める/ }).click();
+  await expect(page.getByRole('button', { name: /実行/ })).toBeVisible();
   await expect(page.locator('.console')).toContainText('Stop Program');
 });
 

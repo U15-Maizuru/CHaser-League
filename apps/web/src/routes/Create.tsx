@@ -12,8 +12,9 @@ import { connectGameSocket } from '../lib/socket';
 import { loadSettings, readLastRun, saveSettings, writeLastRun, type Settings } from '../lib/settings';
 import * as Blockly from 'blockly/core';
 import './Create.css';
+import { changeLang, LANG_LABEL, t, tf, type Lang } from '../i18n';
 
-const RESULT_TEXT: Record<string, string> = { cool: 'COOL の勝ち', hot: 'HOT の勝ち', draw: '引き分け' };
+const RESULT_TEXT: Record<string, string> = { cool: t("COOL の勝ち"), hot: t("HOT の勝ち"), draw: t("引き分け") };
 
 export function Create() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
@@ -37,7 +38,7 @@ export function Create() {
       .then((rooms) => {
         if (!cancelled) setRoomsForJoinBlock(rooms);
       })
-      .catch(() => setNotice('ルーム一覧を取得できませんでした。サーバーにつながっているか確認してください。'))
+      .catch(() => setNotice(t("ルーム一覧を取得できませんでした。サーバーにつながっているか確認してください。")))
       .finally(() => !cancelled && setRoomsReady(true));
     return () => {
       cancelled = true;
@@ -110,7 +111,7 @@ export function Create() {
 
   const save = useCallback(() => {
     if (!workspace) return;
-    const name = window.prompt('ファイル名を入力してください', 'program');
+    const name = window.prompt(t("ファイル名を入力してください"), 'program');
     if (name) downloadBlob(exportBlch(workspace), `${name}.blch`, 'application/zip');
   }, [workspace]);
 
@@ -121,7 +122,7 @@ export function Create() {
         await importProgramFile(file, workspace);
         setNotice(null);
       } catch (e) {
-        setNotice(e instanceof LoadError ? e.message : 'ファイルを読み込めませんでした');
+        setNotice(e instanceof LoadError ? e.message : t("ファイルを読み込めませんでした"));
       }
     },
     [workspace],
@@ -130,7 +131,7 @@ export function Create() {
   const clear = useCallback(() => {
     if (!workspace) return;
     const n = workspace.getAllBlocks(false).length;
-    if (n < 2 || window.confirm(`ブロック ${n} 個を すべて消しますか？`)) workspace.clear();
+    if (n < 2 || window.confirm(tf('ブロック {n} 個をすべて消しますか？', { n }))) workspace.clear();
   }, [workspace]);
 
   const update = (patch: Partial<Settings>) => {
@@ -142,41 +143,44 @@ export function Create() {
   return (
     <div className="page create">
       <header className="page__head create__bar">
-        <h1 className="create__title">つくる</h1>
+        <h1 className="create__title">{t("作る")}</h1>
         <ModeTabs mode={mode} onChange={(m) => m !== 'python' && !running && setMode(m)} disabled={running} />
         <div className="create__actions">
           {running ? (
             <button className="btn btn--danger" onClick={stop}>
-              ■ とめる
+              {t("■ 止める")}
             </button>
           ) : (
             <button className="btn btn--primary" onClick={run} disabled={!workspace || !roomsReady}>
-              ▶ じっこう
+              {t("▶ 実行")}
             </button>
           )}
           <button className="btn" onClick={save} disabled={!workspace}>
-            保存
+            {t("保存")}
           </button>
           <label className="btn">
-            読み込み
+            {t("読み込み")}
             <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void load(e.target.files?.[0]).then(() => (e.target.value = ''))} />
           </label>
           <button className="btn" onClick={clear} disabled={!workspace || running}>
-            全部消す
+            {t("全部消す")}
           </button>
           <label className="check">
             <input type="checkbox" checked={settings.slowMode} onChange={(e) => update({ slowMode: e.target.checked })} />
-            ゆっくり
+            {t('ゆっくり')}
           </label>
           <select
             className="select"
-            aria-label="ひょうき"
+            aria-label={t("表記")}
             value={settings.lang}
-            onChange={(e) => update({ lang: e.target.value as Settings['lang'] })}
+            onChange={(e) => {
+              update({ lang: e.target.value as Settings['lang'] });
+              changeLang(e.target.value as Lang);
+            }}
             disabled={running}
           >
-            <option value="ja">日本語</option>
-            <option value="ja-k">にほんご</option>
+            <option value="ja">{LANG_LABEL.ja}</option>
+            <option value="ja-k">{LANG_LABEL['ja-k']}</option>
           </select>
         </div>
       </header>
@@ -199,7 +203,7 @@ export function Create() {
               <span>{result.info}</span>
             </div>
           )}
-          <pre className="console" ref={outputRef} aria-label="プログラムの出力" aria-live="polite">
+          <pre className="console" ref={outputRef} aria-label={t("プログラムの出力")} aria-live="polite">
             {output}
           </pre>
         </aside>

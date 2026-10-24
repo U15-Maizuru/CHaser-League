@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { scanRange, type Direction, type Side } from '@blockly-chaser/engine';
 import type { BoardUpdate } from '@blockly-chaser/runtime';
 import './GameBoard.css';
+import { t, tf } from '../i18n';
 
 // 盤面の数値は旧版と同じ: 0=床 2=ブロック 3=アイテム 4=cool 5=hot 45=重なり
 const COOL = 4;
@@ -14,6 +15,10 @@ interface Props {
   hotName?: string;
   /** 自分がどちら側か (名前を強調する) */
   me?: Side;
+  /** 今回ランダムに決まったマス (「ポン」と弾ませて目立たせる)。値を入れ替えるたびにもう一度弾む */
+  pop?: { x: number; y: number }[];
+  /** pop をやり直すための番号 (アニメーションを最初から再生する) */
+  popKey?: number;
 }
 
 function findPlayer(map: number[][], side: Side): { x: number; y: number } | null {
@@ -44,13 +49,14 @@ const KIND: Record<number, string> = { 2: 'block', 3: 'item', [COOL]: 'cool', [H
  * 盤面。置かれた場所の空いている大きさに収まる大きさになる (置き場所の高さが決まっていること)。
  * 上にスコアとのこりターンを固定で出し、その下の領域に盤面を最大の大きさで出す。
  */
-export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me }: Props) {
+export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me, pop, popKey }: Props) {
+  const popSet = useMemo(() => new Set((pop ?? []).map((p) => `${p.x},${p.y}`)), [pop]);
   const seen = useMemo(() => (board ? seenCells(board) : new Set<string>()), [board]);
   if (!board) {
     return (
       <div className="board-wrap">
         <div className="board-area">
-          <div className="board board--empty">ゲームを はじめると ここに ばんめんが でます</div>
+          <div className="board board--empty">{t("ゲームを始めると、ここに盤面が出ます")}</div>
         </div>
       </div>
     );
@@ -67,8 +73,8 @@ export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me }: Pro
           {coolName}
           <b>{board.coolScore}</b>
         </span>
-        <span className="turns" aria-label={`のこり ${board.turnsLeft} ターン`}>
-          のこり <b>{board.turnsLeft}</b>
+        <span className="turns" aria-label={tf('残り {n} ターン', { n: board.turnsLeft })}>
+          {t("残り")} <b>{board.turnsLeft}</b>
         </span>
         <span className={`score score--hot${me === 'hot' ? ' score--me' : ''}`}>
           <b>{board.hotScore}</b>
@@ -83,11 +89,11 @@ export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me }: Pro
           className="board"
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))`, aspectRatio: `${cols} / ${rows.length}`, ['--ratio' as string]: cols / rows.length }}
           role="img"
-          aria-label={`${cols}かける${rows.length}の ばんめん。COOL ${board.coolScore}てん、HOT ${board.hotScore}てん`}
+          aria-label={tf('{w}×{h}の盤面。COOL {c}点、HOT {h2}点', { w: cols, h: rows.length, c: board.coolScore, h2: board.hotScore })}
         >
           {rows.flatMap((row, y) =>
             row.map((v, x) => (
-              <div key={`${x},${y}`} className={`cell tile tile--${KIND[v] ?? 'floor'}${(x + y) % 2 ? ' tile--alt' : ''}${seen.has(`${x},${y}`) ? ' cell--seen' : ''}`} />
+              <div key={popSet.has(`${x},${y}`) ? `${x},${y}:${popKey ?? 0}` : `${x},${y}`} className={`cell tile tile--${KIND[v] ?? 'floor'}${(x + y) % 2 ? ' tile--alt' : ''}${seen.has(`${x},${y}`) ? ' cell--seen' : ''}${popSet.has(`${x},${y}`) ? ' cell--pop' : ''}`} />
             )),
           )}
         </div>

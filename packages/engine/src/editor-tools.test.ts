@@ -66,8 +66,8 @@ describe('塗りつぶし', () => {
 describe('マップのチェック', () => {
   it('アイテムが無い・位置が未定、を教える', () => {
     const r = analyzeMap(createEmptyMap(8, 8, 50));
-    expect(r.issues.some((i) => i.message.includes('アイテムが ひとつも'))).toBe(true);
-    expect(r.issues.some((i) => i.message.includes('いちが きまっていません'))).toBe(true);
+    expect(r.issues.some((i) => i.message.includes('アイテムが1つも'))).toBe(true);
+    expect(r.issues.some((i) => i.message.includes('位置が決まっていません'))).toBe(true);
   });
 
   it('ブロックで囲まれて届かないアイテムを数える', () => {
@@ -76,13 +76,13 @@ describe('マップのチェック', () => {
     m = paint(m, 4, 4, 'item');
     const r = analyzeMap(m);
     expect(r.unreachableItems).toBe(1);
-    expect(r.issues.some((i) => i.level === 'warn' && i.message.includes('とどかない'))).toBe(true);
+    expect(r.issues.some((i) => i.level === 'warn' && i.message.includes('届かない'))).toBe(true);
   });
 
   it('COOL と HOT がブロックで分かれていることを教える', () => {
     let m = paint(paint(createEmptyMap(8, 8, 50), 0, 0, 'cool'), 7, 7, 'hot');
     for (let y = 0; y < 8; y++) m = paint(m, 4, y, 'block');
-    expect(analyzeMap(m).issues.some((i) => i.message.includes('わかれています'))).toBe(true);
+    expect(analyzeMap(m).issues.some((i) => i.message.includes('分かれています'))).toBe(true);
   });
 
   it('ランダム生成したマップには、警告が出ない', () => {

@@ -4,16 +4,19 @@ import { bracketMatching, defaultHighlightStyle, indentOnInput, syntaxHighlighti
 import { python } from '@codemirror/lang-python';
 import { EditorState } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+import { t } from '../i18n';
 
 interface Props {
   value: string;
   onChange(value: string): void;
+  /** 外から中身を差し替えたいとき (ファイルを開く等) に増やす。打ち込んだ文字は、この番号が変わらない限り差し替えない */
+  revision?: number;
   readOnly?: boolean;
   label?: string;
 }
 
 /** Python のエディタ (CodeMirror 6)。指で操作しやすいよう、文字を大きめにしている */
-export function PythonEditor({ value, onChange, readOnly = false, label = 'Python のコード' }: Props) {
+export function PythonEditor({ value, onChange, revision = 0, readOnly = false, label = t("Python のコード") }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -40,7 +43,8 @@ export function PythonEditor({ value, onChange, readOnly = false, label = 'Pytho
           EditorState.readOnly.of(readOnly),
           EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) onChangeRef.current(u.state.doc.toString());
+            if (!u.docChanged) return;
+            onChangeRef.current(u.state.doc.toString());
           }),
           EditorView.theme({
             '&': { height: '100%', fontSize: '16px', backgroundColor: 'var(--c-surface)', color: 'var(--c-text)' },
@@ -60,10 +64,16 @@ export function PythonEditor({ value, onChange, readOnly = false, label = 'Pytho
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readOnly, label]);
 
+  // 外からの差し替えは、版番号が変わったときだけ。React の値は打鍵より遅れて届くので、値の違いだけで差し替えると打った文字が消える
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const seenRevision = useRef(revision);
   useEffect(() => {
+    if (seenRevision.current === revision) return;
+    seenRevision.current = revision;
     const v = view.current;
-    if (v && v.state.doc.toString() !== value) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } });
-  }, [value]);
+    if (v) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: valueRef.current } });
+  }, [revision]);
 
   return <div className="pyeditor" ref={host} />;
 }

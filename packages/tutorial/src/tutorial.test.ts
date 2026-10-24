@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GameEnded, ProgramRunner } from '@blockly-chaser/runtime';
-import { goalText, groupStages, instantiateStage, parseStage, TutorialGame, type StageDef, type StageOutcome } from './index.js';
+import { goalText, groupStages, instantiateStage, parseStage, spawnCandidates, spawnedNow, TutorialGame, type StageDef, type StageOutcome } from './index.js';
 
 const DATA = path.resolve(import.meta.dirname, '../../../data');
 const stages: StageDef[] = fs
@@ -170,5 +170,40 @@ describe('TutorialGame', () => {
     runner.start();
     await runner.finished;
     expect(outcomes).toEqual([{ kind: 'clear' }]);
+  });
+});
+
+describe('ランダムに配置が決まるステージ', () => {
+  const variants = stages.filter((s) => s.variant);
+
+  it('配置が変わるステージは12個ある (旧版のデータ)', () => {
+    expect(variants).toHaveLength(12);
+  });
+
+  it('候補の場所は、固定のステージでは空', () => {
+    for (const s of stages.filter((x) => !x.variant)) expect(spawnCandidates(s)).toEqual([]);
+  });
+
+  it('ステージ 4-1: アイテムの候補は4か所で、決まった場所はその中にある', () => {
+    const s = byId('tutorial_14');
+    const cands = spawnCandidates(s).filter((c) => c.kind === 'item');
+    expect(cands).toHaveLength(4);
+    for (let i = 0; i < 4; i++) {
+      const state = instantiateStage(s, () => i / 4);
+      const now = spawnedNow(s, state);
+      expect(now).toHaveLength(1);
+      expect(cands.some((c) => c.x === now[0]!.x && c.y === now[0]!.y)).toBe(true);
+    }
+  });
+
+  it('どの配置が決まっても、決まった場所はかならず候補に含まれる', () => {
+    for (const s of variants) {
+      const cands = new Set(spawnCandidates(s).map((c) => c.x + ',' + c.y));
+      for (const r of [0, 0.3, 0.6, 0.99]) {
+        const now = spawnedNow(s, instantiateStage(s, () => r));
+        expect(now.length).toBeGreaterThan(0);
+        for (const p of now) expect(cands.has(p.x + ',' + p.y)).toBe(true);
+      }
+    }
   });
 });

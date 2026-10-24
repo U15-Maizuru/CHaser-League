@@ -5,6 +5,7 @@
 
 import * as Blockly from 'blockly/core';
 import { unzipSync, zipSync } from 'fflate';
+import { t } from '../i18n';
 
 export const APP_VERSION = '3.0.0-alpha.0';
 
@@ -37,12 +38,12 @@ export async function importProgramFile(file: File, ws: Blockly.Workspace): Prom
     } else {
       const unzipped = unzipSync(new Uint8Array(await file.arrayBuffer()));
       const program = unzipped['program.json'];
-      if (!program) throw new LoadError('program.json が ZIP 内に見つかりませんでした');
+      if (!program) throw new LoadError(t("program.json が ZIP の中に見つかりませんでした"));
       loadJson(new TextDecoder('utf-8').decode(program), ws);
     }
   } catch (e) {
     if (e instanceof LoadError) throw e;
-    throw new LoadError('ファイルを読み込めませんでした');
+    throw new LoadError(t("ファイルを読み込めませんでした"));
   }
 }
 

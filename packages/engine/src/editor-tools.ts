@@ -99,7 +99,9 @@ export function fillRegion(map: EditorMap, x: number, y: number, tool: 'floor' |
 export interface MapIssue {
   /** warn: 直したほうがよい / info: 知っておくとよい */
   level: 'warn' | 'info';
+  /** 日本語の文。{n} などの穴は vars で埋める (画面側が言語に合わせて訳せるように分けてある) */
   message: string;
+  vars?: Record<string, string | number>;
 }
 
 export interface MapReport {
@@ -132,9 +134,9 @@ export function analyzeMap(map: EditorMap): MapReport {
 
   if (!map.cool || !map.hot) {
     const who = [!map.cool && 'COOL', !map.hot && 'HOT'].filter(Boolean).join(' と ');
-    issues.push({ level: 'info', message: `${who} の いちが きまっていません。たいせんの たびに ランダムに おかれます。` });
+    issues.push({ level: 'info', message: '{who} の位置が決まっていません。対戦のたびにランダムに置かれます。', vars: { who } });
   }
-  if (items === 0) issues.push({ level: 'warn', message: 'アイテムが ひとつも ありません。' });
+  if (items === 0) issues.push({ level: 'warn', message: 'アイテムが1つもありません。' });
 
   let unreachable = 0;
   const fromCool = map.cool ? reachableFrom(map, map.cool) : null;
@@ -145,11 +147,11 @@ export function analyzeMap(map: EditorMap): MapReport {
         if (map.cells[y]![x] === Terrain.Item && !(fromCool?.[y]![x] || fromHot?.[y]![x])) unreachable++;
       }
     }
-    if (unreachable > 0) issues.push({ level: 'warn', message: `ブロックで かこまれて、とどかない アイテムが ${unreachable} こ あります。` });
+    if (unreachable > 0) issues.push({ level: 'warn', message: 'ブロックで囲まれて、届かないアイテムが {n} 個あります。', vars: { n: unreachable } });
   }
   if (map.cool && map.hot && fromCool && !fromCool[map.hot.y]![map.hot.x]) {
-    issues.push({ level: 'info', message: 'COOL と HOT が ブロックで わかれています (アタックは できません)。' });
+    issues.push({ level: 'info', message: 'COOL と HOT がブロックで分かれています（アタックはできません）。' });
   }
-  if (blocks > (map.width * map.height) / 2) issues.push({ level: 'info', message: 'ブロックが おおくて、うごける ばしょが すくないです。' });
+  if (blocks > (map.width * map.height) / 2) issues.push({ level: 'info', message: 'ブロックが多くて、動ける場所が少ないです。' });
   return { items, blocks, unreachableItems: unreachable, issues };
 }

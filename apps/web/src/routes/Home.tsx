@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
+import { t } from '../i18n';
 
 const TILES = [
-  { to: '/learn', icon: '📘', title: 'まなぶ', desc: 'ステージをクリアしながらプログラミングを学ぼう' },
-  { to: '/create', icon: '🧩', title: 'つくる', desc: 'ブロックやPythonで自分のプログラムを作ろう' },
-  { to: '/battle', icon: '⚔️', title: 'たたかう', desc: 'CPUや友だちと対戦・観戦しよう' },
-  { to: '/maps', icon: '🗺️', title: 'マップ', desc: '自分だけのマップを作ろう' },
+  { to: '/learn', icon: '📘', title: t("学ぶ"), desc: t("ステージをクリアしながらプログラミングを学ぼう") },
+  { to: '/create', icon: '🧩', title: t("作る"), desc: t("ブロックやPythonで自分のプログラムを作ろう") },
+  { to: '/battle', icon: '⚔️', title: t("戦う"), desc: t("CPUや友だちと対戦・観戦しよう") },
+  { to: '/maps', icon: '🗺️', title: t('マップ'), desc: t("自分だけのマップを作ろう") },
 ] as const;
 
 export function Home() {

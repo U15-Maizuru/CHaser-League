@@ -8,15 +8,16 @@ import { GameBoard } from '../../components/GameBoard';
 import { fetchRoom } from '../../lib/api';
 import { connectGameSocket } from '../../lib/socket';
 import './battle.css';
+import { t } from '../../i18n';
 
 const WIN_IMAGE: Record<string, string> = { cool: '/images/coolwin.png', hot: '/images/hotwin.png', draw: '/images/draw.png' };
-const WIN_TEXT: Record<string, string> = { cool: 'COOL の勝ち！', hot: 'HOT の勝ち！', draw: '引き分け' };
+const WIN_TEXT: Record<string, string> = { cool: t("COOL の勝ち！"), hot: t("HOT の勝ち！"), draw: t("引き分け") };
 
 export function Watch() {
   const [params] = useSearchParams();
   const room = params.get('room');
   const token = params.get('token') ?? 'no_token';
-  const [title, setTitle] = useState('観戦');
+  const [title, setTitle] = useState(t("観戦"));
   const [board, setBoard] = useState<BoardUpdate | null>(null);
   const [names, setNames] = useState({ cool: 'COOL', hot: 'HOT' });
   const [result, setResult] = useState<GameResultEvent | null>(null);
@@ -29,7 +30,7 @@ export function Watch() {
     void fetchRoom(room).then((d) => {
       if (cancelled) return;
       if (d) setTitle(d.name.replace('room_onetime_', ''));
-      else setError('存在しない部屋です');
+      else setError(t("存在しない部屋です"));
     });
     const socket = connectGameSocket();
     const detach = attachGameFeed(socket, {
@@ -52,9 +53,9 @@ export function Watch() {
   if (!room) {
     return (
       <div className="page battle">
-        <p>観戦する部屋が指定されていません。</p>
+        <p>{t("観戦する部屋が指定されていません。")}</p>
         <Link className="btn" to="/battle">
-          もどる
+          {t("戻る")}
         </Link>
       </div>
     );
@@ -65,10 +66,10 @@ export function Watch() {
       <header className="page__head battle__head">
         <h1 className="page-title">👀 {title}</h1>
         <Link className="btn" to="/battle">
-          もどる
+          {t("戻る")}
         </Link>
         <button className="btn" onClick={() => void boardRef.current?.requestFullscreen?.()}>
-          ⛶ 大きくする
+          {t("⛶ 大きくする")}
         </button>
       </header>
       {error && (
@@ -86,7 +87,7 @@ export function Watch() {
           </div>
         )}
       </div>
-      {!board && <p className="battle__hint">たいせんが はじまるのを まっています…</p>}
+      {!board && <p className="battle__hint">{t("対戦が始まるのを待っています…")}</p>}
     </div>
   );
 }
