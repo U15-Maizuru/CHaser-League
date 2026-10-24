@@ -1,0 +1,351 @@
+.battle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.battle__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.battle__head .page-title {
+  margin: 0;
+  margin-right: auto;
+}
+
+.battle__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.battle__h2 {
+  margin: var(--sp-3) 0 var(--sp-2);
+  font-size: var(--fs-lg);
+}
+
+.battle__empty,
+.battle__hint {
+  color: var(--c-text-sub);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 72px;
+  padding: var(--sp-3);
+  border: 2px solid var(--c-border);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cards__item--on {
+  border-color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 10%, var(--c-surface));
+}
+
+.cards__name {
+  font-weight: 700;
+}
+
+.cards__meta {
+  font-size: 0.85rem;
+  color: var(--c-text-sub);
+}
+
+.battle__upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.battle__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.battle__label {
+  font-weight: 600;
+}
+
+.battle__msg {
+  margin: 0;
+}
+
+.battle__msg--bad {
+  color: var(--c-hot);
+}
+
+.input {
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-1);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+}
+
+.input--code {
+  width: 9em;
+  text-transform: uppercase;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  position: sticky;
+  top: var(--sp-4);
+}
+
+.detail__name {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.detail__info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--sp-3);
+  margin: 0;
+}
+
+.detail__info dt {
+  color: var(--c-text-sub);
+}
+
+.detail__info dd {
+  margin: 0;
+}
+
+.detail__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.detail__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-weight: 600;
+}
+
+.detail__note {
+  margin: 0;
+  color: var(--c-text-sub);
+}
+
+.detail__sides {
+  display: flex;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.detail__sides legend {
+  padding: 0;
+  margin-bottom: var(--sp-1);
+  font-weight: 600;
+}
+
+.side {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  border: 2px solid var(--c-border);
+  border-radius: var(--r-1);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.side input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.side--on.side--cool {
+  border-color: var(--c-cool);
+  background: color-mix(in srgb, var(--c-cool) 14%, var(--c-surface));
+}
+
+.side--on.side--hot {
+  border-color: var(--c-hot);
+  background: color-mix(in srgb, var(--c-hot) 14%, var(--c-surface));
+}
+
+.side:focus-within {
+  outline: 3px solid var(--c-focus);
+}
+
+.detail__actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.detail__actions .btn {
+  flex: 1;
+}
+
+.btn--big {
+  min-height: 52px;
+  font-size: var(--fs-lg);
+}
+
+.btn--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ---- 主催者・観戦 ---- */
+.host__token {
+  color: var(--c-text-sub);
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 3px solid var(--c-border);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+}
+
+.slot--cool {
+  border-color: var(--c-cool);
+}
+
+.slot--hot {
+  border-color: var(--c-hot);
+}
+
+.slot__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.slot__status,
+.slot__file,
+.slot__error,
+.slot__cpu {
+  margin: 0;
+}
+
+.slot__cpu {
+  font-size: var(--fs-lg);
+}
+
+.slot__error {
+  color: var(--c-hot);
+}
+
+.slot__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* 対戦中は席を小さくして、盤面を見やすくする */
+.slots--compact .slot {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--sp-2) var(--sp-3);
+  border-width: 2px;
+}
+
+.slots--compact .slot__title {
+  font-size: 1rem;
+}
+
+.host__start {
+  display: flex;
+  justify-content: center;
+}
+
+.host__board {
+  position: relative;
+  max-width: 760px;
+  width: 100%;
+  margin-inline: auto;
+  --board-max-h: 72dvh;
+  background: var(--c-bg);
+}
+
+.result-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding: var(--sp-4);
+  border: 2px solid var(--c-border);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+  text-align: center;
+}
+
+.result-card img {
+  max-width: min(100%, 360px);
+  height: auto;
+}
+
+.result-card strong {
+  font-size: var(--fs-xl);
+}
+
+.result-card__actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+@media (max-width: 900px) {
+  .battle__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .detail {
+    position: static;
+  }
+
+  .slots {
+    grid-template-columns: 1fr;
+  }
+}

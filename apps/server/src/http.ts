@@ -54,7 +54,8 @@ export function createHttpApp(game: GameServer): Express {
     const def = game.catalog.get(id);
     // 合言葉つきルームは存在を明かさない
     if (!def || id.includes('?')) return void res.status(404).json({ ok: false });
-    res.json(summarize(def, game));
+    // 固定マップなら、プレビュー用に盤面も返す (ランダム生成のマップは対戦ごとに変わるので null)
+    res.json({ ...summarize(def, game), map: def.cells ? { cells: def.cells, cool: def.cool, hot: def.hot } : null });
   });
 
   app.get('/api/bgm', (_req, res) => {

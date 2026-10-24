@@ -2,13 +2,19 @@
 // サーバーは手番でないときに「中身のない応答」を返す(または何も返さない)ので、答えが来るまで一定間隔で聞き直す。
 
 import type { Socket } from 'socket.io-client';
-import type { Direction } from '@blockly-chaser/engine';
-import { EVENTS, type GameResult, type UpdateBoard } from '@blockly-chaser/protocol';
-import { GameEnded, type BoardUpdate, type GameApi, type GameEvents } from './types.js';
+import type { Direction, Side } from '@blockly-chaser/engine';
+import { EVENTS } from '@blockly-chaser/protocol';
+import { attachGameFeed } from './feed.js';
+import { GameEnded, type GameApi, type GameEvents } from './types.js';
 
 export interface NetOptions {
   /** 聞き直す間隔 (ms) */
   pollMs?: number;
+  /**
+   * マッチ(主催者がルームを確保している対戦)の席に座る。指定すると join() は、プログラムが指定した部屋ではなく
+   * この部屋・席に参加する (旧版の PLAYER_JOIN_MATCH)
+   */
+  match?: { roomId: string; key: string; chara: Side };
 }
 
 interface Pending {
@@ -16,19 +22,12 @@ interface Pending {
   cleanup: () => void;
 }
 
-const toBoard = (u: UpdateBoard | Omit<UpdateBoard, 'effect'>): BoardUpdate => ({
-  mapData: u.map_data,
-  coolScore: u.cool_score,
-  hotScore: u.hot_score,
-  turnsLeft: u.turn,
-  ...('effect' in u && u.effect ? { effect: u.effect } : {}),
-});
-
 export class NetGameApi implements GameApi {
   private joined = false;
   private ended = false;
   private pending = new Set<Pending>();
   private readonly pollMs: number;
+  private readonly match: NetOptions["match"];
   private readonly offs: (() => void)[] = [];
 
   constructor(
@@ -37,26 +36,26 @@ export class NetGameApi implements GameApi {
     opt: NetOptions = {},
   ) {
     this.pollMs = opt.pollMs ?? 100;
-    const on = <T>(event: string, handler: (arg: T) => void): void => {
-      socket.on(event, handler as (...args: any[]) => void);
-      this.offs.push(() => socket.off(event, handler as (...args: any[]) => void));
-    };
-    on(EVENTS.JOINED_ROOM, (m: { x_size: number; y_size: number; cool_name: string; hot_name: string }) =>
-      this.events.joined?.({ width: m.x_size, height: m.y_size, coolName: m.cool_name, hotName: m.hot_name }),
+    this.match = opt.match;
+    this.offs.push(
+      attachGameFeed(socket, {
+        ...events,
+        result: (r) => {
+          this.ended = true;
+          events.result?.(r);
+          this.failPending(new GameEnded());
+        },
+      }),
     );
-    on(EVENTS.NEW_BOARD, (m: Omit<UpdateBoard, 'effect'>) => this.events.board?.(toBoard(m), true));
-    on(EVENTS.UPDATE_BOARD, (m: UpdateBoard) => this.events.board?.(toBoard(m), false));
-    on(EVENTS.GAME_RESULT, (r: GameResult) => {
-      this.ended = true;
-      this.events.result?.(r);
-      this.failPending(new GameEnded());
-    });
-    on(EVENTS.ERROR, (message: string) => this.events.error?.(message));
   }
 
   join(roomId: string, name: string): void {
     this.joined = true;
-    this.socket.emit(EVENTS.PLAYER_JOIN, { room_id: roomId, name });
+    if (this.match) {
+      this.socket.emit(EVENTS.PLAYER_JOIN_MATCH, { room_id: this.match.roomId, name, chara: this.match.chara, key: this.match.key });
+    } else {
+      this.socket.emit(EVENTS.PLAYER_JOIN, { room_id: roomId, name });
+    }
   }
 
   getReady(): Promise<string> {

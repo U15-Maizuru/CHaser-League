@@ -1,0 +1,40 @@
+.mappreview {
+  display: grid;
+  width: min(100%, 320px);
+  background: var(--c-surface-2);
+  border: 2px solid var(--c-border);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+
+.mappreview--none {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: var(--sp-3);
+  text-align: center;
+  color: var(--c-text-sub);
+}
+
+.mp {
+  background: var(--c-surface);
+  outline: 1px solid color-mix(in srgb, var(--c-border) 60%, transparent);
+  outline-offset: -1px;
+}
+
+.mp--block {
+  background: #8a8f98;
+}
+
+.mp--item {
+  background: radial-gradient(circle, var(--c-hot) 38%, transparent 42%), var(--c-surface);
+}
+
+.mp--cool {
+  background: radial-gradient(circle, var(--c-cool) 55%, transparent 58%), var(--c-surface);
+}
+
+.mp--hot {
+  background: radial-gradient(circle, var(--c-hot) 55%, transparent 58%), var(--c-surface);
+  filter: hue-rotate(0deg);
+}

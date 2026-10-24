@@ -1,0 +1,92 @@
+// 観戦画面 (旧版の /watching)。部屋に入らず、盤面と結果だけを見る。
+
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { EVENTS } from '@blockly-chaser/protocol';
+import { attachGameFeed, type BoardUpdate, type GameResultEvent } from '@blockly-chaser/runtime';
+import { GameBoard } from '../../components/GameBoard';
+import { fetchRoom } from '../../lib/api';
+import { connectGameSocket } from '../../lib/socket';
+import './battle.css';
+
+const WIN_IMAGE: Record<string, string> = { cool: '/images/coolwin.png', hot: '/images/hotwin.png', draw: '/images/draw.png' };
+const WIN_TEXT: Record<string, string> = { cool: 'COOL の勝ち！', hot: 'HOT の勝ち！', draw: '引き分け' };
+
+export function Watch() {
+  const [params] = useSearchParams();
+  const room = params.get('room');
+  const token = params.get('token') ?? 'no_token';
+  const [title, setTitle] = useState('観戦');
+  const [board, setBoard] = useState<BoardUpdate | null>(null);
+  const [names, setNames] = useState({ cool: 'COOL', hot: 'HOT' });
+  const [result, setResult] = useState<GameResultEvent | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!room) return;
+    let cancelled = false;
+    void fetchRoom(room).then((d) => {
+      if (cancelled) return;
+      if (d) setTitle(d.name.replace('room_onetime_', ''));
+      else setError('存在しない部屋です');
+    });
+    const socket = connectGameSocket();
+    const detach = attachGameFeed(socket, {
+      joined: (j) => setNames({ cool: j.coolName, hot: j.hotName }),
+      board: (b, isNew) => {
+        setBoard(b);
+        if (isNew) setResult(null);
+      },
+      result: (r) => setResult(r),
+      error: (m) => setError(m),
+    });
+    socket.emit(EVENTS.LOOKER_JOIN, `${room}?${token}`);
+    return () => {
+      cancelled = true;
+      detach();
+      socket.close();
+    };
+  }, [room, token]);
+
+  if (!room) {
+    return (
+      <div className="battle">
+        <p>観戦する部屋が指定されていません。</p>
+        <Link className="btn" to="/battle">
+          もどる
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="battle host">
+      <header className="battle__head">
+        <h1 className="page-title">👀 {title}</h1>
+        <Link className="btn" to="/battle">
+          もどる
+        </Link>
+        <button className="btn" onClick={() => void boardRef.current?.requestFullscreen?.()}>
+          ⛶ 大きくする
+        </button>
+      </header>
+      {error && (
+        <div className="notice" role="alert">
+          {error}
+        </div>
+      )}
+      <div ref={boardRef} className="host__board">
+        <GameBoard board={board} coolName={names.cool} hotName={names.hot} />
+        {result && (
+          <div className="result-card" role="status">
+            <img src={WIN_IMAGE[result.winner]} alt={WIN_TEXT[result.winner]} />
+            <strong>{WIN_TEXT[result.winner]}</strong>
+            <span>{result.info}</span>
+          </div>
+        )}
+      </div>
+      {!board && <p className="battle__hint">たいせんが はじまるのを まっています…</p>}
+    </div>
+  );
+}
