@@ -14,13 +14,14 @@ import { downloadBlob } from '../blockly/files';
 import { fetchRooms, type RoomSummary } from '../lib/api';
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, groupRooms, normalizeToken, type MapEntry } from '../lib/rooms';
 import { connectGameSocket } from '../lib/socket';
+import { PYTHON_CODE_KEY } from '../lib/pythonCode';
 import { getPythonHost, pythonSources, setPythonConsole, warmUpPython } from '../python/host';
 import { PythonEditor } from '../python/PythonEditor';
 import './Create.css';
 import './CreatePython.css';
 import { t, tf } from '../i18n';
 
-const CODE_KEY = 'blockly-chaser.python.code';
+const CODE_KEY = PYTHON_CODE_KEY;
 
 const TEMPLATE = `import argparse
 from lib.pyCHaser import *  # lib/pyCHaser.py

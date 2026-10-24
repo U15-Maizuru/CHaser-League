@@ -1,0 +1,52 @@
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-3);
+  background: rgb(0 0 0 / 0.45);
+}
+
+.modal__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: min(100%, 820px);
+  max-height: 100%;
+  padding: var(--sp-4);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+  outline: none;
+}
+
+.modal__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.modal__head h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+/* 本文は固定の高さの中で、中身だけがスクロールする */
+.modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: min(60dvh, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.modal__actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}

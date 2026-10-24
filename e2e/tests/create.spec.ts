@@ -88,3 +88,62 @@ test('保存した .blch を読み込み直せる', async ({ page }, testInfo) =
   await page.locator('input[type=file]').setInputFiles(saved);
   await expect(page.locator('.blocklyText', { hasText: '自分のターンを待つ' }).first()).toBeVisible();
 });
+
+function programFile(testInfo: import('@playwright/test').TestInfo): string {
+  const file = path.join(os.tmpdir(), `blockly-chaser-e2e-py-${testInfo.project.name}.json`);
+  fs.writeFileSync(file, JSON.stringify(PROGRAM));
+  return file;
+}
+
+test('ブロック → Python: Python で見る → コピー用のコードが出て、Python で編集に渡せる', async ({ page }, testInfo) => {
+  await page.goto('/create');
+  await expect(page.locator('.blocklySvg')).toBeVisible();
+
+  // ブロックがないときは、案内が出る
+  await page.getByRole('button', { name: /Python で見る/ }).click();
+  await expect(page.getByRole('alert')).toContainText('ブロックがありません');
+
+  await page.locator('input[type=file]').setInputFiles(programFile(testInfo));
+  await expect(page.locator('.blocklyDraggable .blocklyText', { hasText: '自分のターンを待つ' }).first()).toBeVisible();
+  await page.getByRole('button', { name: /Python で見る/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Python のコード' });
+  await expect(dialog).toBeVisible();
+  // 長い説明文の下にコード本体が続く (エディタは見えている行だけを描くので、先頭の行で確かめる)
+  await expect(dialog.locator('.cm-content')).toContainText('from lib.pyCHaser import *');
+  await page.screenshot({ path: testInfo.outputPath('python-preview.png') });
+
+  // Esc で閉じる
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  // Python で編集 → つくる (Python) にコードが入っている
+  await page.getByRole('button', { name: /Python で見る/ }).click();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Python で編集' }).click();
+  await expect(page).toHaveURL(/\/create\/python$/);
+  await expect(page.locator('.cm-content')).toContainText('from lib.pyCHaser import *');
+  const saved = await page.evaluate(() => localStorage.getItem('blockly-chaser.python.code') ?? '');
+  expect(saved).toContain('map_info = player.get_ready()');
+  expect(saved).toContain('player.walk(random.choice(__noblock))');
+
+  // 変換したコードは、そのまま実行できる (ひとりで練習 → 盤面が進む)
+  const run = page.getByRole('button', { name: /実行/ });
+  await expect(run).toBeVisible({ timeout: 60_000 });
+  await run.click();
+  const turns = page.locator('.turns b');
+  await expect(turns).toBeVisible({ timeout: 30_000 });
+  const first = Number(await turns.textContent());
+  await expect.poll(async () => Number(await turns.textContent()), { timeout: 30_000 }).toBeLessThan(first);
+});
+
+test('ブロック → Python: 設定の変換で、保存したファイルを .py にできる', async ({ page }, testInfo) => {
+  await page.goto('/settings');
+  const download = page.waitForEvent('download');
+  await page.locator('input[type=file][accept*="blch"]').setInputFiles(programFile(testInfo));
+  const d = await download;
+  expect(d.suggestedFilename()).toMatch(/\.py$/);
+  const text = fs.readFileSync(await d.path(), 'utf8');
+  expect(text).toContain('def main(port, name, host):');
+  expect(text).toContain("default='E2E'");
+  await expect(page.locator('.notice')).toContainText('Python に変換しました');
+});

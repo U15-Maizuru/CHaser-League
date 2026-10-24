@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { changeLang, LANG_LABEL, t, tf, type Lang } from '../i18n';
 import { resetData, type ResetKind } from '../lib/dataReset';
 import { loadSettings, saveSettings, type Settings } from '../lib/settings';
+import { downloadBlob, LoadError } from '../blockly/files';
+import { programFileToPython } from '../blockly/headless';
 import { stopPreview, togglePreview } from '../lib/sound';
 import { STAGES } from '../tutorial/data';
 import './Settings.css';
@@ -54,6 +56,19 @@ export function SettingsPage() {
     setMessage(tf('{n} 件のデータを消しました。', { n }));
     if (r.kind === 'options') location.reload(); // 言葉などをすぐ元に戻す
     else setSettings(loadSettings());
+  };
+
+  // 保存したブロックのファイルを、Python のファイルにして保存する
+  const convert = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const code = await programFileToPython(file, settings.lang);
+      if (!code.trim()) return setMessage(t('ブロックがありませんでした。'));
+      downloadBlob(code, file.name.replace(/\.[^./\\]+$/, '') + '.py', 'text/x-python');
+      setMessage(tf('「{name}」を Python に変換しました。', { name: file.name }));
+    } catch (e) {
+      setMessage(e instanceof LoadError ? e.message : t('ファイルを読み込めませんでした'));
+    }
   };
 
   const trackLabel = (name: string): string => (name === '' ? t('既定') : name);
@@ -139,6 +154,20 @@ export function SettingsPage() {
               <small>{t('ブロックを 1 つずつ光らせながら動かします。動きを目で追いたいときに。')}</small>
             </span>
           </label>
+        </section>
+
+        <section className="card settings__group" aria-labelledby="set-convert">
+          <h2 id="set-convert">{t('ブロックを Python に変換')}</h2>
+          <div className="settings__item">
+            <span className="settings__label">
+              {t('保存したブロックのファイル')}
+              <small>{t('.blch / .json / .xml を Python のコードにして保存します。')}</small>
+            </span>
+            <label className="btn">
+              {t('ファイルを選ぶ')}
+              <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void convert(e.target.files?.[0]).then(() => (e.target.value = ''))} />
+            </label>
+          </div>
         </section>
 
         <section className="card settings__group" aria-labelledby="set-data">

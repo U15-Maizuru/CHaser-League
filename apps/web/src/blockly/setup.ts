@@ -6,6 +6,7 @@ import { javascriptGenerator } from 'blockly/javascript';
 import * as BlocklyJa from 'blockly/msg/ja';
 import { registerChaserBlocks, setRoomOptions } from './blocks';
 import { registerJavascriptGenerators } from './generators-js';
+import { registerPythonGenerators } from './generators-py';
 import { MSG_JA, MSG_JA_K } from '../i18n/blockly';
 import basicToolbox from './toolbox/basic.xml?raw';
 import expertToolbox from './toolbox/expert.xml?raw';
@@ -22,6 +23,7 @@ export function initBlockly(lang: Lang): void {
   Object.assign(Blockly.Msg, lang === 'ja-k' ? MSG_JA_K : MSG_JA);
   registerChaserBlocks();
   registerJavascriptGenerators();
+  registerPythonGenerators();
   initializedLang = lang;
 }
 

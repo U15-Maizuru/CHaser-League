@@ -3,6 +3,7 @@
 
 import * as Blockly from 'blockly/core';
 import { javascriptGenerator } from 'blockly/javascript';
+import { workspaceToPython } from './generators-py';
 import { importProgramFile } from './files';
 import { initBlockly, type Lang } from './setup';
 
@@ -14,6 +15,18 @@ export async function programFileToCode(file: File, lang: Lang): Promise<string>
     await importProgramFile(file, ws);
     javascriptGenerator.STATEMENT_PREFIX = null;
     return javascriptGenerator.workspaceToCode(ws);
+  } finally {
+    ws.dispose();
+  }
+}
+
+/** プログラムファイル (.blch / .json / .xml) を、Python のプログラムにする */
+export async function programFileToPython(file: File, lang: Lang): Promise<string> {
+  initBlockly(lang);
+  const ws = new Blockly.Workspace();
+  try {
+    await importProgramFile(file, ws);
+    return workspaceToPython(ws);
   } finally {
     ws.dispose();
   }

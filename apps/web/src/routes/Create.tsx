@@ -11,6 +11,8 @@ import { fetchRooms } from '../lib/api';
 import { connectGameSocket } from '../lib/socket';
 import { loadSettings, readLastRun, saveSettings, writeLastRun, type Settings } from '../lib/settings';
 import { battleSound } from '../lib/sound';
+import { workspaceToPython } from '../blockly/generators-py';
+import { PythonPreview } from './PythonPreview';
 import * as Blockly from 'blockly/core';
 import './Create.css';
 import { changeLang, LANG_LABEL, t, tf, type Lang } from '../i18n';
@@ -24,6 +26,7 @@ export function Create() {
   const [roomsReady, setRoomsReady] = useState(false);
   const [board, setBoard] = useState<BoardUpdate | null>(null);
   const [names, setNames] = useState<{ cool: string; hot: string }>({ cool: 'COOL', hot: 'HOT' });
+  const [pythonCode, setPythonCode] = useState<string | null>(null);
   const [result, setResult] = useState<GameResultEvent | null>(null);
   const [running, setRunning] = useState(false);
   const [output, setOutput] = useState('');
@@ -143,6 +146,13 @@ export function Create() {
     [workspace],
   );
 
+  const showPython = () => {
+    if (!workspace) return;
+    const code = workspaceToPython(workspace);
+    if (!code.trim()) setNotice(t("ブロックがありません。「CHaser に参加する」ブロックから作ってみよう。"));
+    else setPythonCode(code);
+  };
+
   const clear = useCallback(() => {
     if (!workspace) return;
     const n = workspace.getAllBlocks(false).length;
@@ -177,6 +187,9 @@ export function Create() {
             {t("読み込み")}
             <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void load(e.target.files?.[0]).then(() => (e.target.value = ''))} />
           </label>
+          <button className="btn" onClick={showPython} disabled={!workspace}>
+            🐍 {t("Python で見る")}
+          </button>
           <button className="btn" onClick={clear} disabled={!workspace || running}>
             {t("全部消す")}
           </button>
@@ -199,6 +212,8 @@ export function Create() {
           </select>
         </div>
       </header>
+
+      {pythonCode !== null && <PythonPreview code={pythonCode} onClose={() => setPythonCode(null)} />}
 
       {notice && (
         <div className="notice" role="alert">
