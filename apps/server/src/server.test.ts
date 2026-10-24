@@ -287,6 +287,23 @@ describe('マッチモード', () => {
   });
 });
 
+describe('マッチの後始末', () => {
+  it('CPU 付きの部屋を確保した主催者が(対戦せずに)抜けても、同じ合言葉でもう一度確保できる', async () => {
+    await createRoom('t_again', { cpu: { turn: 'hot', level: 1 } });
+    const first = await client();
+    const init1 = next(first, 'match_init_rec');
+    first.emit('match_init', { room_id: 't_again', player_chara: 'cool' });
+    expect((await init1).key).toBe(first.id);
+    first.close();
+    await new Promise((r) => setTimeout(r, 150));
+
+    const second = await client();
+    const init2 = next(second, 'match_init_rec');
+    second.emit('match_init', { room_id: 't_again', player_chara: 'cool' });
+    expect(await init2).toEqual({ key: second.id });
+  });
+});
+
 describe('HTTP', () => {
   it('upload-map: 正しいマップはルームコードが返り、その場で参加できる', async () => {
     const res = await fetch(`${base}/api/upload-map`, {

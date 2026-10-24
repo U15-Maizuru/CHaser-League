@@ -9,19 +9,23 @@ const TILES = [
 
 export function Home() {
   return (
-    <>
-      <h1 className="page-title">Blockly CHaser</h1>
-      <div className="tile-grid">
-        {TILES.map((t) => (
-          <Link key={t.to} to={t.to} className="card tile">
-            <span className="tile__icon" aria-hidden="true">
-              {t.icon}
-            </span>
-            <span className="tile__title">{t.title}</span>
-            <span className="tile__desc">{t.desc}</span>
-          </Link>
-        ))}
+    <div className="page">
+      <header className="page__head">
+        <h1 className="page-title">Blockly CHaser</h1>
+      </header>
+      <div className="page__scroll">
+        <div className="menu-grid">
+          {TILES.map((t) => (
+            <Link key={t.to} to={t.to} className="card menu-tile">
+              <span className="menu-tile__icon" aria-hidden="true">
+                {t.icon}
+              </span>
+              <span className="menu-tile__title">{t.title}</span>
+              <span className="menu-tile__desc">{t.desc}</span>
+            </Link>
+          ))}
+        </div>
       </div>
-    </>
+    </div>
   );
 }

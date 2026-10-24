@@ -29,7 +29,7 @@ export function Host() {
   const token = params.get('token');
   if (!room || !token) {
     return (
-      <div className="battle">
+      <div className="page battle">
         <p>対戦する部屋が指定されていません。</p>
         <Link className="btn" to="/battle">
           もどる
@@ -157,7 +157,7 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
 
   if (phase === 'failed') {
     return (
-      <div className="battle">
+      <div className="page battle">
         <div className="notice" role="alert">
           {failure ?? '対戦を始められませんでした'}
         </div>
@@ -169,8 +169,8 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
   }
 
   return (
-    <div className="battle host">
-      <header className="battle__head">
+    <div className="page battle host">
+      <header className="page__head battle__head">
         <h1 className="page-title">{detail?.name?.replace('room_onetime_', '') ?? '対戦'}</h1>
         <span className="host__token">あいことば: {token}</span>
         <button className="btn" onClick={() => void boardRef.current?.requestFullscreen?.()}>
@@ -185,8 +185,7 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
       )}
 
       {/* 席は対戦中も残す (外すと、実行中のプログラムが止まってしまう)。対戦中は小さく並べる */}
-      {(
-        <>
+      <div className="host__top scroll">
           <div className={playingNow ? 'slots slots--compact' : 'slots'}>
             {(['cool', 'hot'] as const).map((side) =>
               side === cpuSide ? (
@@ -214,8 +213,7 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
               </button>
             </div>
           )}
-        </>
-      )}
+      </div>
 
       <div ref={boardRef} className="host__board">
         <GameBoard board={board} coolName={names.cool} hotName={names.hot} me={me ?? undefined} />

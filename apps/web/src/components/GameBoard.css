@@ -1,16 +1,29 @@
+/* 盤面は、置かれた場所の「空いている大きさ」に収まるように大きさを決める (はみ出してスクロールさせない)。
+   置き場所 (親) は高さが決まっていること。 */
 .board-wrap {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
   width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 
 .board-scores {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
   font-weight: 700;
+}
+
+.board-area {
+  flex: 1;
+  min-height: 120px;
+  container-type: size;
+  display: grid;
+  place-items: center;
 }
 
 .score {
@@ -45,54 +58,37 @@
 
 .board {
   display: grid;
-  /* 縦長の画面でも、盤面の高さが --board-max-h を超えないように幅を絞る */
-  width: min(100%, calc(var(--board-max-h, 100dvh) * var(--ratio, 1)));
-  margin-inline: auto;
-  background: var(--c-surface-2);
+  /* 幅と高さのどちらにも収まる、いちばん大きな盤面 */
+  width: min(100cqw, calc(100cqh * var(--ratio, 1)));
   border: 2px solid var(--c-border);
   border-radius: var(--r-1);
   overflow: hidden;
+  box-shadow: var(--shadow);
 }
 
 .board--empty {
-  display: grid;
-  place-items: center;
-  min-height: 160px;
+  width: 100%;
+  min-height: 120px;
   padding: var(--sp-4);
+  place-items: center;
   text-align: center;
   color: var(--c-text-sub);
+  background: var(--c-surface-2);
+  box-shadow: none;
 }
 
 .cell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  background: var(--c-surface);
-  outline: 1px solid var(--c-border);
-  outline-offset: -1px;
   min-width: 0;
   min-height: 0;
-}
-
-.cell img {
-  width: 90%;
-  height: 90%;
-  object-fit: contain;
-  pointer-events: none;
-}
-
-.cell--block {
-  background: var(--c-surface-2);
-}
-
-.cell__player {
-  position: absolute;
-  inset: 5%;
-  width: 90%;
-  height: 90%;
+  /* 床の市松模様のほかに、うすい線で、マスの区切りを見やすくする */
+  box-shadow: inset 0 0 0 0.5px var(--tile-line);
 }
 
 /* look / search で見た範囲 */
+.cell--seen {
+  position: relative;
+}
+
 .cell--seen::after {
   content: '';
   position: absolute;

@@ -9,7 +9,11 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     // ゲームのデータ (チュートリアルのステージなど) はリポジトリ直下の data/ にある。画面に同梱して、サーバーなしでも遊べるようにする
-    alias: { '@data': path.resolve(here, '../../data') },
+    alias: {
+      '@data': path.resolve(here, '../../data'),
+      // Python のコード (変換器・ライブラリ) は packages/pylib/py にある。テストと同じものを画面にも同梱する
+      '@py': path.resolve(here, '../../packages/pylib/py'),
+    },
   },
   server: {
     fs: { allow: [path.resolve(here, '../..')] },

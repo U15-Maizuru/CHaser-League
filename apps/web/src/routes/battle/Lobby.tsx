@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNarrow } from '../../hooks/useNarrow';
 import { MapPreview } from '../../components/MapPreview';
 import { fetchRoom, fetchRooms, uploadMap, type RoomDetail, type RoomSummary } from '../../lib/api';
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, groupRooms, normalizeToken, type MapEntry } from '../../lib/rooms';
@@ -12,6 +13,7 @@ const MAX_UPLOAD_BYTES = 50 * 1024;
 
 export function Lobby() {
   const navigate = useNavigate();
+  const narrow = useNarrow();
   const [params] = useSearchParams();
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,8 +67,8 @@ export function Lobby() {
   };
 
   return (
-    <div className="battle">
-      <header className="battle__head">
+    <div className="page battle">
+      <header className="page__head battle__head">
         <h1 className="page-title">たたかう</h1>
         <button className="btn" onClick={() => void reload()}>
           ↻ こうしん
@@ -80,8 +82,8 @@ export function Lobby() {
       )}
       {rooms === null && !error && <p>よみこみ中…</p>}
 
-      <div className="battle__layout">
-        <div className="battle__list">
+      <div className="page__split battle__layout">
+        <div className="battle__list scroll">
           <h2 className="battle__h2">マップをえらぶ</h2>
           <RoomCards entries={grouped.presets} selectedId={selectedId} onSelect={setSelectedId} />
 
@@ -121,14 +123,27 @@ export function Lobby() {
           </div>
         </div>
 
-        <aside className="battle__detail">
-          {selected ? (
-            <Detail key={selected.room.id} entry={selected} onStart={(url) => navigate(url)} />
-          ) : (
-            <div className="card battle__hint">マップをえらぶと、ここに くわしい じょうほうと たいせんの せっていが でます。</div>
-          )}
-        </aside>
+        {!narrow && (
+          <aside className="battle__detail scroll">
+            {selected ? (
+              <Detail key={selected.room.id} entry={selected} onStart={(url) => navigate(url)} />
+            ) : (
+              <div className="card battle__hint">マップをえらぶと、ここに くわしい じょうほうと たいせんの せっていが でます。</div>
+            )}
+          </aside>
+        )}
       </div>
+
+      {narrow && selected && (
+        <div className="overlay" role="dialog" aria-modal="true" aria-label={selected.room.name} onClick={() => setSelectedId(null)}>
+          <div className="overlay__card overlay__card--sheet" onClick={(e) => e.stopPropagation()}>
+            <Detail key={selected.room.id} entry={selected} onStart={(url) => navigate(url)} />
+            <button className="btn" onClick={() => setSelectedId(null)}>
+              とじる
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

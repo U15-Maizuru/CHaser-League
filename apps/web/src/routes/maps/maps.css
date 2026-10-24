@@ -1,0 +1,341 @@
+/* マップエディタ (layout.css の方針に従う)
+   広い画面: [パレット | マップ | 設定] の3列。狭い画面: マップが上、パレットが下で、設定はシート。 */
+.maps__head {
+  gap: var(--sp-3);
+}
+
+.maps__head .page-title {
+  margin-right: auto;
+}
+
+.maps__tools,
+.maps__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.zoom {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.zoom__fit {
+  min-width: 64px;
+}
+
+.maps__msg {
+  flex: none;
+  margin: 0;
+}
+
+.maps__msg--bad {
+  color: var(--c-hot);
+}
+
+.maps__empty {
+  color: var(--c-text-sub);
+}
+
+.maps__main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(280px, 340px);
+  gap: var(--sp-3);
+}
+
+.maps__main > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---- パレット (固定) ---- */
+.maps__palette {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.palette__group {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: start;
+  gap: var(--sp-1);
+}
+
+.pbtn {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 124px;
+  min-height: var(--tap);
+  padding: var(--sp-1) var(--sp-3);
+  border: 2px solid var(--c-border);
+  border-radius: var(--r-1);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pbtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pbtn--on {
+  border-color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 14%, var(--c-surface));
+}
+
+.pbtn__tile {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--tile-line);
+}
+
+.pbtn__icon {
+  flex: none;
+  width: 30px;
+  text-align: center;
+  font-size: 1.25rem;
+}
+
+/* ---- マップ (固定。拡大したときだけ、この枠の中でスクロール) ---- */
+.maps__stage {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: size;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-2);
+  background: var(--c-surface-2);
+  /* 指でなぞって塗るので、ページのスクロールやズームを止める。動かすときは手のひらを使う */
+  touch-action: none;
+}
+
+.maps__stage:has(.mcanvas--hand) {
+  touch-action: pan-x pan-y;
+  cursor: grab;
+}
+
+.mcanvas {
+  display: grid;
+  min-width: 100%;
+  min-height: 100%;
+  place-items: center;
+  padding: var(--sp-2);
+}
+
+.egrid {
+  display: grid;
+  /* 画面に収まる、いちばん大きな大きさ × 拡大 */
+  width: calc(min(100cqw - 16px, (100cqh - 16px) * var(--ratio, 1)) * var(--zoom, 1));
+  aspect-ratio: var(--ratio, 1);
+  border: 2px solid var(--c-border);
+  border-radius: var(--r-1);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  user-select: none;
+  cursor: crosshair;
+}
+
+.mcanvas--hand .egrid {
+  cursor: grab;
+}
+
+.ecell {
+  min-width: 0;
+  min-height: 0;
+  box-shadow: inset 0 0 0 0.5px var(--tile-line);
+}
+
+/* なぞっている途中で、まだ確定していないマス */
+.ecell--draft {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c-primary) 70%, transparent);
+}
+
+/* キーボードで選んでいるマス */
+.ecell--cursor {
+  outline: 3px solid var(--c-focus);
+  outline-offset: -3px;
+}
+
+/* ---- 設定 (スクロール) ---- */
+.maps__panel {
+  padding: var(--sp-3);
+}
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.inspector__sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.inspector__h {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--c-text-sub);
+}
+
+.inspector__counts {
+  display: flex;
+  gap: var(--sp-4);
+  margin: 0;
+}
+
+.inspector__chip {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: -4px;
+  border-radius: 4px;
+}
+
+.inspector__ok {
+  margin: 0;
+  color: var(--c-ok);
+}
+
+.inspector__issues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.issue--warn {
+  color: var(--c-warn);
+}
+
+.issue--info {
+  color: var(--c-text-sub);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-weight: 600;
+  min-width: 0;
+}
+
+.field .input {
+  width: 100%;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
+
+.field-row .field {
+  flex: 1 1 80px;
+}
+
+/* ---- マイマップ ---- */
+.mymaps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mymaps__item {
+  display: flex;
+  gap: var(--sp-3);
+}
+
+.mymaps__item .mappreview {
+  flex: none;
+  width: 96px;
+}
+
+.mymaps__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.mymaps__meta {
+  color: var(--c-text-sub);
+  font-size: 0.85rem;
+}
+
+.mymaps__actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.sheet__title {
+  margin: 0;
+  text-align: center;
+}
+
+.sheet__body {
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .maps__main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 狭い画面のパレットは、マップの下に固定。横に並べて、はみ出したら、この中でだけ横にスクロール */
+  .maps__palette--bottom {
+    flex: none;
+    max-height: 34%;
+  }
+
+  .palette {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+
+  .palette__group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+  }
+
+  .pbtn {
+    min-width: 0;
+    flex-direction: column;
+    gap: 0;
+    padding: var(--sp-1) var(--sp-2);
+    text-align: center;
+    font-size: 0.8rem;
+  }
+
+  .pbtn__icon,
+  .pbtn__tile {
+    width: 26px;
+    height: 26px;
+    font-size: 1.1rem;
+  }
+}

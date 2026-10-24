@@ -51,7 +51,7 @@ export function Watch() {
 
   if (!room) {
     return (
-      <div className="battle">
+      <div className="page battle">
         <p>観戦する部屋が指定されていません。</p>
         <Link className="btn" to="/battle">
           もどる
@@ -61,8 +61,8 @@ export function Watch() {
   }
 
   return (
-    <div className="battle host">
-      <header className="battle__head">
+    <div className="page battle host">
+      <header className="page__head battle__head">
         <h1 className="page-title">👀 {title}</h1>
         <Link className="btn" to="/battle">
           もどる

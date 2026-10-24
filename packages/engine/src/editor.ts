@@ -1,9 +1,9 @@
 // マップエディタの編集ロジック (旧版 public/javascripts/map_grid_ui.js と map-editor.js の移植)。
 // すべて元のマップを書き換えず、新しいマップを返す (画面側で元に戻す機能を作りやすくするため)。
 
-import { generateRandomMap } from './mapgen.js';
+import { generateRandomMap, spawnPlayers } from './mapgen.js';
 import { parseMapFile, serializeMapFile, type MapFile, type Pos } from './mapfile.js';
-import { Terrain, type TerrainCode } from './types.js';
+import { Terrain, type GameState, type TerrainCode } from './types.js';
 import { MAP_SIZE_MAX, MAP_SIZE_MIN, TURN_MAX, TURN_MIN } from './validate-room.js';
 
 export interface EditorMap {
@@ -165,4 +165,29 @@ export function editorMapFromLegacy(json: Record<string, unknown>): EditorMap {
     return q && Number.isInteger(q.x) && Number.isInteger(q.y) && q.x! >= 0 && q.x! < base.width && q.y! >= 0 && q.y! < base.height ? { x: q.x!, y: q.y! } : null;
   };
   return { ...base, cool: pos(json.cool), hot: pos(json.hot) };
+}
+
+/**
+ * 編集用のマップから、対戦できる状態を作る。cool / hot の位置が決まっていなければ、乱数で決める
+ * (旧版の player_spon)。置ける場所がなければ null
+ */
+export function gameStateFromEditorMap(map: EditorMap, rng: () => number = Math.random): GameState | null {
+  let { cool, hot } = map;
+  if (!cool || !hot) {
+    const p = spawnPlayers(map.cells, false, rng);
+    if (!p) return null;
+    cool = cool ?? p.cool;
+    hot = hot ?? p.hot;
+    if (cool.x === hot.x && cool.y === hot.y) hot = p.hot;
+  }
+  return {
+    width: map.width,
+    height: map.height,
+    grid: map.cells.map((r) => r.slice()),
+    turnsLeft: map.turns,
+    players: {
+      cool: { x: cool.x, y: cool.y, score: 0, fell: false },
+      hot: { x: hot.x, y: hot.y, score: 0, fell: false },
+    },
+  };
 }

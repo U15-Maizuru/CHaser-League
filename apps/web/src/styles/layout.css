@@ -1,8 +1,19 @@
-/* アプリ全体のシェル: 広い画面は左レール、狭い画面 (タブレット縦・スマホ) は下タブ */
+/* ---------------------------------------------------------------
+   画面の組み立ての方針 (何を固定して、何をスクロールさせるか)
+
+   1. アプリ全体は画面の高さにぴったり固定する。ページ全体はスクロールしない。
+   2. 見出し・操作ボタン (.page__head) は固定。
+   3. 「いま見ているもの」(ブロックのエディタ、盤面、マップ、詳細パネル) も固定。盤面は空いている場所に収まる大きさにする。
+   4. スクロールするのは、中身が増えるもの (ステージ・部屋の一覧、コンソール、設定の欄) だけ。
+      それぞれの枠の中でスクロールし、ページごと動くことはない。
+   5. 縦向きのタブレットでは、エディタと盤面を上下に並べて、どちらも同時に見えるようにする。
+   --------------------------------------------------------------- */
+
 .shell {
   display: grid;
-  min-height: 100%;
-  grid-template-columns: 88px 1fr;
+  grid-template-columns: 88px minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .nav {
@@ -39,8 +50,61 @@
 }
 
 .main {
-  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  padding: var(--sp-4) var(--sp-5);
+  overflow: hidden;
+}
+
+/* ページの骨組み: 見出し (固定) + 本体 */
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+
+.page__head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.page__head .page-title {
+  margin: 0;
+}
+
+/* 本体が1枚のとき: この枠の中でスクロールする */
+.page__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 本体が左右2つに分かれるとき: それぞれが自分の枠の中でスクロールできる。
+   --side は右の幅。左は残り全部。 */
+.page__split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side, minmax(300px, 400px));
+  gap: var(--sp-4);
+}
+
+.page__split > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .page-title {
@@ -48,13 +112,13 @@
   font-size: var(--fs-xl);
 }
 
-.tile-grid {
+.menu-grid {
   display: grid;
   gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 
-.tile {
+.menu-tile {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
@@ -62,23 +126,67 @@
   text-decoration: none;
 }
 
-.tile__icon {
+.menu-tile__icon {
   font-size: 2.5rem;
 }
 
-.tile__title {
+.menu-tile__title {
   font-size: var(--fs-lg);
   font-weight: 700;
 }
 
-.tile__desc {
+.menu-tile__desc {
   color: var(--c-text-sub);
 }
 
-@media (max-width: 820px) {
+/* 下から出てくるシート (狭い画面で、詳細や設定を重ねて見せる) と、中央のダイアログ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: rgb(0 0 0 / 0.45);
+}
+
+.overlay__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  width: min(100%, 460px);
+  padding: var(--sp-5);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+  text-align: center;
+}
+
+.overlay__card h2,
+.overlay__card p {
+  margin: 0;
+}
+
+.overlay__card--sheet {
+  align-self: end;
+  width: min(100%, 560px);
+  max-height: 86dvh;
+  overflow-y: auto;
+  padding: var(--sp-3);
+  text-align: left;
+}
+
+.overlay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+@media (max-width: 900px) {
   .shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .nav {
@@ -96,6 +204,12 @@
   }
 
   .main {
-    padding: var(--sp-4);
+    padding: var(--sp-3);
+  }
+
+  /* 狭い画面では、左右ではなく上下に並べる (どちらも同時に見える) */
+  .page__split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, var(--split-top, 1fr)) minmax(0, var(--split-bottom, 1fr));
   }
 }

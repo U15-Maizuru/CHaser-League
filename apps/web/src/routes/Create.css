@@ -1,17 +1,14 @@
-/* つくる画面: 広い画面(PC・タブレット横)は左にエディタ、右に盤面と出力。狭い画面は縦に積む */
+/* ブロック・Python・ステージの「つくる」画面 (layout.css の方針に従う)。
+   固定: 見出しの操作ボタン / エディタ / 盤面。 スクロール: コンソール、エディタの中身 (エディタ自身が持つ)。
+   広い画面は左にエディタ、右に盤面とコンソール。縦向きのタブレットは、上にエディタ、下に盤面とコンソール。 */
 .create {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  height: calc(100dvh - 2 * var(--sp-5));
-  min-height: 560px;
+  --side: minmax(300px, 430px);
+  --split-top: 1.15fr;
+  --split-bottom: 1fr;
 }
 
 .create__bar {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
 }
 
 .create__title {
@@ -27,17 +24,8 @@
   margin-left: auto;
 }
 
-.create__body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
-  gap: var(--sp-3);
-}
-
 .create__editor {
   position: relative;
-  min-height: 360px;
   border: 1px solid var(--c-border);
   border-radius: var(--r-2);
   overflow: hidden;
@@ -45,17 +33,29 @@
   touch-action: none;
 }
 
+/* 右 (狭い画面では下): 盤面は空いた場所いっぱいに、コンソールは下に低く固定 */
 .create__side {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   min-height: 0;
+  /* 設定を開いて中身が増えたときは、この枠の中でスクロールする */
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.create__board {
+  flex: 1 1 0;
+  min-height: 140px;
+}
+
+.create__side > .card,
+.create__side > .result {
+  flex: none;
 }
 
 .console {
-  flex: 1;
-  min-height: 120px;
+  flex: 0 0 clamp(80px, 24%, 200px);
   margin: 0;
   padding: var(--sp-3);
   background: var(--c-surface);
@@ -65,77 +65,14 @@
   font-size: 0.9rem;
   white-space: pre-wrap;
   overflow-y: auto;
-}
-
-.seg {
-  display: inline-flex;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-1);
-  overflow: hidden;
-}
-
-.seg__btn {
-  min-height: var(--tap);
-  padding: 0 var(--sp-4);
-  border: 0;
-  background: var(--c-surface);
-  color: var(--c-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.seg__btn[aria-selected='true'] {
-  background: var(--c-primary);
-  color: var(--c-primary-text);
-}
-
-.btn--danger {
-  background: var(--c-hot);
-  border-color: var(--c-hot);
-  color: #fff;
-}
-
-.btn:disabled,
-.seg__btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-height: var(--tap);
-}
-
-.check input {
-  width: 22px;
-  height: 22px;
-}
-
-.select {
-  min-height: var(--tap);
-  padding: 0 var(--sp-2);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-1);
-  background: var(--c-surface);
-  color: var(--c-text);
-  font: inherit;
-}
-
-.notice {
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--c-warn);
-  border-radius: var(--r-1);
-  background: color-mix(in srgb, var(--c-warn) 14%, var(--c-surface));
+  overscroll-behavior: contain;
 }
 
 .result {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-1);
   background: var(--c-surface-2);
   border: 2px solid var(--c-border);
@@ -151,23 +88,4 @@
 
 .result--hot {
   border-color: var(--c-hot);
-}
-
-@media (max-width: 900px) {
-  .create {
-    height: auto;
-  }
-
-  .create__body {
-    grid-template-columns: 1fr;
-  }
-
-  .create__editor {
-    height: 46dvh;
-    min-height: 300px;
-  }
-
-  .create__side {
-    --board-max-h: 38dvh;
-  }
 }

@@ -366,13 +366,14 @@ export class GameServer {
       this.matchRooms.delete(socket.id);
       return;
     }
-    if (matchRoom.bothSeated) {
+    // 同じルームを確保している別の人がいれば、ルームの確保は維持する
+    const otherHolder = [...this.matchRooms].some(([sid, rid]) => sid !== socket.id && rid === matchId);
+    if (matchRoom.bothSeated || !otherHolder) {
+      // 対戦中に主催者が抜けた、または確保していた人が誰もいなくなった: ルームを初期状態に戻す。
+      // 席が CPU だけ埋まった準備中のまま残すと、同じ合言葉で次に確保しようとしたとき「使用中」になってしまう (旧版にもあった不具合)
       this.removeRoomMembers(matchId);
       matchRoom.reset();
     }
-    // 同じルームを確保している別の人がいれば、ルームの確保は維持し、いなければ解放する
-    const otherHolder = [...this.matchRooms].some(([sid, rid]) => sid !== socket.id && rid === matchId);
-    if (!otherHolder) matchRoom.match = false;
     this.matchRooms.delete(socket.id);
   }
 }

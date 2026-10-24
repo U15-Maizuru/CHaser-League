@@ -1,18 +1,6 @@
-.learn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
 
-.learn__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
-}
 
 .learn__head .page-title {
-  margin: 0;
   margin-right: auto;
 }
 
@@ -39,10 +27,10 @@
 }
 
 .learn__layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-  gap: var(--sp-4);
-  align-items: start;
+  --side: minmax(280px, 360px);
+  /* 狭い画面で上下に並べる規則 (layout.css) のうち、下の段は使わない (一覧だけを出す) */
+  --split-top: 1fr;
+  --split-bottom: 0px;
 }
 
 .learn__hint {
@@ -54,13 +42,30 @@
 }
 
 .group__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
   margin: 0 0 var(--sp-2);
   font-size: var(--fs-lg);
 }
 
+.group__count {
+  padding: 0 var(--sp-2);
+  border-radius: 999px;
+  background: var(--c-surface-2);
+  color: var(--c-text-sub);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.group__count--all {
+  background: var(--c-ok);
+  color: #fff;
+}
+
 .group__row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: var(--sp-3);
   margin: 0;
   padding: 0;
@@ -69,12 +74,11 @@
 
 .stage {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: stretch;
+  gap: var(--sp-3);
   width: 100%;
   min-height: 92px;
-  padding: var(--sp-3);
+  padding: var(--sp-2);
   border: 2px solid var(--c-border);
   border-radius: var(--r-2);
   background: var(--c-surface);
@@ -82,6 +86,45 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.stage__thumb {
+  flex: 0 0 76px;
+  display: grid;
+  place-items: center;
+}
+
+.stage__thumb .mappreview {
+  width: 76px;
+  max-height: 100px;
+  border-width: 1px;
+}
+
+.stage__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.stage__goal {
+  margin-top: auto;
+  font-size: 0.8rem;
+  color: var(--c-text-sub);
+}
+
+.stage--next {
+  border-color: var(--c-warn);
+}
+
+.stage__badge {
+  padding: 0 var(--sp-2);
+  border-radius: 999px;
+  background: var(--c-warn);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .stage--on {
@@ -125,10 +168,6 @@
   color: var(--c-text-sub);
 }
 
-.learn__detail .detail {
-  position: sticky;
-  top: var(--sp-4);
-}
 
 .detail__goals {
   margin: 0;
@@ -211,11 +250,71 @@
 }
 
 @media (max-width: 900px) {
+  /* 狭い画面では、詳細は横ではなくシートで出すので、一覧だけを1列にする */
   .learn__layout {
-    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
   }
+}
 
-  .learn__detail .detail {
-    position: static;
-  }
+/* つづきから */
+.resume {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-color: var(--c-warn);
+}
+
+.resume__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.resume__label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--c-warn);
+}
+
+.resume__info {
+  color: var(--c-text-sub);
+}
+
+.resume--all {
+  border-color: var(--c-ok);
+  font-weight: 700;
+}
+
+/* 狭い画面で、ステージの詳細を下から出すシート */
+.overlay__card--sheet {
+  align-self: end;
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: var(--sp-3);
+}
+
+/* ステージ画面の、クリア条件の札 */
+.stagechips {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  background: var(--c-surface);
+  font-weight: 600;
+}
+
+.chip b {
+  font-size: var(--fs-lg);
 }

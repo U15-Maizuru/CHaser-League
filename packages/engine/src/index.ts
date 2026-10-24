@@ -6,3 +6,4 @@ export * from './mapfile.js';
 export * from './mapgen.js';
 export * from './validate-room.js';
 export * from './editor.js';
+export * from './editor-tools.js';

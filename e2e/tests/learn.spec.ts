@@ -31,10 +31,10 @@ function jsonFile(name: string, data: unknown): string {
 test('ステージ選択: ステージを選ぶと条件が出て、はじめるでステージ画面に進む', async ({ page }) => {
   await page.goto('/learn');
   await expect(page.getByRole('heading', { name: 'まなぶ' })).toBeVisible();
-  await expect(page.getByText('ステージ 1', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'ステージ 1', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /ステージ 1-1/ }).click();
   await expect(page.getByText('アイテムを 1 個ゲットしてクリア')).toBeVisible();
-  await page.getByRole('link', { name: /はじめる/ }).click();
+  await page.locator('.detail').getByRole('link', { name: /はじめる/ }).click();
   await expect(page).toHaveURL(/\/learn\/tutorial_1$/);
   await expect(page.locator('.blocklySvg')).toBeVisible();
 });

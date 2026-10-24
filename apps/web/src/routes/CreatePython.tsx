@@ -1,0 +1,356 @@
+// つくる (Python)。Python でプログラムを書き、ひとりで練習するか、サーバーで対戦する。
+// 書き方は pyCHaser と同じ (main(port, name, host) と while True:)。
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Socket } from 'socket.io-client';
+import { editorMapFromFile, editorMapFromLegacy, gameStateFromEditorMap, isLegacyMapJson, randomEditorMap, type GameState } from '@blockly-chaser/engine';
+import { pickCpuSpec } from '@blockly-chaser/cpu';
+import { LocalGame, NetGameApi, PythonProgram, type BoardUpdate, type GameApi, type GameResultEvent } from '@blockly-chaser/runtime';
+import { toLegacyMap } from '@blockly-chaser/engine';
+import { GameBoard } from '../components/GameBoard';
+import { ModeTabs } from '../components/ModeTabs';
+import { downloadBlob } from '../blockly/files';
+import { fetchRooms, type RoomSummary } from '../lib/api';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, groupRooms, normalizeToken, type MapEntry } from '../lib/rooms';
+import { connectGameSocket } from '../lib/socket';
+import { getPythonHost, pythonSources, setPythonConsole, warmUpPython } from '../python/host';
+import { PythonEditor } from '../python/PythonEditor';
+import './Create.css';
+import './CreatePython.css';
+
+const CODE_KEY = 'blockly-chaser.python.code';
+
+const TEMPLATE = `import argparse
+from lib.pyCHaser import *  # lib/pyCHaser.py
+
+player = None
+map_info = []
+
+def main(port, name, host):
+    global player, map_info
+
+    # サーバーと接続
+    player = Client(port=port, name=name, host=host)
+
+    while True:
+        # 準備完了 & 周辺探査
+        map_info = player.get_ready()
+        # ブロックがなければ上へ、あれば右へ
+        if map_info[Up] != Block:
+            player.walk(Up)
+        else:
+            player.walk(Right)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-p", "--port", default=2009)
+    parser.add_argument("-n", "--name", default="player")
+    parser.add_argument("-i", "--host", default="localhost")
+    args = parser.parse_args()
+    main(port=args.port, name=args.name, host=args.host)
+`;
+
+function readCode(): string {
+  try {
+    return localStorage.getItem(CODE_KEY) ?? TEMPLATE;
+  } catch {
+    return TEMPLATE;
+  }
+}
+
+const RESULT_TEXT: Record<string, string> = { cool: 'COOL の勝ち', hot: 'HOT の勝ち', draw: '引き分け' };
+
+type Where = 'local' | 'online';
+
+const boardOf = (s: GameState): BoardUpdate => ({
+  mapData: toLegacyMap(s),
+  coolScore: s.players.cool.score,
+  hotScore: s.players.hot.score,
+  turnsLeft: s.turnsLeft,
+});
+
+export function CreatePython() {
+  const [code, setCode] = useState(readCode);
+  const [where, setWhere] = useState<Where>('local');
+  const [level, setLevel] = useState(DEFAULT_CPU_LEVEL);
+  const [customMap, setCustomMap] = useState<{ name: string; state: () => GameState | null } | null>(null);
+  const [rooms, setRooms] = useState<MapEntry[]>([]);
+  const [roomId, setRoomId] = useState('');
+  const [online, setOnline] = useState<'cpu' | 'vs'>('cpu');
+  const [token, setToken] = useState('');
+  const [playerName, setPlayerName] = useState('player');
+  const [board, setBoard] = useState<BoardUpdate | null>(null);
+  const [names, setNames] = useState({ cool: 'COOL', hot: 'HOT' });
+  const [result, setResult] = useState<GameResultEvent | null>(null);
+  const [output, setOutput] = useState('');
+  const [running, setRunning] = useState(false);
+  const [pyReady, setPyReady] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const programRef = useRef<PythonProgram | null>(null);
+  const socketRef = useRef<Socket | null>(null);
+  const outputRef = useRef<HTMLPreElement>(null);
+
+  // Python の準備 (読み込みに数秒かかる) を、ページを開いたときから始めておく
+  useEffect(() => {
+    warmUpPython();
+    let alive = true;
+    getPythonHost().ready.then(
+      () => alive && setPyReady(true),
+      () => alive && setNotice('Python を読み込めませんでした。ページを開き直してください。'),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    fetchRooms()
+      .then((list: RoomSummary[]) => {
+        const g = groupRooms(list);
+        const entries = [...g.presets, ...g.uploads];
+        setRooms(entries);
+        setRoomId((cur) => cur || entries[0]?.room.id || '');
+      })
+      .catch(() => undefined); // サーバーがなくても、ひとりでの練習はできる
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CODE_KEY, code);
+    } catch {
+      /* 保存できなくても動作は続ける */
+    }
+  }, [code]);
+
+  useEffect(() => {
+    outputRef.current?.scrollTo({ top: outputRef.current.scrollHeight });
+  }, [output]);
+
+  useEffect(
+    () => () => {
+      programRef.current?.stop();
+      setPythonConsole(null);
+    },
+    [],
+  );
+
+  const print = useCallback((text: string) => setOutput((o) => o + (o ? '\n' : '') + text.replace(/^\n+/, '')), []);
+
+  const entry = useMemo(() => rooms.find((e) => e.room.id === roomId) ?? null, [rooms, roomId]);
+
+  const run = useCallback(() => {
+    if (programRef.current) return;
+    setOutput('Program output:\n=================');
+    setResult(null);
+    setBoard(null);
+    setNotice(null);
+    setPythonConsole(print);
+
+    const events = {
+      joined: (j: { coolName: string; hotName: string }) => setNames({ cool: j.coolName, hot: j.hotName }),
+      board: (b: BoardUpdate) => setBoard(b),
+      result: (r: GameResultEvent) => setResult(r),
+      error: (m: string) => setNotice(m),
+    };
+
+    let api: GameApi;
+    let join: { roomId: string; name: string } | undefined;
+    let cleanup = (): void => {};
+
+    if (where === 'local') {
+      const map = customMap?.state() ?? gameStateFromEditorMap(randomEditorMap({ width: 15, height: 17, turns: 100 }));
+      if (!map) return setNotice('マップに プレイヤーを おく ばしょが ありません');
+      setNames({ cool: 'あなた', hot: 'CPU' });
+      const game = new LocalGame({ state: map, opponent: pickCpuSpec(level), events });
+      game.start();
+      api = game;
+    } else {
+      if (!entry) return setNotice('へやを えらんでください');
+      const target = online === 'vs' ? (entry.vsId ?? entry.room.id) : (entry.cpuId ?? entry.room.id);
+      const socket = connectGameSocket();
+      socketRef.current = socket;
+      const net = new NetGameApi(socket, events);
+      api = net;
+      join = { roomId: `${target}?${normalizeToken(token)}`, name: playerName.trim() || 'player' };
+      cleanup = () => {
+        net.dispose();
+        socket.close();
+        socketRef.current = null;
+      };
+    }
+
+    const program = new PythonProgram({
+      code,
+      mode: 'net',
+      api,
+      host: getPythonHost(),
+      sources: pythonSources('net'),
+      print,
+      ...(join ? { join } : {}),
+    });
+    programRef.current = program;
+    setRunning(true);
+    program.start();
+    void program.finished.then(() => {
+      cleanup();
+      programRef.current = null;
+      setRunning(false);
+    });
+  }, [where, level, customMap, entry, online, token, playerName, code, print]);
+
+  const loadMap = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const json = JSON.parse(await file.text());
+      const editor = json?.map && typeof json.map === 'object' ? editorMapFromFile(json.map) : isLegacyMapJson(json) ? editorMapFromLegacy(json) : null;
+      if (!editor) return setNotice('マップの データが みつかりませんでした');
+      setCustomMap({ name: typeof json.name === 'string' ? json.name : file.name, state: () => gameStateFromEditorMap(editor) });
+      setNotice(null);
+    } catch {
+      setNotice('マップを よみこめませんでした');
+    }
+  };
+
+  const loadCode = async (file: File | undefined) => {
+    if (!file) return;
+    setCode(await file.text());
+  };
+
+  return (
+    <div className="page create pycreate">
+      <header className="page__head create__bar">
+        <h1 className="create__title">つくる</h1>
+        <ModeTabs mode="python" disabled={running} />
+        <div className="create__actions">
+          {running ? (
+            <button className="btn btn--danger" onClick={() => programRef.current?.stop()}>
+              ■ とめる
+            </button>
+          ) : (
+            <button className="btn btn--primary" onClick={run} disabled={!pyReady}>
+              {pyReady ? '▶ じっこう' : 'Python を じゅんびちゅう…'}
+            </button>
+          )}
+          <button className="btn" onClick={() => downloadBlob(code, 'player.py', 'text/x-python')}>
+            保存
+          </button>
+          <label className="btn">
+            開く
+            <input type="file" accept=".py,text/x-python,text/plain" hidden onChange={(e) => void loadCode(e.target.files?.[0]).then(() => (e.target.value = ''))} />
+          </label>
+          <button
+            className="btn"
+            disabled={running}
+            onClick={() => {
+              if (window.confirm('コードを さいしょの ひな形に もどしますか？')) setCode(TEMPLATE);
+            }}
+          >
+            ひな形に もどす
+          </button>
+        </div>
+      </header>
+
+      {notice && (
+        <div className="notice" role="alert">
+          {notice}
+        </div>
+      )}
+
+      <div className="page__split create__body">
+        <div className="create__editor create__editor--code">
+          <PythonEditor value={code} onChange={setCode} readOnly={running} />
+        </div>
+
+        <aside className="create__side">
+          <details className="card pycreate__setup" open={!running ? undefined : false}>
+            <summary className="pycreate__summary">
+              ⚙ せってい: {where === 'local' ? `ひとりで れんしゅう（CPU ${CPU_LEVELS.find((l) => l.value === level)?.label}）` : `サーバーで たいせん（${entry?.room.name ?? 'へや みせってい'}）`}
+            </summary>
+            <div className="seg" role="tablist" aria-label="あそぶ ばしょ">
+              <button className="seg__btn" role="tab" aria-selected={where === 'local'} onClick={() => setWhere('local')} disabled={running}>
+                ひとりで れんしゅう
+              </button>
+              <button className="seg__btn" role="tab" aria-selected={where === 'online'} onClick={() => setWhere('online')} disabled={running}>
+                サーバーで たいせん
+              </button>
+            </div>
+
+            {where === 'local' ? (
+              <>
+                <label className="pycreate__field">
+                  CPUの つよさ
+                  <select className="select" value={level} onChange={(e) => setLevel(Number(e.target.value))} disabled={running}>
+                    {CPU_LEVELS.map((l) => (
+                      <option key={l.value} value={l.value}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="pycreate__row">
+                  <span>マップ: {customMap ? customMap.name : 'ランダム'}</span>
+                  <label className="btn">
+                    マップを よみこむ
+                    <input type="file" accept=".json" hidden onChange={(e) => void loadMap(e.target.files?.[0]).then(() => (e.target.value = ''))} />
+                  </label>
+                  {customMap && (
+                    <button className="btn" onClick={() => setCustomMap(null)} disabled={running}>
+                      ランダムに もどす
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <label className="pycreate__field">
+                  へや
+                  <select className="select" value={roomId} onChange={(e) => setRoomId(e.target.value)} disabled={running || rooms.length === 0}>
+                    {rooms.length === 0 && <option value="">(サーバーに つながっていません)</option>}
+                    {rooms.map(({ room }) => (
+                      <option key={room.id} value={room.id}>
+                        {room.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {entry?.cpuId && entry?.vsId && (
+                  <div className="seg" role="tablist" aria-label="たいせんの しゅるい">
+                    <button className="seg__btn" role="tab" aria-selected={online === 'cpu'} onClick={() => setOnline('cpu')} disabled={running}>
+                      CPU
+                    </button>
+                    <button className="seg__btn" role="tab" aria-selected={online === 'vs'} onClick={() => setOnline('vs')} disabled={running}>
+                      ユーザー
+                    </button>
+                  </div>
+                )}
+                <label className="pycreate__field">
+                  あいことば
+                  <input className="input" value={token} onChange={(e) => setToken(e.target.value.replace(/[^\x21-\x7E]/g, ''))} placeholder="(なくてもOK)" disabled={running} />
+                </label>
+                <label className="pycreate__field">
+                  プレイヤーの なまえ
+                  <input className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} maxLength={32} disabled={running} />
+                </label>
+              </>
+            )}
+          </details>
+
+          <div className="create__board">
+
+            <GameBoard board={board} coolName={names.cool} hotName={names.hot} me="cool" />
+
+          </div>
+          {result && (
+            <div className={`result result--${result.winner}`} role="status">
+              <strong>{RESULT_TEXT[result.winner] ?? result.winner}</strong>
+              <span>{result.info}</span>
+            </div>
+          )}
+          <pre className="console" ref={outputRef} aria-label="プログラムの出力" aria-live="polite">
+            {output}
+          </pre>
+        </aside>
+      </div>
+    </div>
+  );
+}

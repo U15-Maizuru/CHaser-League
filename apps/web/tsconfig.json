@@ -15,6 +15,9 @@
     "paths": {
       "@data/*": [
         "../../data/*"
+      ],
+      "@py/*": [
+        "../../packages/pylib/py/*"
       ]
     }
   },

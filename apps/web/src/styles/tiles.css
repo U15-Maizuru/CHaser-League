@@ -1,0 +1,72 @@
+/* マスの見た目 (盤面・エディタ・プレビューで共通)。
+   すべてベクター絵 (SVG) と CSS だけで描くので、どんな大きさでもにじまず、明るい/暗い画面にも合わせられる。
+   色だけに頼らないよう、COOL は丸い顔、HOT は角ばった顔で、形でも見分けられる。
+
+   使い方: <div class="tile tile--floor tile--alt"></div>
+     種類: tile--floor | tile--block | tile--item | tile--cool | tile--hot | tile--both
+     tile--alt: 市松模様の、もう一方の色 (床の見分けやすさのため。(x + y) が奇数のマスに付ける) */
+
+:root {
+  --tile-a: #eef2fb;
+  --tile-b: #e3e9f5;
+  --tile-line: rgb(120 135 170 / 0.22);
+
+  --svg-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 87C22 67 9 46 21 29c9-12 25-9 29 4 4-13 20-16 29-4 12 17-1 38-29 58z' fill='%23ff4d6d' stroke='%23c9184a' stroke-width='4' stroke-linejoin='round'/%3E%3Cellipse cx='33' cy='36' rx='8' ry='5' fill='%23fff' opacity='.6' transform='rotate(-35 33 36)'/%3E%3C/svg%3E");
+
+  --svg-block: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='5' y='5' width='90' height='90' rx='13' fill='%238b93a1' stroke='%235b6272' stroke-width='5'/%3E%3Cpath d='M5 50h90M50 5v45M28 50v45M72 50v45' stroke='%235b6272' stroke-width='3' opacity='.65'/%3E%3Crect x='12' y='11' width='76' height='9' rx='4.5' fill='%23fff' opacity='.3'/%3E%3C/svg%3E");
+
+  --svg-cool: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='55' r='38' fill='%231c8fe3' stroke='%230b5fb0' stroke-width='5'/%3E%3Crect x='23' y='41' width='54' height='26' rx='13' fill='%23e8f4ff'/%3E%3Ccircle cx='38' cy='54' r='6.5' fill='%230b2a4a'/%3E%3Ccircle cx='62' cy='54' r='6.5' fill='%230b2a4a'/%3E%3Cpath d='M50 17V8' stroke='%230b5fb0' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='50' cy='8' r='5.5' fill='%23ffd166'/%3E%3C/svg%3E");
+
+  --svg-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='13' y='28' width='74' height='62' rx='16' fill='%23e5484d' stroke='%23a3242b' stroke-width='5'/%3E%3Cpath d='M23 30 31 9 41 25 50 5 59 25 69 9 77 30Z' fill='%23ffb703' stroke='%23d98200' stroke-width='3.5' stroke-linejoin='round'/%3E%3Crect x='23' y='47' width='54' height='23' rx='7' fill='%23fff0f0'/%3E%3Cpath d='M29 50l15 8M71 50L56 58' stroke='%23a3242b' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='38' cy='62' r='4.8' fill='%23330000'/%3E%3Ccircle cx='62' cy='62' r='4.8' fill='%23330000'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --tile-a: #232a3f;
+    --tile-b: #1d2336;
+    --tile-line: rgb(160 175 215 / 0.12);
+  }
+}
+
+:root[data-theme='dark'] {
+  --tile-a: #232a3f;
+  --tile-b: #1d2336;
+  --tile-line: rgb(160 175 215 / 0.12);
+}
+
+.tile {
+  background-color: var(--tile-a);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 86%;
+}
+
+.tile--alt {
+  background-color: var(--tile-b);
+}
+
+.tile--block {
+  background-image: var(--svg-block);
+  background-size: 96%;
+}
+
+.tile--item {
+  background-image: var(--svg-heart);
+}
+
+.tile--cool {
+  background-image: var(--svg-cool);
+  background-size: 92%;
+}
+
+.tile--hot {
+  background-image: var(--svg-hot);
+  background-size: 92%;
+}
+
+/* 同じマスに COOL と HOT が重なっているとき (対戦中、ぶつかったとき) */
+.tile--both {
+  background-image: var(--svg-cool), var(--svg-hot);
+  background-size: 62%, 62%;
+  background-position: 12% 62%, 88% 62%;
+}

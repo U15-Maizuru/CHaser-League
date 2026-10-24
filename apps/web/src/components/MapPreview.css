@@ -15,26 +15,3 @@
   text-align: center;
   color: var(--c-text-sub);
 }
-
-.mp {
-  background: var(--c-surface);
-  outline: 1px solid color-mix(in srgb, var(--c-border) 60%, transparent);
-  outline-offset: -1px;
-}
-
-.mp--block {
-  background: #8a8f98;
-}
-
-.mp--item {
-  background: radial-gradient(circle, var(--c-hot) 38%, transparent 42%), var(--c-surface);
-}
-
-.mp--cool {
-  background: radial-gradient(circle, var(--c-cool) 55%, transparent 58%), var(--c-surface);
-}
-
-.mp--hot {
-  background: radial-gradient(circle, var(--c-hot) 55%, transparent 58%), var(--c-surface);
-  filter: hue-rotate(0deg);
-}

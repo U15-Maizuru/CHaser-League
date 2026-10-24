@@ -158,8 +158,8 @@ function StageView({ stage }: { stage: StageDef }) {
   const over = limited && blockCount > stage.blockLimit;
 
   return (
-    <div className="create stagepage">
-      <header className="create__bar">
+    <div className="page create stagepage">
+      <header className="page__head create__bar">
         <Link className="btn" to="/learn" aria-label="ステージ一覧へもどる">
           ← 一覧
         </Link>
@@ -199,22 +199,22 @@ function StageView({ stage }: { stage: StageDef }) {
         </div>
       )}
 
-      <div className="create__body">
+      <div className="page__split create__body">
         <div className="create__editor" ref={containerRef} />
         <aside className="create__side">
-          <div className="card stageinfo">
-            <ul className="stageinfo__goals" aria-label="クリアの じょうけん">
-              {goalText(stage).map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-            <div className={`stageinfo__blocks${over ? ' stageinfo__blocks--over' : ''}`} role="status">
-              ブロック <b>{blockCount}</b>
+          {/* クリアの条件を、1行の小さな札にして、盤面に場所を譲る */}
+          <div className="stagechips" role="group" aria-label={goalText(stage).join('、')}>
+            <span className="chip">{stage.mode === 'gethart' ? `🌻 ${stage.goalItems}こ` : '🧱 HOTに ブロック'}</span>
+            <span className={`chip stageinfo__blocks${over ? ' stageinfo__blocks--over' : ''}`} role="status">
+              🧩 ブロック <b>{blockCount}</b>
               {limited && <> / {stage.blockLimit}</>}
-              {over && <span> （おおすぎます）</span>}
-            </div>
+              {over && ' ！おおすぎ'}
+            </span>
+            <span className="chip">⏱ {stage.turns}ターン</span>
           </div>
-          <GameBoard board={board} coolName="あなた" hotName={stage.cpu || stage.mode === 'puthot' ? 'HOT' : ''} me="cool" />
+          <div className="create__board">
+            <GameBoard board={board} coolName="あなた" hotName={stage.cpu || stage.mode === 'puthot' ? 'HOT' : ''} me="cool" />
+          </div>
           <pre className="console" ref={outputRef} aria-label="プログラムの出力" aria-live="polite">
             {output}
           </pre>

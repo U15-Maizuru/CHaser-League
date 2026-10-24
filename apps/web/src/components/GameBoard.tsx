@@ -38,10 +38,22 @@ function seenCells(board: BoardUpdate): Set<string> {
   return out;
 }
 
+const KIND: Record<number, string> = { 2: 'block', 3: 'item', [COOL]: 'cool', [HOT]: 'hot', [BOTH]: 'both' };
+
+/**
+ * 盤面。置かれた場所の空いている大きさに収まる大きさになる (置き場所の高さが決まっていること)。
+ * 上にスコアとのこりターンを固定で出し、その下の領域に盤面を最大の大きさで出す。
+ */
 export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me }: Props) {
   const seen = useMemo(() => (board ? seenCells(board) : new Set<string>()), [board]);
   if (!board) {
-    return <div className="board board--empty">ゲームを はじめると ここに ばんめんが でます</div>;
+    return (
+      <div className="board-wrap">
+        <div className="board-area">
+          <div className="board board--empty">ゲームを はじめると ここに ばんめんが でます</div>
+        </div>
+      </div>
+    );
   }
   const rows = board.mapData;
   const cols = rows[0]?.length ?? 0;
@@ -49,7 +61,9 @@ export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me }: Pro
     <div className="board-wrap">
       <div className="board-scores" role="status" aria-live="polite">
         <span className={`score score--cool${me === 'cool' ? ' score--me' : ''}`}>
-          <span className="score__tag" aria-hidden="true">🔵</span>
+          <span className="score__tag" aria-hidden="true">
+            🔵
+          </span>
           {coolName}
           <b>{board.coolScore}</b>
         </span>
@@ -59,30 +73,25 @@ export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me }: Pro
         <span className={`score score--hot${me === 'hot' ? ' score--me' : ''}`}>
           <b>{board.hotScore}</b>
           {hotName}
-          <span className="score__tag" aria-hidden="true">🔴</span>
+          <span className="score__tag" aria-hidden="true">
+            🔴
+          </span>
         </span>
       </div>
-      <div
-        className="board"
-        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, aspectRatio: `${cols} / ${rows.length}`, ['--ratio' as string]: cols / rows.length }}
-        role="img"
-        aria-label={`${cols}かける${rows.length}の ばんめん`}
-      >
-        {rows.flatMap((row, y) =>
-          row.map((v, x) => (
-            <div key={`${x},${y}`} className={`cell cell--${cellClass(v)}${seen.has(`${x},${y}`) ? ' cell--seen' : ''}`}>
-              {v === 3 && <img src="/images/hart.png" alt="アイテム" draggable={false} />}
-              {v === 2 && <img src="/images/wall.png" alt="ブロック" draggable={false} />}
-              {(v === COOL || v === BOTH) && <img className="cell__player" src="/images/cool.png" alt="COOL" draggable={false} />}
-              {(v === HOT || v === BOTH) && <img className="cell__player" src="/images/hot.png" alt="HOT" draggable={false} />}
-            </div>
-          )),
-        )}
+      <div className="board-area">
+        <div
+          className="board"
+          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))`, aspectRatio: `${cols} / ${rows.length}`, ['--ratio' as string]: cols / rows.length }}
+          role="img"
+          aria-label={`${cols}かける${rows.length}の ばんめん。COOL ${board.coolScore}てん、HOT ${board.hotScore}てん`}
+        >
+          {rows.flatMap((row, y) =>
+            row.map((v, x) => (
+              <div key={`${x},${y}`} className={`cell tile tile--${KIND[v] ?? 'floor'}${(x + y) % 2 ? ' tile--alt' : ''}${seen.has(`${x},${y}`) ? ' cell--seen' : ''}`} />
+            )),
+          )}
+        </div>
       </div>
     </div>
   );
-}
-
-function cellClass(v: number): string {
-  return v === 2 ? 'block' : v === 3 ? 'item' : v === COOL || v === HOT || v === BOTH ? 'player' : 'floor';
 }

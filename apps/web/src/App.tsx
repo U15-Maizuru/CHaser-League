@@ -3,7 +3,8 @@ import { Home } from './routes/Home';
 import { Create } from './routes/Create';
 import { StageMap } from './routes/learn/StageMap';
 import { StagePage } from './routes/learn/Stage';
-import { Maps } from './routes/Maps';
+import { CreatePython } from './routes/CreatePython';
+import { MapEditor } from './routes/maps/MapEditor';
 import { Host } from './routes/battle/Host';
 import { Lobby } from './routes/battle/Lobby';
 import { Watch } from './routes/battle/Watch';
@@ -36,10 +37,11 @@ export function App() {
           <Route path="/learn" element={<StageMap />} />
           <Route path="/learn/:stageId" element={<StagePage />} />
           <Route path="/create" element={<Create />} />
+          <Route path="/create/python" element={<CreatePython />} />
           <Route path="/battle" element={<Lobby />} />
           <Route path="/battle/host" element={<Host />} />
           <Route path="/battle/watch" element={<Watch />} />
-          <Route path="/maps" element={<Maps />} />
+          <Route path="/maps" element={<MapEditor />} />
           <Route path="*" element={<Placeholder title="ページが見つかりません" />} />
         </Routes>
       </main>

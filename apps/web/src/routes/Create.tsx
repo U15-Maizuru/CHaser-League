@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { ModeTabs } from '../components/ModeTabs';
 import type { Socket } from 'socket.io-client';
 import { NetGameApi, ProgramRunner, type BoardUpdate, type GameResultEvent } from '@blockly-chaser/runtime';
 import { GameBoard } from '../components/GameBoard';
@@ -15,7 +17,8 @@ const RESULT_TEXT: Record<string, string> = { cool: 'COOL の勝ち', hot: 'HOT 
 
 export function Create() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
-  const [mode, setMode] = useState<Mode>('basic');
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState<Mode>(params.get('mode') === 'expert' ? 'expert' : 'basic');
   const [roomsReady, setRoomsReady] = useState(false);
   const [board, setBoard] = useState<BoardUpdate | null>(null);
   const [names, setNames] = useState<{ cool: string; hot: string }>({ cool: 'COOL', hot: 'HOT' });
@@ -137,16 +140,10 @@ export function Create() {
   };
 
   return (
-    <div className="create">
-      <header className="create__bar">
+    <div className="page create">
+      <header className="page__head create__bar">
         <h1 className="create__title">つくる</h1>
-        <div className="seg" role="tablist" aria-label="むずかしさ">
-          {(['basic', 'expert'] as const).map((m) => (
-            <button key={m} role="tab" aria-selected={mode === m} className="seg__btn" onClick={() => !running && setMode(m)} disabled={running}>
-              {m === 'basic' ? '初級' : '上級'}
-            </button>
-          ))}
-        </div>
+        <ModeTabs mode={mode} onChange={(m) => m !== 'python' && !running && setMode(m)} disabled={running} />
         <div className="create__actions">
           {running ? (
             <button className="btn btn--danger" onClick={stop}>
@@ -190,10 +187,12 @@ export function Create() {
         </div>
       )}
 
-      <div className="create__body">
+      <div className="page__split create__body">
         <div className="create__editor" ref={containerRef} />
         <aside className="create__side">
-          <GameBoard board={board} coolName={names.cool} hotName={names.hot} />
+          <div className="create__board">
+            <GameBoard board={board} coolName={names.cool} hotName={names.hot} />
+          </div>
           {result && (
             <div className={`result result--${result.winner}`} role="status">
               <strong>{RESULT_TEXT[result.winner] ?? result.winner}</strong>

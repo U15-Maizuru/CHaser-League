@@ -110,3 +110,25 @@ describe('古い保存形式', () => {
     expect(m.hot).toBeNull();
   });
 });
+
+describe('対戦の状態を作る', () => {
+  it('位置が決まっていれば、そのまま使う', async () => {
+    const { gameStateFromEditorMap } = await import('./index.js');
+    let m = createEmptyMap(8, 8, 40);
+    m = paint(paint(m, 1, 1, 'cool'), 6, 6, 'hot');
+    const s = gameStateFromEditorMap(m)!;
+    expect(s.players.cool).toMatchObject({ x: 1, y: 1 });
+    expect(s.players.hot).toMatchObject({ x: 6, y: 6 });
+    expect(s.turnsLeft).toBe(40);
+  });
+
+  it('決まっていなければ、床の上に乱数で置く。同じマスにはならない', async () => {
+    const { gameStateFromEditorMap } = await import('./index.js');
+    for (let i = 0; i < 50; i++) {
+      const s = gameStateFromEditorMap(paint(createEmptyMap(8, 8, 40), 2, 2, 'cool'))!;
+      expect(s.players.cool).toMatchObject({ x: 2, y: 2 });
+      expect(s.players.hot.x === 2 && s.players.hot.y === 2).toBe(false);
+      expect(s.grid[s.players.hot.y]![s.players.hot.x]).toBe(0);
+    }
+  });
+});
