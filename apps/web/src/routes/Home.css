@@ -1,0 +1,209 @@
+.home__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding: var(--sp-2) var(--sp-2) var(--sp-5);
+}
+
+/* COOL と HOT が向かい合う帯。青と赤を斜めに分け、境目に黄色の線 */
+.home-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-5) 36px;
+  border: var(--bw) solid var(--c-ink);
+  box-shadow: 8px 8px 0 var(--c-ink);
+  background: linear-gradient(115deg, #1550c4 0 49.6%, #ffd23f 49.6% 50.4%, #c41f35 50.4% 100%);
+  color: #ffffff;
+  text-align: center;
+}
+
+.home-hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2rem, 6vw, 3.75rem);
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
+}
+
+.home-hero__lead {
+  margin: 0;
+  font-size: clamp(0.95rem, 2vw, 1.25rem);
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+}
+
+.home-hero__vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 5vw, 48px);
+  margin-top: var(--sp-3);
+}
+
+.home-hero__player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.home-hero__player img {
+  width: clamp(76px, 14vw, 160px);
+  height: clamp(76px, 14vw, 160px);
+  border: 4px solid #ffffff;
+}
+
+/* HOT は左向きにして、COOL と向かい合わせる */
+.home-hero__player--hot img {
+  transform: scaleX(-1);
+}
+
+.home-hero__player figcaption {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2.4vw, 1.5rem);
+  letter-spacing: 0.2em;
+}
+
+.home-hero__vs-mark {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 8vw, 5.5rem);
+  line-height: 1;
+  color: #ffd23f;
+  text-shadow: 0 6px 0 #1a1400;
+}
+
+.home-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+}
+
+.home-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 20px 22px;
+  background: var(--c-surface);
+  border: var(--bw) solid var(--c-frame);
+  box-shadow: var(--shadow);
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.home-card:hover {
+  border-color: var(--c-primary);
+}
+
+.home-card:active,
+.home-league:active {
+  transform: translate(2px, 2px);
+}
+
+.home-card__icons {
+  display: flex;
+  flex: none;
+}
+
+.home-card__icons img {
+  width: 48px;
+  height: 48px;
+}
+
+/* 2 人並べるときは、半分ずつ重ねて同じ幅に収める */
+.home-card__icons--2 img {
+  width: 36px;
+  object-fit: cover;
+}
+
+/* 戦う: 上の帯と同じく、HOT (2 人目) を左向きにして COOL と向かい合わせる */
+.home-card__icons--2 img:last-child {
+  transform: scaleX(-1);
+}
+
+.home-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-card__title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.home-card__desc {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--c-text-sub);
+}
+
+/* リーグの入口 (黄色の帯) */
+.home-league {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 20px 28px;
+  background: var(--c-primary);
+  border: var(--bw) solid var(--c-primary-text);
+  box-shadow: var(--shadow);
+  color: var(--c-primary-text);
+  text-decoration: none;
+}
+
+.home-league__desc {
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.home-league__go {
+  flex: none;
+  margin-left: auto;
+}
+
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+@media (max-width: 600px) {
+  .home__scroll {
+    gap: var(--sp-4);
+    padding: 0 0 var(--sp-4);
+  }
+
+  .home-hero {
+    padding: 18px 12px 20px;
+    box-shadow: 5px 5px 0 var(--c-ink);
+  }
+
+  .home-cards {
+    gap: var(--sp-3);
+  }
+
+  .home-card,
+  .home-league {
+    padding: 14px 16px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .home-card__icons img {
+    width: 40px;
+    height: 40px;
+  }
+
+  .home-card__icons--2 img {
+    width: 30px;
+  }
+
+  .home-card__title {
+    font-size: 1.25rem;
+  }
+}
