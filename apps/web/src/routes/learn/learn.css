@@ -1,0 +1,471 @@
+/* 学ぶ: ステージの一覧 (StageMap) と、ステージの画面 (Stage・StagePython) */
+
+.learn__head {
+  gap: var(--sp-4);
+}
+
+/* クリアした数: 右端に、ドットの目盛りと数 */
+.learn__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: auto;
+}
+
+.learn__progress-label {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--c-text-sub);
+}
+
+.learn__bar {
+  display: block;
+  width: 160px;
+  height: 16px;
+  padding: 2px;
+  border: 2px solid var(--c-ink);
+  background: var(--c-surface-2);
+}
+
+/* 区切りの入った黄色の目盛り */
+.learn__bar span {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--c-primary) 0 8px, transparent 8px 10px);
+}
+
+.learn__progress b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.375rem;
+  white-space: nowrap;
+}
+
+.learn__layout {
+  --side: 300px;
+  /* 狭い画面で上下に並べる規則 (layout.css) のうち、下の段は使わない (一覧だけを出す) */
+  --split-top: 1fr;
+  --split-bottom: 0px;
+}
+
+.learn__hint {
+  color: var(--c-text-sub);
+}
+
+/* つづきから (青い帯) */
+.resume {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 24px;
+  border: var(--bw) solid var(--c-ink);
+  box-shadow: var(--shadow);
+  background: var(--c-blue);
+  color: var(--c-blue-text);
+}
+
+.resume__img {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border: 3px solid #ffffff;
+}
+
+.resume__text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.resume__label {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: #cfe0ff;
+}
+
+.resume__name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+
+.resume--all {
+  justify-content: center;
+  background: var(--c-surface);
+  color: var(--c-text);
+  border-color: var(--c-ok);
+  font-weight: 800;
+}
+
+.group {
+  margin-bottom: var(--sp-5);
+}
+
+.group__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-3);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.5rem;
+}
+
+.group__count {
+  padding: 2px 10px;
+  border: 2px solid var(--c-frame);
+  color: var(--c-text-sub);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.group__count--all {
+  background: var(--c-primary);
+  border-color: var(--c-primary-text);
+  color: var(--c-primary-text);
+}
+
+.group__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0 6px 6px 0; /* 影のぶん */
+  list-style: none;
+}
+
+.stage {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  min-height: 92px;
+  padding: 12px;
+  border: var(--bw) solid var(--c-frame);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stage:hover {
+  border-color: var(--c-text-sub);
+}
+
+/* 次にやるステージ: 黄色の枠と影 */
+.stage--next {
+  border-color: var(--c-primary);
+  box-shadow: var(--shadow);
+}
+
+/* 選んでいるステージ (右に詳しく出ている) */
+.stage--on {
+  border-color: var(--c-link);
+  outline: 3px solid var(--c-link);
+  outline-offset: -6px;
+}
+
+.stage__thumb {
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+}
+
+/* マップは、いつも同じ大きさの枠の中に、縦横比のまま収める (切り抜きの形でカードの高さが変わらない) */
+.stage__map {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+/* バッジの場所は、ランダムでないカードでも同じ高さで空けておく */
+.stage__badgeslot {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 1.4rem;
+}
+
+.stage__thumb .randombadge {
+  margin-right: 0;
+  width: 100%;
+  text-align: center;
+}
+
+/* 小さいサムネイルでは、? の印も小さくする */
+.stage__thumb .mappreview .mappreview__ghost {
+  font-size: 11px;
+  box-shadow: inset 0 0 0 1px #fff;
+}
+
+.stage__thumb .mappreview {
+  width: min(100cqw, calc(100cqh * var(--ratio, 1)));
+  border: 2px solid var(--c-ink);
+}
+
+.stage__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.stage__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.stage__name {
+  font-size: 1.06rem;
+  font-weight: 800;
+}
+
+.stage__info {
+  font-size: 0.875rem;
+  color: var(--c-text-sub);
+}
+
+.stage__goal {
+  margin-top: auto;
+  font-size: 0.8rem;
+  color: var(--c-text-sub);
+}
+
+/* 目標は、アイテム数とブロック数を1行ずつ */
+.stage__goalline {
+  display: block;
+}
+
+/* 「次」の札 */
+.stage__badge {
+  flex: none;
+  padding: 2px 10px;
+  background: var(--c-primary);
+  color: var(--c-primary-text);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+/* 「クリア」の札 */
+.stage__mark--done {
+  flex: none;
+  padding: 1px 8px;
+  border: 2px solid var(--c-ok);
+  color: var(--c-ok);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+/* 選んだステージの詳しいこと (右の欄・狭い画面ではシート) */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+}
+
+.detail__name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.375rem;
+}
+
+.detail__lead {
+  margin: 0;
+  font-weight: 800;
+}
+
+/* マップの絵と、その下にクリアの条件 (条件の文は長いので、横に並べると折り返しが多くなる) */
+.detail__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.detail__map {
+  display: flex;
+  justify-content: center;
+}
+
+.detail__map .mappreview {
+  width: 100%;
+  border: 2px solid var(--c-ink);
+}
+
+.detail__goalbox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.detail__goalhead {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--c-accent-text);
+}
+
+.detail__goals {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.detail__note {
+  margin: 0;
+  color: var(--c-text-sub);
+  font-size: 0.9rem;
+}
+
+.detail__note--random {
+  color: var(--c-text);
+}
+
+/* ランダムに配置が決まるステージの札 */
+.randombadge {
+  display: inline-block;
+  margin-right: var(--sp-1);
+  padding: 0 var(--sp-2);
+  background: var(--c-warn);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ステージ画面 */
+.stagepage__heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stagepage__titlerow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.stagepage__info {
+  color: var(--c-text-sub);
+}
+
+/* 目標・ブロック・ターン: ラベルを上、値を下にした3列 */
+.stagefacts {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  margin: 0;
+  border: var(--bw) solid var(--c-frame);
+  background: var(--c-surface);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+
+.fact + .fact {
+  border-left: 2px dashed var(--c-border);
+}
+
+.fact dt {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--c-text-sub);
+}
+
+.fact dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  line-height: 1.3;
+}
+
+.fact__max {
+  color: var(--c-text-sub);
+}
+
+.fact__warn {
+  margin-left: var(--sp-1);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.fact--over dd {
+  color: var(--c-hot);
+}
+
+/* クリアのときの絵 */
+.overlay__img {
+  max-width: 100%;
+  max-height: 200px;
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  /* 狭い画面では、詳細は横ではなくシートで出すので、一覧だけを1列にする */
+  .learn__layout {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .learn__progress-label {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .learn__progress {
+    margin-left: 0;
+  }
+
+  .resume {
+    gap: var(--sp-3);
+    padding: var(--sp-3);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .resume__img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .resume__name {
+    font-size: 1.25rem;
+  }
+
+  .group__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
