@@ -1,0 +1,151 @@
+/* 広い画面では 2 列 (かたまりの高さはそれぞれ) */
+.settings__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: 20px;
+  min-height: 0;
+  max-width: 1100px;
+  padding: 0 6px 6px 0; /* 影のぶん */
+}
+
+.settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+}
+
+.settings__group h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+
+/* 見た目 (新しく足したかたまり) は黄色の枠 */
+.settings__group[aria-labelledby='set-look'] {
+  border-color: var(--c-primary);
+}
+
+.settings__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 44px;
+}
+
+.settings__label {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 200px;
+  font-weight: 600;
+}
+
+.settings__label small,
+.settings__check small {
+  display: block;
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.settings__check {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.settings__check input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.settings__item input[type='range'] {
+  flex: 1 1 160px;
+  min-height: 44px;
+}
+
+.settings__about {
+  margin: 0;
+}
+
+/* 画面の明るさ: 3 つの見本から選ぶ */
+.theme-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  max-width: 480px;
+}
+
+.theme-pick__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-1);
+  border: var(--bw) solid var(--c-frame);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.theme-pick__btn[aria-checked='true'] {
+  border-color: var(--c-primary-text);
+  background: var(--c-primary);
+  color: var(--c-primary-text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 見本: 左がメニュー、右に画面のカード。色はそれぞれのモードの色そのもの (いまのモードに左右されない) */
+.theme-pick__sample {
+  width: 72px;
+  height: 44px;
+  border: 2px solid #3a3f7a;
+}
+
+.theme-pick__sample--dark {
+  background: linear-gradient(90deg, #0a0b19 0 14px, #101226 14px);
+}
+
+.theme-pick__sample--dark,
+.theme-pick__sample--light {
+  position: relative;
+}
+
+.theme-pick__sample--dark::after,
+.theme-pick__sample--light::after {
+  content: '';
+  position: absolute;
+  inset: 8px 8px 8px 22px;
+}
+
+.theme-pick__sample--dark::after {
+  background: #1b1e3d;
+}
+
+.theme-pick__sample--light {
+  background: linear-gradient(90deg, #ffffff 0 12px, #1b1e3d 12px 14px, #f3f4fa 14px);
+}
+
+.theme-pick__sample--light::after {
+  background: #ffffff;
+  border: 2px solid #1b1e3d;
+}
+
+.theme-pick__sample--system {
+  background: linear-gradient(90deg, #101226 50%, #f3f4fa 50%);
+  border-color: currentColor;
+}
+
+.settings__note {
+  color: var(--c-text-sub);
+}
+
+.settings__sub {
+  font-weight: 800;
+}
