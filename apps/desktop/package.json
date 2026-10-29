@@ -1,0 +1,29 @@
+{
+  "name": "@blockly-chaser/desktop",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Blockly CHaser (デスクトップ版)。サーバーと画面を同梱し、他の端末からも接続できる",
+  "author": "Blockly CHaser",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node start.mjs",
+    "dist": "node build.mjs --dist && electron-builder",
+    "dist:win": "node build.mjs --dist && electron-builder --win",
+    "dist:mac": "node build.mjs --dist && electron-builder --mac",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@blockly-chaser/server": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "^33.0.2",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
