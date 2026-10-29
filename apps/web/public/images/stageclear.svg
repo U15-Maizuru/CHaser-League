@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" font-family="'Hiragino Maru Gothic ProN','Arial Rounded MT Bold','Meiryo','Yu Gothic',sans-serif" font-weight="900">
+  <!-- 紙吹雪 -->
+  <g>
+    <rect x="30" y="30" width="14" height="8" rx="2" fill="#f5c542" transform="rotate(25 37 34)"/>
+    <rect x="80" y="12" width="12" height="7" rx="2" fill="#ef6f6c" transform="rotate(-30 86 15)"/>
+    <rect x="400" y="20" width="14" height="8" rx="2" fill="#4aa3df" transform="rotate(35 407 24)"/>
+    <rect x="445" y="60" width="12" height="7" rx="2" fill="#5cc47a" transform="rotate(-20 451 63)"/>
+    <rect x="20" y="130" width="12" height="7" rx="2" fill="#4aa3df" transform="rotate(-40 26 133)"/>
+    <rect x="450" y="150" width="14" height="8" rx="2" fill="#f5c542" transform="rotate(20 457 154)"/>
+    <circle cx="60" cy="195" r="6" fill="#ef6f6c"/>
+    <circle cx="425" cy="205" r="6" fill="#5cc47a"/>
+    <circle cx="150" cy="20" r="5" fill="#5cc47a"/>
+    <circle cx="330" cy="14" r="5" fill="#ef6f6c"/>
+  </g>
+  <!-- 星 -->
+  <polygon points="52,78 58,94 76,94 62,104 67,121 52,111 37,121 42,104 28,94 46,94" fill="#f5c542" stroke="#e0a21a" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="428,92 433,105 448,105 436,114 440,128 428,120 416,128 420,114 408,105 423,105" fill="#f5c542" stroke="#e0a21a" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Congratulations!! -->
+  <g transform="rotate(-4 240 80)">
+    <text x="240" y="92" font-size="52" text-anchor="middle" fill="none" stroke="#2f6fa8" stroke-width="12" stroke-linejoin="round">Congratulations!!</text>
+    <text x="240" y="92" font-size="52" text-anchor="middle" fill="#4aa3df" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Congratulations!!</text>
+  </g>
+  <!-- リボン -->
+  <g transform="rotate(3 240 170)">
+    <polygon points="70,150 110,150 95,177 110,204 70,204 85,177" fill="#d96a2b"/>
+    <polygon points="410,150 370,150 385,177 370,204 410,204 395,177" fill="#d96a2b"/>
+    <rect x="95" y="138" width="290" height="78" rx="12" fill="#f58b3c" stroke="#d96a2b" stroke-width="4"/>
+    <text x="240" y="193" font-size="44" text-anchor="middle" fill="#fff" stroke="#b9531a" stroke-width="2" paint-order="stroke">ステージクリア！</text>
+  </g>
+</svg>

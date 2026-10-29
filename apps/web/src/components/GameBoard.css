@@ -1,0 +1,250 @@
+/* 盤面は、置かれた場所の「空いている大きさ」に収まるように大きさを決める (はみ出してスクロールさせない)。
+   置き場所 (親) は高さが決まっていること。 */
+.board-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* 盤面の上の得点の行: 左 COOL / 中央 残りターン / 右 HOT の3列。
+   文字の大きさは、この盤面の幅で決める (サイドが狭くても、名前・点数・ターンがはみ出さない) */
+.board-wrap {
+  container-type: inline-size;
+}
+
+.board-scores {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--sp-2);
+  font-weight: 700;
+  font-size: clamp(0.9rem, 3.6cqw, 1.4rem);
+}
+
+.board-area {
+  flex: 1;
+  min-height: 120px;
+  container-type: size;
+  display: grid;
+  /* 横は中央、縦は上に付ける (枠の高さが少し変わっても盤面が上下に動かないように) */
+  justify-items: center;
+  align-items: start;
+}
+
+/* 得点の札: 名前を上、点数を下に。長い名前は … で省略する */
+.score {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-2);
+  background: var(--c-surface-2);
+  border: 2px solid transparent;
+}
+
+.score__name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.score__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.score__tag {
+  flex: none;
+}
+
+.score__pt {
+  font-size: 2em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.score--cool {
+  color: var(--c-cool);
+}
+
+/* HOT は右寄せ (名前も点数も、右の端にそろえる) */
+.score--hot {
+  color: var(--c-hot);
+  align-items: flex-end;
+}
+
+.score--hot .score__name {
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+.score--me {
+  border-color: currentColor;
+}
+
+/* 残りターン: 小さいラベルの下に、大きな数字 */
+.turns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--sp-2);
+  color: var(--c-text-sub);
+  line-height: 1.1;
+}
+
+.turns__label {
+  font-size: 0.85em;
+}
+
+.turns b {
+  font-size: 2em;
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.board {
+  display: grid;
+  /* 幅と高さのどちらにも収まる、いちばん大きな盤面 */
+  width: min(100cqw, calc(100cqh * var(--ratio, 1)));
+  border: 2px solid var(--c-border);
+  border-radius: var(--r-1);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.board--empty {
+  width: 100%;
+  min-height: 120px;
+  padding: var(--sp-4);
+  place-items: center;
+  text-align: center;
+  color: var(--c-text-sub);
+  background: var(--c-surface-2);
+  box-shadow: none;
+}
+
+.cell {
+  min-width: 0;
+  min-height: 0;
+  /* 床の市松模様のほかに、うすい線で、マスの区切りを見やすくする */
+  box-shadow: inset 0 0 0 0.5px var(--tile-line);
+}
+
+/* look / search で見た範囲 */
+.cell--seen {
+  position: relative;
+}
+
+.cell--seen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--c-focus) 45%, transparent);
+  pointer-events: none;
+}
+
+/* 負けた側のマス: 負けた側の色の太い枠と 💥(埋められた) / 🔒(閉じ込められた) で、どこで誰が負けたかを示す */
+.cell--out {
+  position: relative;
+  z-index: 1;
+  box-shadow: inset 0 0 0 3px var(--out, var(--c-warn)), 0 0 0 2px #fff;
+}
+
+.cell--out-cool {
+  --out: var(--c-cool);
+}
+
+.cell--out-hot {
+  --out: var(--c-hot);
+}
+
+.cell--out::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  /* マスが小さい盤面でも読めるように、盤面の幅から大きさを決める */
+  font-size: clamp(10px, 4cqw, 28px);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6));
+}
+
+.cell--out-crush::after {
+  content: '💥';
+  animation: cell-hit 0.6s ease-out 1;
+}
+
+.cell--out-trap::after {
+  content: '🔒';
+}
+
+@keyframes cell-hit {
+  0% {
+    transform: scale(2.2);
+  }
+  60% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 負けた側の得点の札は、少し薄くする */
+.score--out {
+  opacity: 0.7;
+}
+
+/* 今回ランダムに決まったマス: ポンと弾んで、輪が広がる */
+.cell--pop {
+  position: relative;
+  z-index: 1;
+  animation: cell-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) 1;
+}
+
+.cell--pop::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 3px solid var(--c-warn);
+  border-radius: 30%;
+  opacity: 0;
+  animation: cell-ring 0.9s ease-out 1;
+}
+
+@keyframes cell-pop {
+  0% {
+    transform: scale(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cell-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell--pop,
+  .cell--pop::after,
+  .cell--out::after {
+    animation: none;
+  }
+}
