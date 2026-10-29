@@ -1,0 +1,116 @@
+/* ブロック・Python・ステージの「つくる」画面 (layout.css の方針に従う)。
+   固定: 見出しの操作ボタン / エディタ / 盤面。 スクロール: コンソール、エディタの中身 (エディタ自身が持つ)。
+   広い画面は左にエディタ、右に盤面とコンソール。縦向きのタブレットは、上にエディタ、下に盤面とコンソール。 */
+.create {
+  --side: minmax(300px, 430px);
+  --split-top: 1.15fr;
+  --split-bottom: 1fr;
+}
+
+.create__bar {
+  flex-wrap: wrap;
+}
+
+.create__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--fs-xl);
+}
+
+/* 操作ボタン: 主な操作と、補助の操作 (保存など) をひとかたまりずつにして、かたまりごとに折り返す */
+.create__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2) var(--sp-4);
+  margin-left: auto;
+}
+
+.create__main,
+.create__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.create__editor {
+  position: relative;
+  border: var(--bw) solid var(--c-frame);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  /* ブロックを指でドラッグしてもページがスクロール・ズームされないようにする */
+  touch-action: none;
+}
+
+/* 右 (狭い画面では下): 盤面は空いた場所いっぱいに、コンソールは下に低く固定 */
+.create__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  /* 設定を開いて中身が増えたときは、この枠の中でスクロールする */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.create__board {
+  flex: 1 1 0;
+  min-height: 140px;
+}
+
+.create__side > .card,
+.create__side > .result {
+  flex: none;
+}
+
+.console {
+  flex: 0 0 clamp(80px, 24%, 200px);
+  margin: 0;
+  padding: var(--sp-3);
+  background: var(--c-surface-2);
+  border: var(--bw) solid var(--c-frame);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* 中身の有無・長さで高さを変えない (盤面とコンソールを動かさない) */
+  box-sizing: border-box;
+  height: 4.5rem;
+  overflow: hidden;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-surface-2);
+  border: var(--bw) solid var(--c-frame);
+}
+
+.result strong {
+  font-size: var(--fs-lg);
+}
+
+/* 結果が出る前: 場所だけ取って見えなくする */
+.result--empty {
+  visibility: hidden;
+}
+
+.result--cool {
+  border-color: var(--c-cool);
+}
+
+.result--hot {
+  border-color: var(--c-hot);
+}
+
+/* 作業面の点の背景 (Blockly の grid)。色は画面の明るさに合わせる (設定の色より CSS が優先される) */
+.create__editor pattern[id^='blocklyGridPattern'] line {
+  stroke: var(--c-border);
+}
