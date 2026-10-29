@@ -1,0 +1,64 @@
+.mappreview {
+  display: grid;
+  width: min(100%, 320px);
+  background: var(--c-surface-2);
+  border: 2px solid var(--c-border);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+
+.mappreview--none {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: var(--sp-3);
+  text-align: center;
+  color: var(--c-text-sub);
+}
+
+/* ランダムに出る場所の候補 (? の印)。タイルの背景より強く出す */
+.mappreview .mappreview__ghost {
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+  background-image: none;
+  box-shadow: inset 0 0 0 2px #fff;
+  animation: ghost-blink 1.6s ease-in-out infinite;
+}
+
+.mappreview .mappreview__ghost--item {
+  background-color: var(--c-warn);
+}
+
+.mappreview .mappreview__ghost--block {
+  background-color: #6b5f55;
+}
+
+.mappreview .mappreview__ghost--cool {
+  background-color: var(--c-cool);
+}
+
+.mappreview .mappreview__ghost--hot {
+  background-color: var(--c-hot);
+}
+
+/* 候補がどれも「ありうる」ことを、ゆっくりした明滅で見せる */
+@keyframes ghost-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mappreview .mappreview__ghost {
+    animation: none;
+  }
+}

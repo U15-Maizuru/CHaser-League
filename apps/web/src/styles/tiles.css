@@ -1,0 +1,79 @@
+/* マスの見た目 (盤面・エディタ・プレビューで共通)。
+   RPG 風のドット絵 (/images/tiles/*.svg) で描く。勇者の COOL は青い服と金の額飾り、HOT は赤い服と赤いハチマキ (結び目のしっぽつき)。形と色の両方で見分けられる。
+
+   使い方: <div class="tile tile--floor tile--alt"></div>
+     種類: tile--floor | tile--block | tile--item | tile--cool | tile--hot | tile--both
+     tile--alt: 市松模様の、もう一方の色 (床の見分けやすさのため。(x + y) が奇数のマスに付ける) */
+
+:root {
+  --tile-a: #eef2fb;
+  --tile-b: #e3e9f5;
+  --tile-line: rgb(120 135 170 / 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --tile-a: #232a3f;
+    --tile-b: #1d2336;
+    --tile-line: rgb(160 175 215 / 0.12);
+  }
+}
+
+:root[data-theme='dark'] {
+  --tile-a: #232a3f;
+  --tile-b: #1d2336;
+  --tile-line: rgb(160 175 215 / 0.12);
+}
+
+.tile {
+  background-color: var(--tile-a);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 86%;
+}
+
+.tile--alt {
+  background-color: var(--tile-b);
+}
+
+/* RPG 風のドット絵 (24x24、/images/tiles/*.svg。新しく描いたもの)。マス全体に敷き、ドットがにじまないようにする。
+   草の床は絵に含まれるので、市松模様の色は見えない */
+.tile--floor,
+.tile--block,
+.tile--item,
+.tile--cool,
+.tile--hot,
+.tile--both {
+  background-size: 100%;
+  image-rendering: pixelated;
+}
+
+.tile--floor {
+  background-image: url('/images/tiles/floor.svg');
+}
+
+.tile--block {
+  background-image: url('/images/tiles/block.svg');
+}
+
+.tile--item {
+  background-image: url('/images/tiles/item.svg');
+}
+
+.tile--cool {
+  background-image: url('/images/tiles/cool.svg');
+}
+
+.tile--hot {
+  background-image: url('/images/tiles/hot.svg');
+}
+
+/* 同じマスに COOL と HOT が重なっているとき (対戦中、ぶつかったとき) */
+.tile--both {
+  background-image: url('/images/tiles/both.svg');
+}
+
+/* 市松模様: 床は色違いの絵に替えて、マスの区切りを見やすくする (宝箱や勇者の下の床は共通) */
+.tile--floor.tile--alt {
+  background-image: url('/images/tiles/floor_alt.svg');
+}

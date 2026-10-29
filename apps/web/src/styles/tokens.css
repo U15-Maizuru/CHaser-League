@@ -1,0 +1,160 @@
+/* デザイントークン。色・余白・文字サイズはここだけで決め、各画面では var() で参照する。
+   タッチ前提: 操作できる要素は --tap (44px) 以上にする。
+
+   見た目は「VS バトル」(角ばった枠・ずらした影・ドット文字の見出し)。
+   ライトとダークの 2 つ。最初は端末の設定に合わせ、「設定」の「画面の明るさ」で決められる
+   (<html data-theme="light|dark">。lib/theme.ts)。 */
+
+/* フォントはアプリに同梱する (オフラインでも使えるように)。どちらも SIL Open Font License 1.1。
+   本文は M PLUS Rounded 1c (500 と 800 だけ。600・700 の指定は 800 で出る)、見出しは DotGothic16。
+   日本語は文字の範囲ごとに分かれたファイルで、使う文字のぶんだけ読み込まれる */
+@import '@fontsource/m-plus-rounded-1c/500.css';
+@import '@fontsource/m-plus-rounded-1c/800.css';
+@import '@fontsource/dotgothic16/400.css';
+
+:root {
+  color-scheme: light;
+
+  --font-body: 'M PLUS Rounded 1c', system-ui, 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  /* 見出し・数字 (ドット文字) */
+  --font-display: 'DotGothic16', 'M PLUS Rounded 1c', monospace;
+
+  --c-bg: #f3f4fa;
+  --c-surface: #ffffff;
+  --c-surface-2: #eef0f8;
+  --c-text: #17182e;
+  --c-text-sub: #4a4f75;
+  /* 区切りの細い線 */
+  --c-border: #c5c9e3;
+  /* カード・ボタン・入力欄の太い枠 */
+  --c-frame: #1b1e3d;
+  /* ずらした影と、強い線 (墨) */
+  --c-ink: #1b1e3d;
+  /* 決める操作 (黄色)。選んでいるもの・いちばん押してほしいボタン */
+  --c-primary: #ffd23f;
+  --c-primary-text: #1a1400;
+  /* 黄色の文字 (黄色の地でないところで、黄色の意味を出すとき) */
+  --c-accent-text: #8a5f00;
+  /* 青い帯 (続きから など) */
+  --c-blue: #1550c4;
+  --c-blue-text: #ffffff;
+  --c-link: #1550c4;
+  --c-focus: #1550c4;
+
+  --c-nav-bg: #ffffff;
+  --c-nav-line: 3px solid #1b1e3d;
+  --c-nav-text: #3c4170;
+  /* 中の項目を開いた「リーグ」の枠と、選んでいる中の項目 */
+  --c-nav-open-line: #1b1e3d;
+  --c-nav-open-bg: #fff3c4;
+  --c-nav-open-text: #1a1400;
+  --c-nav-sub-on-bg: #ffd23f;
+  --c-nav-sub-on-text: #1a1400;
+
+  /* ゲームの陣営色。色だけに頼らず、アイコンや文字でも区別する */
+  --c-cool: #1550c4;
+  --c-hot: #c41f35;
+  --c-ok: #1f8a4c;
+  --c-warn: #d97706;
+  --c-danger: #c41f35;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* 角は丸めない */
+  --r-1: 0;
+  --r-2: 0;
+  /* 枠の太さ */
+  --bw: 3px;
+
+  --tap: 44px;
+  --fs-body: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 2.25rem;
+
+  /* Python のコードの色分け */
+  --code-keyword: #7a1fa2;
+  --code-string: #a3191f;
+  --code-number: #17703f;
+  --code-comment: #6b6f8f;
+  --code-def: #1550c4;
+  --code-call: #1d5f8a;
+
+  --shadow: 6px 6px 0 var(--c-ink);
+  --shadow-sm: 4px 4px 0 var(--c-ink);
+}
+
+/* ダーク: 端末がダークで「ライト」を選んでいないとき、または「ダーク」を選んだとき。中身は 2 か所とも同じ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --c-bg: #101226;
+    --c-surface: #1b1e3d;
+    --c-surface-2: #0d0f22;
+    --c-text: #f2f4ff;
+    --c-text-sub: #b9bee3;
+    --c-border: #2d3160;
+    --c-frame: #3a3f7a;
+    --c-ink: #05060f;
+    --c-accent-text: #ffd23e;
+    --c-link: #7fc4ff;
+    --c-focus: #7fc4ff;
+    --c-nav-bg: #0a0b19;
+    --c-nav-line: 1px solid #23264a;
+    --c-nav-text: #aeb3d8;
+  --c-nav-open-line: #ffd23f;
+  --c-nav-open-bg: transparent;
+  --c-nav-open-text: #ffd23f;
+  --c-nav-sub-on-bg: #2a2e5c;
+  --c-nav-sub-on-text: #ffffff;
+    --c-cool: #4d8dff;
+    --c-hot: #ff5a5f;
+    --c-ok: #2fbf71;
+    --c-warn: #f59e0b;
+    --c-danger: #c41f35;
+    --code-keyword: #d7a6ff;
+    --code-string: #ffb3a3;
+    --code-number: #8ff0b8;
+    --code-comment: #8f95c2;
+    --code-def: #8cc8ff;
+    --code-call: #9fe0ff;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --c-bg: #101226;
+  --c-surface: #1b1e3d;
+  --c-surface-2: #0d0f22;
+  --c-text: #f2f4ff;
+  --c-text-sub: #b9bee3;
+  --c-border: #2d3160;
+  --c-frame: #3a3f7a;
+  --c-ink: #05060f;
+  --c-accent-text: #ffd23e;
+  --c-link: #7fc4ff;
+  --c-focus: #7fc4ff;
+  --c-nav-bg: #0a0b19;
+  --c-nav-line: 1px solid #23264a;
+  --c-nav-text: #aeb3d8;
+  --c-nav-open-line: #ffd23f;
+  --c-nav-open-bg: transparent;
+  --c-nav-open-text: #ffd23f;
+  --c-nav-sub-on-bg: #2a2e5c;
+  --c-nav-sub-on-text: #ffffff;
+  --c-cool: #4d8dff;
+  --c-hot: #ff5a5f;
+  --c-ok: #2fbf71;
+  --c-warn: #f59e0b;
+  --c-danger: #c41f35;
+  --code-keyword: #d7a6ff;
+  --code-string: #ffb3a3;
+  --code-number: #8ff0b8;
+  --code-comment: #8f95c2;
+  --code-def: #8cc8ff;
+  --code-call: #9fe0ff;
+}
