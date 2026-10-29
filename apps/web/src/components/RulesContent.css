@@ -1,0 +1,218 @@
+/* CHaser のゲームのルール (ルールのページと、「作る」のダイアログ)。番号つきのカードを 2 列 (狭いところでは 1 列) */
+.rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 20px;
+  align-items: start;
+  line-height: 1.7;
+}
+
+.rules p,
+.rules ul {
+  margin: 0;
+}
+
+.rules ul {
+  padding-left: 1.3em;
+}
+
+.rules li + li {
+  margin-top: var(--sp-1);
+}
+
+.rules-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--c-surface);
+  border: var(--bw) solid var(--c-frame);
+  box-shadow: var(--shadow);
+}
+
+.rules-card--wide,
+.rules-last {
+  grid-column: 1 / -1;
+}
+
+.rules-card__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.rules-card__num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--c-primary);
+  color: var(--c-primary-text);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.rules-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+}
+
+.rules-card__row--center {
+  gap: 14px;
+}
+
+.rules-arrow {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  color: var(--c-accent-text);
+}
+
+/* 小さなマップの図 */
+.rules-fig {
+  position: relative;
+  flex: none;
+  border: 2px solid var(--c-ink);
+  background-image: url(/images/tiles/floor.svg);
+  image-rendering: pixelated;
+  box-sizing: content-box;
+}
+
+.rules-fig__piece,
+.rules-fig__mark,
+.rules-fig__out {
+  position: absolute;
+}
+
+.rules-fig__mark {
+  box-sizing: border-box;
+  border: 3px solid;
+}
+
+.rules-fig__mark--look {
+  border-color: #ffd23f;
+  background: rgb(255 210 63 / 0.25);
+}
+
+.rules-fig__mark--ok {
+  border-color: #2fbf71;
+  background: rgb(47 191 113 / 0.25);
+}
+
+.rules-fig__mark--bad {
+  border-color: #ff5a5f;
+  background: rgb(255 90 95 / 0.25);
+}
+
+/* マップの外 (しま模様) */
+.rules-fig__out {
+  background: repeating-linear-gradient(45deg, #1b1e3d 0 4px, #3a3f7a 4px 8px);
+}
+
+/* 自分の番にすること: 図と、ブロック・Python・どうなる */
+.rules-acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  column-gap: var(--sp-5);
+  padding: 0 !important;
+  list-style: none;
+}
+
+.rules .rules-act {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 2px dashed var(--c-border);
+}
+
+.rules-act__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.rules-act__block {
+  font-weight: 800;
+}
+
+.rules-act__py {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.85rem;
+  color: var(--c-link);
+  white-space: nowrap;
+}
+
+.rules-act__what {
+  font-size: 0.9rem;
+  color: var(--c-text-sub);
+}
+
+/* 勝ち・負けの場合: 図と文を横に */
+.rules-cases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: 0 !important;
+  list-style: none;
+}
+
+.rules .rules-cases li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+
+/* 最後まで行ったら (青い帯) */
+.rules-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-4);
+  padding: 14px 20px;
+  background: var(--c-blue);
+  color: var(--c-blue-text);
+  border: var(--bw) solid var(--c-ink);
+}
+
+.rules-last__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.375rem;
+}
+
+.rules-last__note {
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+/* ルールのページの見出しの横の、ひとこと */
+.rules-lead {
+  color: var(--c-text-sub);
+  font-weight: 800;
+}
+
+/* ルールのページ: 読みやすい幅にする (カードがそれぞれ枠を持つので、外の枠は付けない) */
+.rules-page {
+  max-width: 1080px;
+  padding: 0 6px 6px 0;
+}
+
+/* 「作る」のダイアログ: 決まった高さの中で、ルールだけがスクロールする */
+.rules-dialog {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--sp-2) var(--sp-2) 0;
+}

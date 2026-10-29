@@ -1,0 +1,50 @@
+.create__editor--code {
+  /* エディタ自身が高さを決めてスクロールする */
+  display: flex;
+  flex-direction: column;
+  touch-action: auto;
+}
+
+.pyeditor {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.pyeditor .cm-editor {
+  height: 100%;
+}
+
+.pycreate__setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.pycreate__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-weight: 600;
+}
+
+.pycreate__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.pycreate__summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.pycreate__setup[open] .pycreate__summary {
+  margin-bottom: var(--sp-3);
+}
+
+.pycreate__setup {
+  padding: var(--sp-2) var(--sp-3);
+  line-height: 1.4;
+}
