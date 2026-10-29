@@ -1,0 +1,337 @@
+/* ---------------------------------------------------------------
+   画面の組み立ての方針 (何を固定して、何をスクロールさせるか)
+
+   1. アプリ全体は画面の高さにぴったり固定する。ページ全体はスクロールしない。
+   2. 見出し・操作ボタン (.page__head) は固定。
+   3. 「いま見ているもの」(ブロックのエディタ、盤面、マップ、詳細パネル) も固定。盤面は空いている場所に収まる大きさにする。
+   4. スクロールするのは、中身が増えるもの (ステージ・部屋の一覧、コンソール、設定の欄) だけ。
+      それぞれの枠の中でスクロールし、ページごと動くことはない。
+   5. 縦向きのタブレットでは、エディタと盤面を上下に並べて、どちらも同時に見えるようにする。
+   --------------------------------------------------------------- */
+
+.shell {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* メインメニュー: 上に ホーム・学ぶ・作る・戦う・リーグ、区切りの下に マップ・設定。
+   Blockly CHaser とリーグの画面で同じもの (リーグの画面では「リーグ」の下に、リーグの中の項目が開く) */
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-4) var(--sp-2);
+  background: var(--c-nav-bg);
+  border-right: var(--c-nav-line);
+  overflow-y: auto;
+}
+
+.nav__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  min-height: 64px;
+  border: 2px solid transparent;
+  color: var(--c-nav-text);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.nav__link:hover {
+  color: var(--c-text);
+}
+
+.nav__link[aria-current='page'] {
+  background: var(--c-primary);
+  border-color: var(--c-primary-text);
+  color: var(--c-primary-text);
+  box-shadow: 3px 3px 0 var(--c-ink);
+}
+
+.nav__icon {
+  width: 26px;
+  height: 26px;
+}
+
+/* いまいる場所の中の項目 (リーグのマイページ・ランキング・あそびかた) を開いた「リーグ」 */
+.nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+  border: 2px solid var(--c-nav-open-line);
+  background: var(--c-nav-open-bg);
+}
+
+.nav__group > .nav__link {
+  border: 0;
+  color: var(--c-nav-open-text);
+}
+
+.nav__sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 2px;
+  color: var(--c-nav-text);
+  text-align: center;
+  text-decoration: none;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.nav__sub:hover {
+  color: var(--c-text);
+}
+
+.nav__sub[aria-current='page'] {
+  background: var(--c-nav-sub-on-bg);
+  color: var(--c-nav-sub-on-text);
+}
+
+/* 区切り (この下に マップ・設定) */
+.nav__sep {
+  flex: none;
+  width: 100%;
+  margin: auto 0 4px;
+  border: 0;
+  border-top: 2px dashed var(--c-border);
+}
+
+/* メニューをたたむ / 開くボタン (メニューの一番下) */
+.nav__toggle {
+  flex: none;
+  min-height: var(--tap);
+  border: 0;
+  background: transparent;
+  color: var(--c-nav-text);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nav__toggle:hover {
+  color: var(--c-text);
+}
+
+/* たたんだとき: 開くボタンが押せる細い帯だけ残して、作業画面を広げる */
+.shell--nav-collapsed {
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+
+.shell--nav-collapsed .nav {
+  padding-inline: 2px;
+}
+
+.shell--nav-collapsed .nav__link,
+.shell--nav-collapsed .nav__group,
+.shell--nav-collapsed .nav__sep {
+  display: none;
+}
+
+.shell--nav-collapsed .nav__toggle {
+  flex: 1;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--sp-4) var(--sp-5);
+  overflow: hidden;
+}
+
+/* ページの骨組み: 見出し (固定) + 本体 */
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+
+.page__head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.page__head .page-title {
+  margin: 0;
+}
+
+/* 本体が1枚のとき: この枠の中でスクロールする */
+.page__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 本体が左右2つに分かれるとき: それぞれが自分の枠の中でスクロールできる。
+   --side は右の幅。左は残り全部。 */
+.page__split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side, minmax(300px, 400px));
+  gap: var(--sp-4);
+}
+
+.page__split > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ページの見出しは、ドット文字 */
+.page-title {
+  margin: 0 0 var(--sp-4);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+}
+
+/* 下から出てくるシート (狭い画面で、詳細や設定を重ねて見せる) と、中央のダイアログ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: rgb(0 0 0 / 0.45);
+}
+
+.overlay__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  width: min(100%, 460px);
+  padding: var(--sp-5);
+  border: var(--bw) solid var(--c-frame);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.overlay__card h2,
+.overlay__card p {
+  margin: 0;
+}
+
+.overlay__card--sheet {
+  align-self: end;
+  width: min(100%, 560px);
+  max-height: 86dvh;
+  overflow-y: auto;
+  padding: var(--sp-3);
+  text-align: left;
+}
+
+.overlay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* 狭い画面: メニューは下の帯。7 つ全部を、アイコンとラベルで出す */
+  .nav {
+    order: 2;
+    flex-direction: row;
+    gap: 4px;
+    padding: 6px 6px max(8px, env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: var(--c-nav-line);
+    overflow: visible;
+  }
+
+  .nav__link {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 56px;
+    gap: 3px;
+    font-size: 0.68rem;
+    box-shadow: none;
+  }
+
+  .nav__link[aria-current='page'] {
+    box-shadow: 2px 2px 0 var(--c-ink);
+  }
+
+  .nav__icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* 下の帯では、リーグの中の項目は開かない (リーグの画面の上に、別に出す) */
+  .nav__group {
+    display: contents;
+  }
+
+  /* 中の項目を開いている「リーグ」は、下の帯では選んでいる項目と同じ見た目 (いまいる場所) */
+  .nav__group > .nav__link {
+    background: var(--c-primary);
+    border: 2px solid var(--c-primary-text);
+    color: var(--c-primary-text);
+    box-shadow: 2px 2px 0 var(--c-ink);
+  }
+
+  .nav__sub,
+  .nav__sep {
+    display: none;
+  }
+
+  /* 狭い画面ではメニューは下の帯なので、たたまない */
+  .nav__toggle {
+    display: none;
+  }
+
+  .shell--nav-collapsed .nav {
+    padding-inline: 6px;
+  }
+
+  .shell--nav-collapsed .nav__link {
+    display: flex;
+  }
+
+  .shell--nav-collapsed .nav__group {
+    display: contents;
+  }
+
+  .main {
+    padding: var(--sp-3);
+  }
+
+  /* 狭い画面では、左右ではなく上下に並べる (どちらも同時に見える) */
+  .page__split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, var(--split-top, 1fr)) minmax(0, var(--split-bottom, 1fr));
+  }
+}
