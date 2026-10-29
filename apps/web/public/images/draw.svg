@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" font-family="'Arial Rounded MT Bold','Hiragino Maru Gothic ProN','Meiryo',sans-serif" font-weight="900">
+  <circle cx="70" cy="40" r="6" fill="#f5c542"/>
+  <circle cx="415" cy="45" r="6" fill="#4aa3df"/>
+  <rect x="55" y="200" width="12" height="7" rx="2" fill="#f58b3c" transform="rotate(20 61 203)"/>
+  <rect x="410" y="195" width="12" height="7" rx="2" fill="#5cc47a" transform="rotate(-25 416 198)"/>
+  <!-- 左右の旗 (COOL と HOT) が同じ高さ -->
+  <g>
+    <rect x="86" y="40" width="5" height="80" rx="2" fill="#6b7280"/>
+    <polygon points="91,40 150,54 91,70" fill="#4aa3df" stroke="#2f6fa8" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="389" y="40" width="5" height="80" rx="2" fill="#6b7280"/>
+    <polygon points="389,40 330,54 389,70" fill="#f58b3c" stroke="#b9531a" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <g transform="rotate(-3 240 140)">
+    <text x="240" y="160" font-size="96" text-anchor="middle" fill="none" stroke="#1f8a4c" stroke-width="14" stroke-linejoin="round">DRAW</text>
+    <text x="240" y="160" font-size="96" text-anchor="middle" fill="#5cc47a" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">DRAW</text>
+  </g>
+  <text x="240" y="214" font-size="28" text-anchor="middle" fill="#1f8a4c" stroke="#fff" stroke-width="6" paint-order="stroke" stroke-linejoin="round">いい しょうぶ だった！</text>
+</svg>
