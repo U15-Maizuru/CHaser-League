@@ -1,0 +1,402 @@
+.battle__head .page-title {
+  margin-right: auto;
+}
+
+.battle__layout {
+  --side: 340px;
+  /* 狭い画面で上下に並べる規則 (layout.css) のうち、下の段は使わない (一覧だけを出す) */
+  --split-top: 1fr;
+  --split-bottom: 0px;
+}
+
+.battle__h2 {
+  margin: var(--sp-3) 0 var(--sp-3);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+
+.battle__empty,
+.battle__hint {
+  color: var(--c-text-sub);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0 4px 4px 0; /* 影のぶん */
+  list-style: none;
+}
+
+.cards__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 72px;
+  padding: var(--sp-3) 14px;
+  border: var(--bw) solid var(--c-frame);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cards__item:hover {
+  border-color: var(--c-text-sub);
+}
+
+/* 選んでいるマップ: 黄色 */
+.cards__item--on,
+.cards__item--on:hover {
+  border-color: var(--c-primary-text);
+  background: var(--c-primary);
+  color: var(--c-primary-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.cards__name {
+  font-weight: 800;
+}
+
+.cards__meta {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  color: var(--c-text-sub);
+}
+
+.cards__item--on .cards__meta {
+  color: inherit;
+}
+
+.battle__upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.battle__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.battle__label {
+  font-weight: 800;
+}
+
+.battle__msg {
+  margin: 0;
+}
+
+.battle__msg--bad {
+  color: var(--c-hot);
+}
+
+.input--code {
+  width: 9em;
+  text-transform: uppercase;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  /* シート (.overlay__card は align-items: center) の中でも幅を中身に合わせず、
+     モードを切り替えてもマップの大きさが変わらないようにする */
+  align-self: stretch;
+}
+
+/* マップの見本: 暗い枠の真ん中 */
+.detail__mapbox {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-3);
+  background: var(--c-surface-2);
+  border: var(--bw) solid var(--c-frame);
+}
+
+.detail__mapbox .mappreview {
+  width: min(100%, 240px);
+  border: 2px solid var(--c-ink);
+}
+
+/* 大きさ・ターン・マップの種類を、小さな札で並べる */
+.detail__info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+}
+
+.detail__info > div {
+  display: flex;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 2px solid var(--c-frame);
+  font-size: 0.875rem;
+}
+
+.detail__info dt {
+  color: var(--c-text-sub);
+  font-weight: 800;
+}
+
+.detail__info dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+.detail__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.detail__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--c-text-sub);
+}
+
+.detail__note {
+  margin: 0;
+  color: var(--c-text-sub);
+}
+
+.detail__sides {
+  display: flex;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.detail__sides legend {
+  padding: 0;
+  margin-bottom: var(--sp-1);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--c-text-sub);
+}
+
+.side {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  border: var(--bw) solid var(--c-frame);
+  background: var(--c-surface);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.side__img,
+.slot__img {
+  width: 28px;
+  height: 28px;
+}
+
+.side input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 選んだ側は、その側の色で塗る */
+.side--on.side--cool {
+  border-color: var(--c-ink);
+  background: #1550c4;
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.side--on.side--hot {
+  border-color: var(--c-ink);
+  background: #c41f35;
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.side:focus-within {
+  outline: 3px solid var(--c-focus);
+}
+
+.detail__actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.detail__actions .btn {
+  flex: 1;
+  padding-inline: var(--sp-2);
+  white-space: nowrap;
+}
+
+/* 対戦の種類 (CPUと対戦・ふたりで対戦): パネルの幅いっぱいに 2 つ並べ、ひらがな表示でも折り返さない */
+.detail .seg {
+  display: flex;
+}
+
+.detail .seg__btn {
+  flex: 1;
+  padding-inline: var(--sp-1);
+  white-space: nowrap;
+}
+
+/* ---- 主催者・観戦 ---- */
+.host__token {
+  color: var(--c-text-sub);
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: var(--bw) solid var(--c-frame);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.slot--cool {
+  border-color: var(--c-cool);
+}
+
+.slot--hot {
+  border-color: var(--c-hot);
+}
+
+.slot__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--fs-lg);
+  letter-spacing: 0.1em;
+}
+
+.slot__status,
+.slot__file,
+.slot__error,
+.slot__cpu {
+  margin: 0;
+}
+
+.slot__cpu {
+  font-size: var(--fs-lg);
+}
+
+.slot__error {
+  color: var(--c-hot);
+}
+
+.slot__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* 対戦中は席を小さくして、盤面を見やすくする */
+.slots--compact .slot {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.slots--compact .slot__title {
+  font-size: 1rem;
+}
+
+.host__start {
+  display: flex;
+  justify-content: center;
+}
+
+/* 盤面は、見出しと席のあとの、空いている場所いっぱいに出す (スクロールさせない) */
+.host__board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  flex: 1;
+  min-height: 160px;
+}
+
+.host__board-main {
+  flex: 1;
+  min-height: 0;
+}
+
+.host__top {
+  flex: none;
+  max-height: 55%;
+}
+
+/* 結果は盤面の下の、決まった高さの帯に出す (盤面に重ねない・出ても盤面が動かない) */
+.result-card {
+  flex: none;
+  box-sizing: border-box;
+  height: 4.5rem;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--bw) solid var(--c-frame);
+  background: var(--c-surface);
+  overflow: hidden;
+  text-align: left;
+}
+
+/* 結果が出る前: 場所だけ取って見えなくする */
+.result-card--empty {
+  visibility: hidden;
+}
+
+.result-card img {
+  flex: none;
+  max-height: 100%;
+  width: auto;
+}
+
+.result-card strong {
+  font-size: var(--fs-lg);
+  white-space: nowrap;
+}
+
+.result-card__actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+@media (max-width: 900px) {
+  /* 狭い画面では、詳細は横ではなくシートで出すので、一覧だけを1列にする */
+  .battle__layout {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .slots {
+    grid-template-columns: 1fr;
+  }
+}
