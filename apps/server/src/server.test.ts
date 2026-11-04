@@ -336,6 +336,13 @@ describe('HTTP', () => {
     expect(list.some((r) => r.id === 'auto_001' && r.cpu)).toBe(true);
     expect(list.some((r) => r.id === 'vs_001' && !r.cpu)).toBe(true);
   });
+
+  it('Python 実行用 Worker には、Pyodide の配置先だけに通信を絞る CSP が付く', async () => {
+    const res = await fetch(`${base}/pyodide/worker.js`);
+    expect(res.headers.get('content-security-policy')).toBe(`connect-src http://localhost:${server.port}/pyodide/`);
+    // ほかの画面には付けない (Worker 専用の制限)
+    expect((await fetch(`${base}/api/rooms`)).headers.get('content-security-policy')).toBeNull();
+  });
 });
 
 describe('起動', () => {

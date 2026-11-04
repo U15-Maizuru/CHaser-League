@@ -8,6 +8,7 @@ import { validateRoom } from '@blockly-chaser/engine';
 import { config } from './config.js';
 import type { GameServer } from './gameServer.js';
 import type { RoomDef } from './catalog.js';
+import { WORKER_SCRIPT_PATH, workerCspHeaderForRequest } from './workerCsp.js';
 
 /** 一覧に出す要約。マップの中身(盤面)や内部状態は含めない */
 function summarize(def: RoomDef, game: GameServer) {
@@ -43,6 +44,11 @@ export function createHttpApp(game: GameServer): Express {
   // レート制限が全リクエストを同一クライアントと見なしてしまう
   app.set('trust proxy', 1);
   app.use(helmet({ contentSecurityPolicy: false }));
+  // Python 実行用 Worker の通信先を Pyodide の配置先だけに限定する (旧版 app.js と同じ)
+  app.use(WORKER_SCRIPT_PATH, (req, res, next) => {
+    res.setHeader('Content-Security-Policy', workerCspHeaderForRequest(req));
+    next();
+  });
   app.use(express.json({ limit: '256kb' }));
 
   app.get('/api/rooms', (_req, res) => {
