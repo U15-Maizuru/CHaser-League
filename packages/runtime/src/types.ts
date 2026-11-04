@@ -18,6 +18,12 @@ export interface GameApi {
   leave(): void;
 }
 
+/**
+ * 準備 (get_ready) の前や、1ターンに2回目の行動をしようとしたときの案内。
+ * 旧版 encode_core.js の stopIfOutOfTurn (v2.7.0+MZ) に相当し、ローカルとオンラインで同じ文言を使う
+ */
+export const NOT_READY_MESSAGE = '先に「自分のターンを待つ」ブロック (get_ready) を使ってください。行動は1ターンに1回だけです';
+
 /** 勝敗が決まった、または相手が切断した等でゲームが終わったとき、待機中の呼び出しはこれで失敗する */
 export class GameEnded extends Error {
   constructor(message = 'ゲームが終了しました') {

@@ -1,11 +1,12 @@
 // サーバーに socket.io でつなぐ GameApi。旧版 encode_core.js の join / get_ready / move_player などに相当する。
 // サーバーは手番でないときに「中身のない応答」を返す(または何も返さない)ので、答えが来るまで一定間隔で聞き直す。
+// ただし準備 (get_ready) の前の行動は、いくら聞き直してもサーバーが受け付けないので、送らずにエラーで止める。
 
 import type { Socket } from 'socket.io-client';
 import type { Direction, Side } from '@blockly-chaser/engine';
 import { EVENTS } from '@blockly-chaser/protocol';
 import { attachGameFeed } from './feed.js';
-import { GameEnded, type GameApi, type GameEvents } from './types.js';
+import { GameEnded, NOT_READY_MESSAGE, type GameApi, type GameEvents } from './types.js';
 
 export interface NetOptions {
   /** 聞き直す間隔 (ms) */
@@ -24,6 +25,8 @@ interface Pending {
 
 export class NetGameApi implements GameApi {
   private joined = false;
+  /** get_ready の答えを受け取り、まだ行動していない (このターンに1回だけ行動できる) */
+  private readied = false;
   private ended = false;
   private pending = new Set<Pending>();
   private readonly pollMs: number;
@@ -58,20 +61,22 @@ export class NetGameApi implements GameApi {
     }
   }
 
-  getReady(): Promise<string> {
-    return this.ask(() => this.socket.emit(EVENTS.GET_READY), EVENTS.GET_READY_REC);
+  async getReady(): Promise<string> {
+    const view = await this.ask(() => this.socket.emit(EVENTS.GET_READY), EVENTS.GET_READY_REC);
+    this.readied = true;
+    return view;
   }
   walk(dir: Direction): Promise<string> {
-    return this.ask(() => this.socket.emit(EVENTS.MOVE_PLAYER, dir), EVENTS.MOVE_REC);
+    return this.act(() => this.socket.emit(EVENTS.MOVE_PLAYER, dir), EVENTS.MOVE_REC);
   }
   put(dir: Direction): Promise<string> {
-    return this.ask(() => this.socket.emit(EVENTS.PUT_WALL, dir), EVENTS.PUT_REC);
+    return this.act(() => this.socket.emit(EVENTS.PUT_WALL, dir), EVENTS.PUT_REC);
   }
   look(dir: Direction): Promise<string> {
-    return this.ask(() => this.socket.emit(EVENTS.LOOK, dir), EVENTS.LOOK_REC);
+    return this.act(() => this.socket.emit(EVENTS.LOOK, dir), EVENTS.LOOK_REC);
   }
   search(dir: Direction): Promise<string> {
-    return this.ask(() => this.socket.emit(EVENTS.SEARCH, dir), EVENTS.SEARCH_REC);
+    return this.act(() => this.socket.emit(EVENTS.SEARCH, dir), EVENTS.SEARCH_REC);
   }
 
   leave(): void {
@@ -93,6 +98,14 @@ export class NetGameApi implements GameApi {
       p.reject(e);
     }
     this.pending.clear();
+  }
+
+  /** 行動 (1ターンに1回)。準備前なら送らずに止める (送り続けると、答えが来ないまま固まる) */
+  private act(send: () => void, recEvent: string): Promise<string> {
+    if (this.ended) return Promise.reject(new GameEnded());
+    if (!this.readied) return Promise.reject(new Error(NOT_READY_MESSAGE));
+    this.readied = false;
+    return this.ask(send, recEvent);
   }
 
   /** 答え(rec_data)が来るまで、一定間隔で同じ要求を送り直す */

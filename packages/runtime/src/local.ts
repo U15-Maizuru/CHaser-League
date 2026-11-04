@@ -16,7 +16,7 @@ import {
   type GameState,
   type Side,
 } from '@blockly-chaser/engine';
-import { GameEnded, type BoardUpdate, type GameApi, type GameEvents } from './types.js';
+import { GameEnded, NOT_READY_MESSAGE, type BoardUpdate, type GameApi, type GameEvents } from './types.js';
 
 export interface LocalGameOptions {
   state: GameState;
@@ -32,8 +32,6 @@ export interface LocalGameOptions {
 
 type Kind = 'walk' | 'put' | 'look' | 'search';
 const APPLY: Record<Kind, (s: GameState, side: Side, dir: Direction) => ActionOutcome> = { walk, put, look, search };
-
-const NOT_READY = '先に「自分のターンを待つ」ブロックを使ってください';
 
 export class LocalGame implements GameApi {
   state: GameState;
@@ -110,7 +108,7 @@ export class LocalGame implements GameApi {
 
   private async act(kind: Kind, dir: Direction): Promise<string> {
     if (this.ended) throw new GameEnded();
-    if (this.turn !== this.me || !this.readied) throw new Error(NOT_READY);
+    if (this.turn !== this.me || !this.readied) throw new Error(NOT_READY_MESSAGE);
     this.readied = false;
     const out = this.apply(kind, this.me, dir);
     return out.seen.join('');
