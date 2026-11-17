@@ -89,14 +89,48 @@
 }
 
 .stage__thumb {
-  flex: 0 0 76px;
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+}
+
+/* マップは、いつも同じ大きさの枠の中に、縦横比のまま収める (切り抜きの形でカードの高さが変わらない) */
+.stage__map {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  container-type: size;
   display: grid;
   place-items: center;
 }
 
+/* バッジの場所は、ランダムでないカードでも同じ高さで空けておく */
+.stage__badgeslot {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 1.4rem;
+}
+
+.stage__thumb .randombadge {
+  margin-right: 0;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+/* 小さいサムネイルでは、? の印も小さくする */
+.stage__thumb .mappreview .mappreview__ghost {
+  font-size: 11px;
+  box-shadow: inset 0 0 0 1px #fff;
+}
+
 .stage__thumb .mappreview {
-  width: 76px;
-  max-height: 100px;
+  width: min(100cqw, calc(100cqh * var(--ratio, 1)));
   border-width: 1px;
 }
 
@@ -112,6 +146,11 @@
   margin-top: auto;
   font-size: 0.8rem;
   color: var(--c-text-sub);
+}
+
+/* 目標は、アイテム数とブロック数を1行ずつ */
+.stage__goalline {
+  display: block;
 }
 
 .stage--next {

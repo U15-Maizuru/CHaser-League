@@ -8,12 +8,22 @@ import { STAGES, STAGE_GROUPS, STAGE_ORDER } from '../../tutorial/data';
 import './learn.css';
 import { t, tf } from '../../i18n';
 
-/** サムネイル用の盤面。配置が変わるステージも、いつも同じ見た目になるよう乱数を固定する */
-function thumbnail(stage: StageDef) {
-  let seed = 7;
-  const rng = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const s = instantiateStage(stage, rng);
-  return { cells: s.grid, cool: s.players.cool, hot: s.players.hot.fell ? null : s.players.hot };
+/**
+ * 一覧と詳細で見せるマップ。配置が変わるステージは、1つの見本ではなく
+ * 「出るかもしれない場所」を全部 ? で見せる (見本の分は消す)。
+ */
+function stagePreview(stage: StageDef) {
+  const preview = instantiateStage(stage, () => 0);
+  const hot = preview.players.hot.fell ? null : preview.players.hot;
+  const cells = stage.variant
+    ? preview.grid.map((r, y) => r.map((v, x) => (stage.cells[y]?.[x] === v ? v : (stage.cells[y]?.[x] ?? 0))))
+    : preview.grid;
+  return {
+    cells,
+    cool: stage.spon.cool?.length ? null : preview.players.cool,
+    hot: stage.spon.hot?.length ? null : hot,
+    ghosts: spawnCandidates(stage),
+  };
 }
 
 export function StageMap() {
@@ -126,7 +136,7 @@ interface CardProps {
 }
 
 function StageCard({ stage, cleared, isNext, selected, onSelect, onStart }: CardProps) {
-  const thumb = useMemo(() => thumbnail(stage), [stage]);
+  const thumb = useMemo(() => stagePreview(stage), [stage]);
   return (
     <button
       className={`stage${selected ? ' stage--on' : ''}${cleared ? ' stage--done' : ''}${isNext ? ' stage--next' : ''}`}
@@ -135,7 +145,18 @@ function StageCard({ stage, cleared, isNext, selected, onSelect, onStart }: Card
       onDoubleClick={onStart}
     >
       <span className="stage__thumb" aria-hidden="true">
-        <MapPreview cells={thumb.cells} cool={thumb.cool} hot={thumb.hot} />
+        {/* 切り抜きの形に関わらず、決まった大きさの枠に収める (カードの高さをそろえる) */}
+        <span className="stage__map">
+          <MapPreview cells={thumb.cells} cool={thumb.cool} hot={thumb.hot} ghosts={thumb.ghosts} crop={1} cropRatio={1} />
+        </span>
+        {/* ランダムの印は、名前や説明の幅に影響しないよう、マップの下に置く。ランダムでなくても場所は空けておく */}
+        <span className="stage__badgeslot">
+          {stage.variant && (
+            <span className="randombadge" title={t("遊ぶたびに場所が変わります")}>
+              🎲 {t("ランダム")}
+            </span>
+          )}
+        </span>
       </span>
       <span className="stage__body">
         <span className="stage__top">
@@ -150,9 +171,9 @@ function StageCard({ stage, cleared, isNext, selected, onSelect, onStart }: Card
         </span>
         <span className="stage__info">{t(stage.info)}</span>
         <span className="stage__goal">
-          {stage.variant && <span className="randombadge" title={t("遊ぶたびに場所が変わります")}>🎲 {t("ランダム")}</span>}
-          {stage.mode === 'gethart' ? tf('🌻 {n}こ', { n: stage.goalItems }) : t("🧱 HOTにブロック")}
-          {stage.blockLimit < 999 && tf(' ・ ブロック {n}こ以下', { n: stage.blockLimit })}
+          {/* アイテム数 (目標) と ブロック数 (上限) は、1行ずつ */}
+          <span className="stage__goalline">{stage.mode === 'gethart' ? tf('🌻 アイテム {n}こ', { n: stage.goalItems }) : t("🧱 HOTにブロック")}</span>
+          {stage.blockLimit < 999 && <span className="stage__goalline">{tf('🧩 ブロック {n}こ以下', { n: stage.blockLimit })}</span>}
         </span>
       </span>
     </button>
@@ -160,22 +181,14 @@ function StageCard({ stage, cleared, isNext, selected, onSelect, onStart }: Card
 }
 
 function Detail({ stage, cleared }: { stage: StageDef; cleared: boolean }) {
-  // 配置が変わるステージは、1つの見本ではなく「出るかもしれない場所」を全部 ? で見せる
-  const preview = useMemo(() => instantiateStage(stage, () => 0), [stage]);
-  const ghosts = useMemo(() => spawnCandidates(stage), [stage]);
-  const hot = preview.players.hot.fell ? null : preview.players.hot;
-  const cells = useMemo(() => {
-    if (!stage.variant) return preview.grid;
-    // 見本の分 (候補の先頭) は消して、? だけにする
-    return preview.grid.map((r, y) => r.map((v, x) => (stage.cells[y]?.[x] === v ? v : (stage.cells[y]?.[x] ?? 0))));
-  }, [stage, preview]);
+  const preview = useMemo(() => stagePreview(stage), [stage]);
   return (
     <div className="card detail">
       <h2 className="detail__name">
         {stage.name} {cleared && <span className="stage__mark stage__mark--done">✓</span>}
       </h2>
       <p className="detail__info">{t(stage.info)}</p>
-      <MapPreview cells={cells} cool={stage.spon.cool?.length ? null : preview.players.cool} hot={stage.spon.hot?.length ? null : hot} ghosts={ghosts} />
+      <MapPreview cells={preview.cells} cool={preview.cool} hot={preview.hot} ghosts={preview.ghosts} />
       {stage.variant && (
         <p className="detail__note detail__note--random">
           <span className="randombadge">🎲 {t("ランダム")}</span> {t("? のどれかに出ます。遊ぶたびに場所が変わるので、どこに出ても動くプログラムを考えよう。")}
