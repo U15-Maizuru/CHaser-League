@@ -170,33 +170,38 @@ export function Create() {
       <header className="page__head create__bar">
         <h1 className="create__title">{t("作る")}</h1>
         <ModeTabs mode={mode} onChange={(m) => m !== 'python' && !running && setMode(m)} disabled={running} />
+        {/* 実行 (と実行のしかた) を目立たせ、保存や読み込みなどは少し離して控えめに */}
         <div className="create__actions">
-          {running ? (
-            <button className="btn btn--danger" onClick={stop}>
-              {t("■ 止める")}
+          <div className="create__main">
+            {running ? (
+              <button className="btn btn--danger btn--big" onClick={stop}>
+                {t("■ 止める")}
+              </button>
+            ) : (
+              <button className="btn btn--primary btn--big" onClick={run} disabled={!workspace || !roomsReady}>
+                {t("▶ 実行")}
+              </button>
+            )}
+            <label className="check">
+              <input type="checkbox" checked={settings.slowMode} onChange={(e) => update({ slowMode: e.target.checked })} />
+              {t('ゆっくり')}
+            </label>
+          </div>
+          <div className="create__sub">
+            <button className="btn" onClick={save} disabled={!workspace}>
+              {t("保存")}
             </button>
-          ) : (
-            <button className="btn btn--primary" onClick={run} disabled={!workspace || !roomsReady}>
-              {t("▶ 実行")}
+            <label className="btn">
+              {t("読み込み")}
+              <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void load(e.target.files?.[0]).then(() => (e.target.value = ''))} />
+            </label>
+            <button className="btn" onClick={() => void showPython()} disabled={!workspace}>
+              🐍 {t("Python で見る")}
             </button>
-          )}
-          <button className="btn" onClick={save} disabled={!workspace}>
-            {t("保存")}
-          </button>
-          <label className="btn">
-            {t("読み込み")}
-            <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void load(e.target.files?.[0]).then(() => (e.target.value = ''))} />
-          </label>
-          <button className="btn" onClick={() => void showPython()} disabled={!workspace}>
-            🐍 {t("Python で見る")}
-          </button>
-          <button className="btn" onClick={clear} disabled={!workspace || running}>
-            {t("全部消す")}
-          </button>
-          <label className="check">
-            <input type="checkbox" checked={settings.slowMode} onChange={(e) => update({ slowMode: e.target.checked })} />
-            {t('ゆっくり')}
-          </label>
+            <button className="btn" onClick={clear} disabled={!workspace || running}>
+              {t("全部消す")}
+            </button>
+          </div>
         </div>
       </header>
 

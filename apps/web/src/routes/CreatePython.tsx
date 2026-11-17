@@ -240,32 +240,37 @@ export function CreatePython() {
       <header className="page__head create__bar">
         <h1 className="create__title">{t("作る")}</h1>
         <ModeTabs mode="python" disabled={running} />
+        {/* 実行を目立たせ、保存や読み込みなどは少し離して控えめに */}
         <div className="create__actions">
-          {running ? (
-            <button className="btn btn--danger" onClick={() => programRef.current?.stop()}>
-              {t("■ 止める")}
+          <div className="create__main">
+            {running ? (
+              <button className="btn btn--danger btn--big" onClick={() => programRef.current?.stop()}>
+                {t("■ 止める")}
+              </button>
+            ) : (
+              <button className="btn btn--primary btn--big" onClick={run} disabled={!pyReady}>
+                {pyReady ? t("▶ 実行") : t("Python を準備中…")}
+              </button>
+            )}
+          </div>
+          <div className="create__sub">
+            <button className="btn" onClick={() => downloadBlob(code, 'player.py', 'text/x-python')}>
+              {t("保存")}
             </button>
-          ) : (
-            <button className="btn btn--primary" onClick={run} disabled={!pyReady}>
-              {pyReady ? t("▶ 実行") : t("Python を準備中…")}
+            <label className="btn">
+              {t("開く")}
+              <input type="file" accept=".py,text/x-python,text/plain" hidden onChange={(e) => void loadCode(e.target.files?.[0]).then(() => (e.target.value = ''))} />
+            </label>
+            <button
+              className="btn"
+              disabled={running}
+              onClick={() => {
+                if (window.confirm(t("コードを最初のひな形に戻しますか？"))) replaceCode(TEMPLATE);
+              }}
+            >
+              {t("ひな形に戻す")}
             </button>
-          )}
-          <button className="btn" onClick={() => downloadBlob(code, 'player.py', 'text/x-python')}>
-            {t("保存")}
-          </button>
-          <label className="btn">
-            {t("開く")}
-            <input type="file" accept=".py,text/x-python,text/plain" hidden onChange={(e) => void loadCode(e.target.files?.[0]).then(() => (e.target.value = ''))} />
-          </label>
-          <button
-            className="btn"
-            disabled={running}
-            onClick={() => {
-              if (window.confirm(t("コードを最初のひな形に戻しますか？"))) replaceCode(TEMPLATE);
-            }}
-          >
-            {t("ひな形に戻す")}
-          </button>
+          </div>
         </div>
       </header>
 
