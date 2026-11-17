@@ -185,27 +185,69 @@
 }
 
 /* ステージ画面 */
+.stagepage__heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stagepage__titlerow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
 .stagepage__info {
   color: var(--c-text-sub);
 }
 
-.stageinfo {
+/* 目標・ブロック・ターン: ラベルを上、値を下にした3列 */
+.stagefacts {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  margin: 0;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+}
+
+.fact {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-3);
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  min-width: 0;
 }
 
-.stageinfo__goals {
+.fact + .fact {
+  border-left: 1px solid var(--c-border);
+}
+
+.fact dt {
+  font-size: 0.8rem;
+  color: var(--c-text-sub);
+}
+
+.fact dd {
   margin: 0;
-  padding-left: 1.2em;
-}
-
-.stageinfo__blocks b {
+  font-weight: 700;
   font-size: var(--fs-lg);
+  line-height: 1.3;
 }
 
-.stageinfo__blocks--over {
+.fact__max {
+  color: var(--c-text-sub);
+  font-weight: 600;
+}
+
+.fact__warn {
+  margin-left: var(--sp-1);
+  font-size: 0.8rem;
+}
+
+.fact--over dd {
   color: var(--c-hot);
 }
 
@@ -296,29 +338,6 @@
   padding: var(--sp-3);
 }
 
-/* ステージ画面の、クリア条件の札 */
-.stagechips {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--c-border);
-  border-radius: 999px;
-  background: var(--c-surface);
-  font-weight: 600;
-}
-
-.chip b {
-  font-size: var(--fs-lg);
-}
-
 /* ランダムに配置が決まるステージの札 */
 .randombadge {
   display: inline-block;
@@ -334,9 +353,4 @@
 
 .detail__note--random {
   color: var(--c-text);
-}
-
-.chip--random {
-  border-color: var(--c-warn);
-  color: var(--c-warn);
 }

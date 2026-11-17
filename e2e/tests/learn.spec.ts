@@ -43,7 +43,7 @@ test('ステージ 1-1: 解答を読み込んで実行するとクリアでき�
   await page.goto('/learn/tutorial_1');
   await expect(page.locator('.blocklySvg')).toBeVisible();
   await page.locator('input[type=file]').setInputFiles(jsonFile(`ok-${testInfo.project.name}`, SOLUTION));
-  await expect(page.locator('.stageinfo__blocks b')).toHaveText('2');
+  await expect(page.locator('.fact--count b')).toHaveText('2');
 
   await page.getByRole('button', { name: /実行/ }).click();
   await expect(page.getByRole('dialog')).toContainText('ステージクリア！', { timeout: 15_000 });
@@ -79,10 +79,10 @@ test('ランダム配置のステージ: 一覧で「出るかもしれない場
 
 test('ランダム配置のステージ: ステージ画面に札が出て、決まったマスが弾む', async ({ page }) => {
   await page.goto('/learn/tutorial_14');
-  await expect(page.locator('.chip--random')).toBeVisible();
+  await expect(page.locator('.randombadge')).toBeVisible();
   await expect(page.locator('.cell--pop')).toHaveCount(1); // アイテムが1つ決まった
   // 固定のステージには出ない
   await page.goto('/learn/tutorial_1');
-  await expect(page.locator('.chip--random')).toHaveCount(0);
+  await expect(page.locator('.randombadge')).toHaveCount(0);
   await expect(page.locator('.cell--pop')).toHaveCount(0);
 });

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import * as Blockly from 'blockly/core';
 import { toLegacyMap, type GameState } from '@blockly-chaser/engine';
 import { ProgramRunner, type BoardUpdate } from '@blockly-chaser/runtime';
-import { goalText, instantiateStage, spawnedNow, TutorialGame, type StageDef, type StageOutcome } from '@blockly-chaser/tutorial';
+import { instantiateStage, spawnedNow, TutorialGame, type StageDef, type StageOutcome } from '@blockly-chaser/tutorial';
 import { GameBoard } from '../../components/GameBoard';
 import { downloadBlob, exportBlch, importProgramFile, LoadError, loadProgramText } from '../../blockly/files';
 import { generateRunnableCode } from '../../blockly/setup';
@@ -14,9 +14,10 @@ import { loadSettings } from '../../lib/settings';
 import { findStage, toolboxFor } from '../../tutorial/data';
 import { StagePythonView } from './StagePython';
 import { StageResult } from './StageResult';
+import { StageFacts, StageHeading, stageEnd } from './StageParts';
 import '../Create.css';
 import './learn.css';
-import { t, tf } from '../../i18n';
+import { t } from '../../i18n';
 
 const boardOf = (s: GameState): BoardUpdate => ({
   mapData: toLegacyMap(s),
@@ -172,33 +173,37 @@ function StageView({ stage }: { stage: StageDef }) {
         <Link className="btn" to="/learn" aria-label={t("ステージ一覧へ戻る")}>
           {t("← 一覧")}
         </Link>
-        <h1 className="create__title">{stage.name}</h1>
-        <span className="stagepage__info">{t(stage.info)}</span>
+        <StageHeading stage={stage} />
+        {/* 右: よく使う操作 (実行・最初から) を目立たせ、保存や読み込みは少し離して控えめに */}
         <div className="create__actions">
-          {running ? (
-            <button className="btn btn--danger" onClick={stop}>
-              {t("■ 止める")}
+          <div className="create__main">
+            {running ? (
+              <button className="btn btn--danger btn--big" onClick={stop}>
+                {t("■ 止める")}
+              </button>
+            ) : (
+              <button className="btn btn--primary btn--big" onClick={run} disabled={!workspace || outcome !== null}>
+                {t("▶ 実行")}
+              </button>
+            )}
+            <button className="btn btn--big" onClick={reset}>
+              {t("↺ 最初から")}
             </button>
-          ) : (
-            <button className="btn btn--primary" onClick={run} disabled={!workspace || outcome !== null}>
-              {t("▶ 実行")}
+          </div>
+          <div className="create__sub">
+            <button className="btn" onClick={save} disabled={!workspace}>
+              {t("保存")}
             </button>
-          )}
-          <button className="btn" onClick={reset}>
-            {t("↺ 最初から")}
-          </button>
-          <button className="btn" onClick={save} disabled={!workspace}>
-            {t("保存")}
-          </button>
-          <label className="btn">
-            {t("開く")}
-            <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void load(e.target.files?.[0]).then(() => (e.target.value = ''))} />
-          </label>
-          {hasSaved && (
-            <button className="btn" onClick={loadSaved} disabled={running}>
-              {t("クリアしたときのプログラム")}
-            </button>
-          )}
+            <label className="btn">
+              {t("開く")}
+              <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void load(e.target.files?.[0]).then(() => (e.target.value = ''))} />
+            </label>
+            {hasSaved && (
+              <button className="btn" onClick={loadSaved} disabled={running}>
+                {t("クリアしたときのプログラム")}
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -211,23 +216,10 @@ function StageView({ stage }: { stage: StageDef }) {
       <div className="page__split create__body">
         <div className="create__editor" ref={containerRef} />
         <aside className="create__side">
-          {/* クリアの条件を、1行の小さな札にして、盤面に場所を譲る */}
-          <div className="stagechips" role="group" aria-label={goalText(stage, tf).join('、')}>
-            <span className="chip">{stage.mode === 'gethart' ? tf('🌻 {n}こ', { n: stage.goalItems }) : t("🧱 HOTにブロック")}</span>
-            <span className={`chip stageinfo__blocks${over ? ' stageinfo__blocks--over' : ''}`} role="status">
-              {t('🧩 ブロック')} <b>{blockCount}</b>
-              {limited && <> / {stage.blockLimit}</>}
-              {over && t(" ！多すぎ")}
-            </span>
-            {stage.variant && (
-              <span className="chip chip--random" title={t("遊ぶたびに場所が変わります")}>
-                🎲 {t("ランダム配置")}
-              </span>
-            )}
-            <span className="chip">⏱ {tf('{n}ターン', { n: stage.turns })}</span>
-          </div>
+          {/* 目標・ブロック・ターンを、ラベル (上) と値 (下) の3列にそろえる。折り返さず、盤面の上に低く置く */}
+          <StageFacts stage={stage} countLabel={t("ブロック")} count={blockCount} limit={limited ? stage.blockLimit : null} over={over} />
           <div className="create__board">
-            <GameBoard pop={pop} popKey={popKey} board={board} coolName="あなた" hotName={stage.cpu || stage.mode === 'puthot' ? 'HOT' : ''} me="cool" />
+            <GameBoard pop={pop} popKey={popKey} board={board} coolName="あなた" hotName={stage.cpu || stage.mode === 'puthot' ? 'HOT' : ''} me="cool" end={stageEnd(stage, outcome)} />
           </div>
           <pre className="console" ref={outputRef} aria-label={t("プログラムの出力")} aria-live="polite">
             {output}

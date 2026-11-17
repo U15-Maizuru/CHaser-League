@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { toLegacyMap, type GameState } from '@blockly-chaser/engine';
 import { PythonProgram, type BoardUpdate } from '@blockly-chaser/runtime';
-import { goalText, instantiateStage, spawnedNow, TutorialGame, type StageDef, type StageOutcome } from '@blockly-chaser/tutorial';
+import { instantiateStage, spawnedNow, TutorialGame, type StageDef, type StageOutcome } from '@blockly-chaser/tutorial';
 import { GameBoard } from '../../components/GameBoard';
 import { downloadBlob } from '../../blockly/files';
 import { playClear } from '../../lib/sound';
@@ -14,10 +14,11 @@ import { isCleared, markCleared, savedProgram } from '../../lib/progress';
 import { getPythonHost, pythonSources, setPythonConsole, warmUpPython } from '../../python/host';
 import { PythonEditor } from '../../python/PythonEditor';
 import { StageResult } from './StageResult';
+import { StageFacts, StageHeading, stageEnd } from './StageParts';
 import '../Create.css';
 import '../CreatePython.css';
 import './learn.css';
-import { t, tf } from '../../i18n';
+import { t } from '../../i18n';
 
 const STARTER = `# ここに Python のプログラムを書こう
 # れい: walk(Up)   # 上に1マス進む
@@ -178,33 +179,37 @@ export function StagePythonView({ stage }: { stage: StageDef }) {
         <Link className="btn" to="/learn" aria-label={t("ステージ一覧へ戻る")}>
           {t("← 一覧")}
         </Link>
-        <h1 className="create__title">{stage.name}</h1>
-        <span className="stagepage__info">{t(stage.info)}</span>
+        <StageHeading stage={stage} />
+        {/* よく使う操作 (実行・最初から) を目立たせ、保存や読み込みは少し離して控えめに */}
         <div className="create__actions">
-          {running ? (
-            <button className="btn btn--danger" onClick={() => programRef.current?.stop()}>
-              {t("■ 止める")}
+          <div className="create__main">
+            {running ? (
+              <button className="btn btn--danger btn--big" onClick={() => programRef.current?.stop()}>
+                {t("■ 止める")}
+              </button>
+            ) : (
+              <button className="btn btn--primary btn--big" onClick={run} disabled={!pyReady || outcome !== null}>
+                {pyReady ? t("▶ 実行") : t("Python を準備中…")}
+              </button>
+            )}
+            <button className="btn btn--big" onClick={reset}>
+              {t("↺ 最初から")}
             </button>
-          ) : (
-            <button className="btn btn--primary" onClick={run} disabled={!pyReady || outcome !== null}>
-              {pyReady ? t("▶ 実行") : t("Python を準備中…")}
+          </div>
+          <div className="create__sub">
+            <button className="btn" onClick={() => downloadBlob(code, `${stage.id}.py`, 'text/x-python')}>
+              {t("保存")}
             </button>
-          )}
-          <button className="btn" onClick={reset}>
-            {t("↺ 最初から")}
-          </button>
-          <button className="btn" onClick={() => downloadBlob(code, `${stage.id}.py`, 'text/x-python')}>
-            {t("保存")}
-          </button>
-          <label className="btn">
-            {t("開く")}
-            <input type="file" accept=".py,text/x-python,text/plain" hidden onChange={(e) => void loadFile(e.target.files?.[0]).then(() => (e.target.value = ''))} />
-          </label>
-          {hasSaved && (
-            <button className="btn" onClick={loadSaved} disabled={running}>
-              {t("クリアしたときのコード")}
-            </button>
-          )}
+            <label className="btn">
+              {t("開く")}
+              <input type="file" accept=".py,text/x-python,text/plain" hidden onChange={(e) => void loadFile(e.target.files?.[0]).then(() => (e.target.value = ''))} />
+            </label>
+            {hasSaved && (
+              <button className="btn" onClick={loadSaved} disabled={running}>
+                {t("クリアしたときのコード")}
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -219,22 +224,9 @@ export function StagePythonView({ stage }: { stage: StageDef }) {
           <PythonEditor value={code} onChange={setCode} revision={revision} readOnly={running} />
         </div>
         <aside className="create__side">
-          <div className="stagechips" role="group" aria-label={goalText(stage, tf).join('、')}>
-            <span className="chip">{stage.mode === 'gethart' ? tf('🌻 {n}こ', { n: stage.goalItems }) : t("🧱 HOTにブロック")}</span>
-            <span className={`chip stageinfo__blocks${over ? ' stageinfo__blocks--over' : ''}`} role="status">
-              {t("📝 行数")} <b>{lines}</b>
-              {limited && <> / {stage.pythonLineGoal}</>}
-              {over && t(" ！多すぎ")}
-            </span>
-            {stage.variant && (
-              <span className="chip chip--random" title={t("遊ぶたびに場所が変わります")}>
-                🎲 {t("ランダム配置")}
-              </span>
-            )}
-            <span className="chip">⏱ {tf('{n}ターン', { n: stage.turns })}</span>
-          </div>
+          <StageFacts stage={stage} countLabel={t("行数")} count={lines} limit={limited ? stage.pythonLineGoal : null} over={over} />
           <div className="create__board">
-            <GameBoard pop={pop} popKey={popKey} board={board} coolName="あなた" hotName={stage.cpu || stage.mode === 'puthot' ? 'HOT' : ''} me="cool" />
+            <GameBoard pop={pop} popKey={popKey} board={board} coolName="あなた" hotName={stage.cpu || stage.mode === 'puthot' ? 'HOT' : ''} me="cool" end={stageEnd(stage, outcome)} />
           </div>
           <pre className="console" ref={outputRef} aria-label={t("プログラムの出力")} aria-live="polite">
             {output}
