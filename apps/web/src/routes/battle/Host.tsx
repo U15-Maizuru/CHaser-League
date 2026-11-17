@@ -221,22 +221,27 @@ function HostSession({ room, token, me, level, onRematch }: SessionProps) {
       </div>
 
       <div ref={boardRef} className="host__board">
-        <GameBoard board={board} coolName={names.cool} hotName={names.hot} me={me ?? undefined} />
-        {phase === 'finished' && result && (
-          <div className="result-card" role="status">
-            <img src={WIN_IMAGE[result.winner]} alt={WIN_TEXT[result.winner]} />
-            <strong>{WIN_TEXT[result.winner]}</strong>
-            <span>{t(result.info)}</span>
-            <div className="result-card__actions">
-              <button className="btn btn--primary" onClick={onRematch}>
-                {t("もう一度")}
-              </button>
-              <Link className="btn" to="/battle">
-                {t("戻る")}
-              </Link>
-            </div>
-          </div>
-        )}
+        <div className="host__board-main">
+          <GameBoard board={board} coolName={names.cool} hotName={names.hot} me={me ?? undefined} end={phase === 'finished' ? result : null} />
+        </div>
+        {/* 結果の帯は出る前から場所を取っておく */}
+        <div className={phase === 'finished' && result ? 'result-card' : 'result-card result-card--empty'} role="status">
+          {phase === 'finished' && result && (
+            <>
+              <img src={WIN_IMAGE[result.winner]} alt={WIN_TEXT[result.winner]} />
+              <strong>{WIN_TEXT[result.winner]}</strong>
+              <span>{t(result.info)}</span>
+              <div className="result-card__actions">
+                <button className="btn btn--primary" onClick={onRematch}>
+                  {t("もう一度")}
+                </button>
+                <Link className="btn" to="/battle">
+                  {t("戻る")}
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

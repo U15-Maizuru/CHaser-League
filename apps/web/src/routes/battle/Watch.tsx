@@ -84,14 +84,19 @@ export function Watch() {
         </div>
       )}
       <div ref={boardRef} className="host__board">
-        <GameBoard board={board} coolName={names.cool} hotName={names.hot} />
-        {result && (
-          <div className="result-card" role="status">
-            <img src={WIN_IMAGE[result.winner]} alt={WIN_TEXT[result.winner]} />
-            <strong>{WIN_TEXT[result.winner]}</strong>
-            <span>{t(result.info)}</span>
-          </div>
-        )}
+        <div className="host__board-main">
+          <GameBoard board={board} coolName={names.cool} hotName={names.hot} end={result} />
+        </div>
+        {/* 結果の帯は出る前から場所を取っておく */}
+        <div className={result ? 'result-card' : 'result-card result-card--empty'} role="status">
+          {result && (
+            <>
+              <img src={WIN_IMAGE[result.winner]} alt={WIN_TEXT[result.winner]} />
+              <strong>{WIN_TEXT[result.winner]}</strong>
+              <span>{t(result.info)}</span>
+            </>
+          )}
+        </div>
       </div>
       {!board && <p className="battle__hint">{t("対戦が始まるのを待っています…")}</p>}
     </div>

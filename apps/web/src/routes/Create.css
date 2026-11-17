@@ -72,6 +72,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  /* 中身の有無・長さで高さを変えない (盤面とコンソールを動かさない) */
+  box-sizing: border-box;
+  height: 4.5rem;
+  overflow: hidden;
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-1);
   background: var(--c-surface-2);
@@ -80,6 +85,11 @@
 
 .result strong {
   font-size: var(--fs-lg);
+}
+
+/* 結果が出る前: 場所だけ取って見えなくする */
+.result--empty {
+  visibility: hidden;
 }
 
 .result--cool {

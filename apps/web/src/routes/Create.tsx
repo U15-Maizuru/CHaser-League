@@ -212,14 +212,17 @@ export function Create() {
         <div className="create__editor" ref={containerRef} />
         <aside className="create__side">
           <div className="create__board">
-            <GameBoard board={board} coolName={names.cool} hotName={names.hot} />
+            <GameBoard board={board} coolName={names.cool} hotName={names.hot} end={result} />
           </div>
-          {result && (
-            <div className={`result result--${result.winner}`} role="status">
-              <strong>{RESULT_TEXT[result.winner] ?? result.winner}</strong>
-              <span>{t(result.info)}</span>
-            </div>
-          )}
+          {/* 勝敗の枠は、出る前から同じ高さで場所を取っておく (出たときに盤面が縮まないように) */}
+          <div className={result ? `result result--${result.winner}` : 'result result--empty'} role="status">
+            {result && (
+              <>
+                <strong>{RESULT_TEXT[result.winner] ?? result.winner}</strong>
+                <span>{t(result.info)}</span>
+              </>
+            )}
+          </div>
           <pre className="console" ref={outputRef} aria-label={t("プログラムの出力")} aria-live="polite">
             {output}
           </pre>

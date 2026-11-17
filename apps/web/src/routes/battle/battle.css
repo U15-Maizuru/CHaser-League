@@ -285,9 +285,16 @@
 
 /* 盤面は、見出しと席のあとの、空いている場所いっぱいに出す (スクロールさせない) */
 .host__board {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
   flex: 1;
   min-height: 160px;
+}
+
+.host__board-main {
+  flex: 1;
+  min-height: 0;
 }
 
 .host__top {
@@ -295,39 +302,43 @@
   max-height: 55%;
 }
 
-/* 結果は盤面の上に重ねて出す (盤面をずらさない) */
+/* 結果は盤面の下の、決まった高さの帯に出す (盤面に重ねない・出ても盤面が動かない) */
 .result-card {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: min(92%, 420px);
-  height: fit-content;
+  flex: none;
+  box-sizing: border-box;
+  height: 4.5rem;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-4);
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border: 2px solid var(--c-border);
   border-radius: var(--r-2);
-  background: color-mix(in srgb, var(--c-surface) 94%, transparent);
-  box-shadow: var(--shadow);
-  text-align: center;
+  background: var(--c-surface);
+  overflow: hidden;
+  text-align: left;
+}
+
+/* 結果が出る前: 場所だけ取って見えなくする */
+.result-card--empty {
+  visibility: hidden;
 }
 
 .result-card img {
-  max-width: min(100%, 260px);
-  max-height: 28dvh;
-  height: auto;
+  flex: none;
+  max-height: 100%;
+  width: auto;
 }
 
 .result-card strong {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
+  white-space: nowrap;
 }
 
 .result-card__actions {
   display: flex;
   gap: var(--sp-2);
-  margin-top: var(--sp-2);
 }
 
 @media (max-width: 900px) {

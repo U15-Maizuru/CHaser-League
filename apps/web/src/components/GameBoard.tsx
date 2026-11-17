@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { scanRange, type Direction, type Side } from '@blockly-chaser/engine';
+import { REASON_TEXT, scanRange, type Direction, type Side } from '@blockly-chaser/engine';
 import type { BoardUpdate } from '@blockly-chaser/runtime';
 import './GameBoard.css';
 import { t, tf } from '../i18n';
@@ -19,6 +19,8 @@ interface Props {
   pop?: { x: number; y: number }[];
   /** pop をやり直すための番号 (アニメーションを最初から再生する) */
   popKey?: number;
+  /** 終わった試合の結果。負けた側のマスと札に印を付ける (アタックで埋められても、盤面は相手が立ったままに見えるため) */
+  end?: { winner: Side | 'draw'; info: string } | null;
 }
 
 function findPlayer(map: number[][], side: Side): { x: number; y: number } | null {
@@ -43,15 +45,38 @@ function seenCells(board: BoardUpdate): Set<string> {
   return out;
 }
 
+/** 終わり方の印: 埋められた (アタック・ブロック衝突) は 💥、閉じ込められたは 🔒。スコア勝負は印なし */
+function endMark(info: string): '💥' | '🔒' | null {
+  if (info === REASON_TEXT.attack || info === REASON_TEXT.block) return '💥';
+  if (info === REASON_TEXT.trapped) return '🔒';
+  return null;
+}
+
 const KIND: Record<number, string> = { 2: 'block', 3: 'item', [COOL]: 'cool', [HOT]: 'hot', [BOTH]: 'both' };
 
 /**
  * 盤面。置かれた場所の空いている大きさに収まる大きさになる (置き場所の高さが決まっていること)。
  * 上にスコアとのこりターンを固定で出し、その下の領域に盤面を最大の大きさで出す。
  */
-export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me, pop, popKey }: Props) {
+export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me, pop, popKey, end }: Props) {
   const popSet = useMemo(() => new Set((pop ?? []).map((p) => `${p.x},${p.y}`)), [pop]);
   const seen = useMemo(() => (board ? seenCells(board) : new Set<string>()), [board]);
+  // 負けた側 (引き分けは両方) の印。マスの位置は、いまの盤面のプレイヤーの位置
+  const mark = end ? endMark(end.info) : null;
+  const losers: Side[] = !end || !mark ? [] : end.winner === 'draw' ? ['cool', 'hot'] : [end.winner === 'cool' ? 'hot' : 'cool'];
+  const marks: Partial<Record<Side, string>> = {};
+  const badge: Partial<Record<Side, string>> = {};
+  const outAt = new Map<string, Side>();
+  if (board && end && mark) {
+    for (const side of losers) {
+      marks[side] = mark;
+      badge[side] = mark;
+      const p = findPlayer(board.mapData, side);
+      if (p) outAt.set(`${p.x},${p.y}`, side);
+    }
+  }
+  // 勝った側には 🏆
+  if (end && end.winner !== 'draw') badge[end.winner] = '🏆';
   if (!board) {
     return (
       <div className="board-wrap">
@@ -66,23 +91,29 @@ export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me, pop, 
   return (
     <div className="board-wrap">
       <div className="board-scores" role="status" aria-live="polite">
-        <span className={`score score--cool${me === 'cool' ? ' score--me' : ''}`}>
-          <span className="score__tag" aria-hidden="true">
-            🔵
+        {/* 3つの列: 左 COOL / 中央 残りターン / 右 HOT。名前を上、点数を下にして、長い名前は省略する */}
+        <div className={`score score--cool${me === 'cool' ? ' score--me' : ''}${marks.cool ? ' score--out' : ''}`}>
+          <span className="score__name" title={coolName}>
+            <span className="score__tag" aria-hidden="true">
+              {badge.cool ?? '🔵'}
+            </span>
+            <span className="score__text">{coolName}</span>
           </span>
-          {coolName}
-          <b>{board.coolScore}</b>
-        </span>
-        <span className="turns" aria-label={tf('残り {n} ターン', { n: board.turnsLeft })}>
-          {t("残り")} <b>{board.turnsLeft}</b>
-        </span>
-        <span className={`score score--hot${me === 'hot' ? ' score--me' : ''}`}>
-          <b>{board.hotScore}</b>
-          {hotName}
-          <span className="score__tag" aria-hidden="true">
-            🔴
+          <b className="score__pt">{board.coolScore}</b>
+        </div>
+        <div className="turns" aria-label={tf('残り {n} ターン', { n: board.turnsLeft })}>
+          <span className="turns__label">{t("残り")}</span>
+          <b>{board.turnsLeft}</b>
+        </div>
+        <div className={`score score--hot${me === 'hot' ? ' score--me' : ''}${marks.hot ? ' score--out' : ''}`}>
+          <span className="score__name" title={hotName}>
+            <span className="score__text">{hotName}</span>
+            <span className="score__tag" aria-hidden="true">
+              {badge.hot ?? '🔴'}
+            </span>
           </span>
-        </span>
+          <b className="score__pt">{board.hotScore}</b>
+        </div>
       </div>
       <div className="board-area">
         <div
@@ -93,7 +124,7 @@ export function GameBoard({ board, coolName = 'COOL', hotName = 'HOT', me, pop, 
         >
           {rows.flatMap((row, y) =>
             row.map((v, x) => (
-              <div key={popSet.has(`${x},${y}`) ? `${x},${y}:${popKey ?? 0}` : `${x},${y}`} className={`cell tile tile--${KIND[v] ?? 'floor'}${(x + y) % 2 ? ' tile--alt' : ''}${seen.has(`${x},${y}`) ? ' cell--seen' : ''}${popSet.has(`${x},${y}`) ? ' cell--pop' : ''}`} />
+              <div key={popSet.has(`${x},${y}`) ? `${x},${y}:${popKey ?? 0}` : `${x},${y}`} className={`cell tile tile--${KIND[v] ?? 'floor'}${(x + y) % 2 ? ' tile--alt' : ''}${seen.has(`${x},${y}`) ? ' cell--seen' : ''}${outAt.has(`${x},${y}`) ? ` cell--out cell--out-${outAt.get(`${x},${y}`)} cell--out-${mark === '💥' ? 'crush' : 'trap'}` : ''}${popSet.has(`${x},${y}`) ? ' cell--pop' : ''}`} />
             )),
           )}
         </div>

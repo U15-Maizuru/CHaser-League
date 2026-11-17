@@ -356,7 +356,7 @@ export function CreatePython() {
 
           <div className="create__board">
 
-            <GameBoard board={board} coolName={names.cool} hotName={names.hot} me="cool" />
+            <GameBoard board={board} coolName={names.cool} hotName={names.hot} me="cool" end={result} />
 
           </div>
           {result && (
