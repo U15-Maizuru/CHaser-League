@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { Home } from './routes/Home';
 import { Create } from './routes/Create';
@@ -21,9 +22,32 @@ const NAV = [
   { to: '/settings', icon: '⚙️', label: t('設定') },
 ] as const;
 
+// 左のメニューをたたんでいるか (端末ごとに覚える)
+const NAV_COLLAPSED_KEY = 'blockly-chaser.nav.collapsed';
+
+function loadCollapsed(): boolean {
+  try {
+    return localStorage.getItem(NAV_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
+  const [collapsed, setCollapsed] = useState(loadCollapsed);
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(NAV_COLLAPSED_KEY, next ? '1' : '0');
+    } catch {
+      /* 覚えられなくても切り替えはできる */
+    }
+  };
+  const toggleLabel = collapsed ? t('メニューを開く') : t('メニューをたたむ');
+
   return (
-    <div className="shell">
+    <div className={collapsed ? 'shell shell--nav-collapsed' : 'shell'}>
       <nav className="nav" aria-label="メインメニュー">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={'end' in n} className="nav__link">
@@ -33,6 +57,17 @@ export function App() {
             {n.label}
           </NavLink>
         ))}
+        {/* たたむボタンは横長の画面 (左にメニューがあるとき) だけ出す */}
+        <button
+          type="button"
+          className="nav__toggle"
+          onClick={toggle}
+          aria-expanded={!collapsed}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+        >
+          <span aria-hidden="true">{collapsed ? '»' : '«'}</span>
+        </button>
       </nav>
       <main className="main">
         <Routes>

@@ -49,6 +49,41 @@
   line-height: 1;
 }
 
+/* メニューをたたむ / 開くボタン (メニューの一番下) */
+.nav__toggle {
+  margin-top: auto;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--c-text-sub);
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nav__toggle:hover {
+  background: var(--c-surface-2);
+}
+
+/* たたんだとき: 開くボタンが押せる細い帯だけ残して、作業画面を広げる */
+.shell--nav-collapsed {
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+
+.shell--nav-collapsed .nav {
+  padding-inline: 2px;
+}
+
+.shell--nav-collapsed .nav__link {
+  display: none;
+}
+
+.shell--nav-collapsed .nav__toggle {
+  margin-top: 0;
+  flex: 1;
+}
+
 .main {
   display: flex;
   flex-direction: column;
@@ -201,6 +236,19 @@
   .nav__link {
     flex: 1;
     min-height: var(--tap);
+  }
+
+  /* 狭い画面ではメニューは下の帯なので、たたまない */
+  .nav__toggle {
+    display: none;
+  }
+
+  .shell--nav-collapsed .nav {
+    padding-inline: var(--sp-2);
+  }
+
+  .shell--nav-collapsed .nav__link {
+    display: flex;
   }
 
   .main {
