@@ -213,19 +213,3 @@
     grid-template-rows: minmax(0, var(--split-top, 1fr)) minmax(0, var(--split-bottom, 1fr));
   }
 }
-
-/* ことばの切り替え (ナビの一番はしに置く) */
-.nav__lang {
-  margin-top: auto;
-  border: 1px solid var(--c-border);
-  background: var(--c-surface);
-  font-family: inherit;
-  cursor: pointer;
-}
-
-@media (max-width: 900px) {
-  .nav__lang {
-    margin-top: 0;
-    margin-left: auto;
-  }
-}

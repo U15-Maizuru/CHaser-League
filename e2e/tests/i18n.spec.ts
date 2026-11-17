@@ -9,8 +9,9 @@ test('既定は日本語 (漢字まじり)', async ({ page }) => {
 });
 
 test('にほんごに切り替えると、ひらがなになり、選んだ言語は覚えている', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: '表示する言葉を切り替える' }).click();
+  // 言葉の切り替えは設定画面だけにある
+  await page.goto('/settings');
+  await page.getByRole('radio', { name: 'にほんご' }).click();
   const nav = page.getByRole('navigation', { name: 'メインメニュー' });
   await expect(nav.getByRole('link', { name: 'まなぶ' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'たたかう' })).toBeVisible();
@@ -21,6 +22,8 @@ test('にほんごに切り替えると、ひらがなになり、選んだ言�
   await expect(page.getByRole('button', { name: /ステージ 1-1/ })).toBeVisible();
 
   // もとに戻せる
-  await page.getByRole('button', { name: /ひょうじする ことば/ }).click();
+  await page.goto('/settings');
+  await page.getByRole('radio', { name: '日本語' }).click();
+  await page.goto('/learn');
   await expect(page.getByRole('heading', { name: '学ぶ' })).toBeVisible();
 });

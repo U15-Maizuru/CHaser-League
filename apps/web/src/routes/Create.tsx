@@ -15,7 +15,7 @@ import { workspaceToPython } from '../blockly/generators-py';
 import { PythonPreview } from './PythonPreview';
 import * as Blockly from 'blockly/core';
 import './Create.css';
-import { changeLang, LANG_LABEL, t, tf, type Lang } from '../i18n';
+import { t, tf } from '../i18n';
 
 const RESULT_TEXT: Record<string, string> = { cool: t("COOL の勝ち"), hot: t("HOT の勝ち"), draw: t("引き分け") };
 
@@ -197,19 +197,6 @@ export function Create() {
             <input type="checkbox" checked={settings.slowMode} onChange={(e) => update({ slowMode: e.target.checked })} />
             {t('ゆっくり')}
           </label>
-          <select
-            className="select"
-            aria-label={t("表記")}
-            value={settings.lang}
-            onChange={(e) => {
-              update({ lang: e.target.value as Settings['lang'] });
-              changeLang(e.target.value as Lang);
-            }}
-            disabled={running}
-          >
-            <option value="ja">{LANG_LABEL.ja}</option>
-            <option value="ja-k">{LANG_LABEL['ja-k']}</option>
-          </select>
         </div>
       </header>
 

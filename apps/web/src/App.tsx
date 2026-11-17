@@ -10,7 +10,7 @@ import { Lobby } from './routes/battle/Lobby';
 import { Watch } from './routes/battle/Watch';
 import { SettingsPage } from './routes/Settings';
 import { Placeholder } from './routes/Placeholder';
-import { changeLang, currentLang, LANG_LABEL, t, type Lang } from './i18n';
+import { t } from './i18n';
 
 const NAV = [
   { to: '/', icon: '🏠', label: t("ホーム"), end: true },
@@ -33,18 +33,6 @@ export function App() {
             {n.label}
           </NavLink>
         ))}
-        {/* ことばの切り替え: 押すと、もう一方の言語になる (ページを読み込み直す) */}
-        <button
-          className="nav__link nav__lang"
-          onClick={() => changeLang((currentLang() === 'ja' ? 'ja-k' : 'ja') as Lang)}
-          aria-label={t("表示する言葉を切り替える")}
-          title={t("表示する言葉を切り替える")}
-        >
-          <span className="nav__icon" aria-hidden="true">
-            あ
-          </span>
-          {LANG_LABEL[currentLang() === 'ja' ? 'ja-k' : 'ja']}
-        </button>
       </nav>
       <main className="main">
         <Routes>
