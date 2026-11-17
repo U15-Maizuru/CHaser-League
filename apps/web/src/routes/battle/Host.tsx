@@ -21,7 +21,7 @@ type Side = 'cool' | 'hot';
 type Phase = 'connecting' | 'ready' | 'playing' | 'finished' | 'failed';
 const WAITING = t("接続待機中");
 const other = (s: Side): Side => (s === 'cool' ? 'hot' : 'cool');
-const WIN_IMAGE: Record<string, string> = { cool: '/images/coolwin.png', hot: '/images/hotwin.png', draw: '/images/draw.png' };
+const WIN_IMAGE: Record<string, string> = { cool: '/images/coolwin.svg', hot: '/images/hotwin.svg', draw: '/images/draw.svg' };
 const WIN_TEXT: Record<string, string> = { cool: t("COOL の勝ち！"), hot: t("HOT の勝ち！"), draw: t("引き分け") };
 
 export function Host() {

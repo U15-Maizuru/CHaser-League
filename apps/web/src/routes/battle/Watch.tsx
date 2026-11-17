@@ -11,7 +11,7 @@ import { connectGameSocket } from '../../lib/socket';
 import './battle.css';
 import { t } from '../../i18n';
 
-const WIN_IMAGE: Record<string, string> = { cool: '/images/coolwin.png', hot: '/images/hotwin.png', draw: '/images/draw.png' };
+const WIN_IMAGE: Record<string, string> = { cool: '/images/coolwin.svg', hot: '/images/hotwin.svg', draw: '/images/draw.svg' };
 const WIN_TEXT: Record<string, string> = { cool: t("COOL の勝ち！"), hot: t("HOT の勝ち！"), draw: t("引き分け") };
 
 export function Watch() {

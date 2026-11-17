@@ -22,7 +22,7 @@ export function StageResult({ stage, outcome, overLimit, overTitle, onRetry }: P
       <div className="overlay__card">
         {outcome.kind === 'clear' ? (
           <>
-            {!overLimit && <img src="/images/stageclear.png" alt={t('ステージクリア')} className="overlay__img" />}
+            {!overLimit && <img src="/images/stageclear.svg" alt={t('ステージクリア')} className="overlay__img" />}
             <h2>{overLimit ? overTitle : t('ステージクリア！')}</h2>
             <p>
               {overLimit
