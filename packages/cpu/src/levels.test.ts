@@ -13,16 +13,17 @@ describe('levels', () => {
     expect(pickCpuSpec(1)).toEqual({ kind: 'random' });
   });
 
-  it('2・3段階目は action に制限を掛け、段階が上がるほど制限が緩い', () => {
-    const low = pickCpuSpec(2);
-    const mid = pickCpuSpec(3);
-    if (low.kind !== 'action' || mid.kind !== 'action') throw new Error('action ではない');
-    expect(mid.params.item!).toBeLessThanOrEqual(low.params.item!);
-    expect(mid.params.holdAttack!).toBeLessThanOrEqual(low.params.holdAttack!);
+  it('2・3段階目は、どの候補も action で、アイテムを取る間隔か攻撃の見送りに制限を掛ける', () => {
+    for (const level of [2, 3]) {
+      for (const spec of LEVELS[level]!) {
+        if (spec.kind !== 'action') throw new Error('action ではない');
+        expect(spec.params.item !== undefined || spec.params.holdAttack !== undefined).toBe(true);
+      }
+    }
   });
 
   it('候補が複数ある段階は、乱数に応じてそれぞれが選ばれる', () => {
-    for (const level of [4, 5]) {
+    for (const level of [2, 3, 4, 5]) {
       const candidates = LEVELS[level]!;
       expect(candidates.length).toBeGreaterThan(1);
       candidates.forEach((candidate, index) => {
@@ -31,8 +32,9 @@ describe('levels', () => {
     }
   });
 
-  it('4段階目は標準の action を含み、5段階目は戦略だけ', () => {
-    expect(LEVELS[4]!.some((s) => s.kind === 'action' && Object.keys(s.params).length === 0)).toBe(true);
+  it('4段階目は戦略と action (攻撃は見送らない)、5段階目は戦略だけ', () => {
+    expect(LEVELS[4]!.some((s) => s.kind === 'strategy')).toBe(true);
+    expect(LEVELS[4]!.some((s) => s.kind === 'action' && s.params.holdAttack === undefined)).toBe(true);
     expect(LEVELS[5]!.every((s) => s.kind === 'strategy')).toBe(true);
   });
 
@@ -45,10 +47,10 @@ describe('levels', () => {
   });
 
   it('返した spec を書き換えても、次に返す spec や定義は変わらない', () => {
-    const first = pickCpuSpec(2);
+    const first = pickCpuSpec(2, () => 0);
     if (first.kind !== 'action') throw new Error('action ではない');
     first.params.holdAttack = 0;
-    const again = pickCpuSpec(2);
+    const again = pickCpuSpec(2, () => 0);
     if (again.kind !== 'action') throw new Error('action ではない');
     expect(again.params.holdAttack).toBe(4);
   });
