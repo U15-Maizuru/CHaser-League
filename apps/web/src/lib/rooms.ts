@@ -41,11 +41,11 @@ export function groupRooms(rooms: RoomSummary[]): GroupedRooms {
 
 /** CPU の強さ (旧版 chaser/cpu_level_table.js の1〜5段階) */
 export const CPU_LEVELS = [
-  { value: 1, label: t("とても易しい") },
-  { value: 2, label: t("易しい") },
+  { value: 1, label: t("とても弱い") },
+  { value: 2, label: t("弱い") },
   { value: 3, label: t("普通") },
-  { value: 4, label: t("難しい") },
-  { value: 5, label: t("とても難しい") },
+  { value: 4, label: t("強い") },
+  { value: 5, label: t("とても強い") },
 ] as const;
 
 export const DEFAULT_CPU_LEVEL = 3;
