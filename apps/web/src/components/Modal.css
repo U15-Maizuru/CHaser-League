@@ -1,7 +1,8 @@
 .modal {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  /* 「作る」の左のカテゴリ一覧 (Blockly の .blocklyToolboxDiv は z-index: 70) などより手前にする。60 だと、枠の左が一覧に隠れた */
+  z-index: 100;
   display: grid;
   place-items: center;
   padding: var(--sp-3);
