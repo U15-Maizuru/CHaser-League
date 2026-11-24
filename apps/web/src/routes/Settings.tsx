@@ -107,6 +107,17 @@ export function SettingsPage() {
           </label>
         </section>
 
+        <section className="card settings__group" aria-labelledby="set-program">
+          <h2 id="set-program">{t('プログラムの実行')}</h2>
+          <label className="settings__item settings__check">
+            <input type="checkbox" checked={settings.slowMode} onChange={(e) => update({ slowMode: e.target.checked })} />
+            <span>
+              {t('ゆっくり実行する')}
+              <small>{t('ブロックを 1 つずつ光らせながら動かします。動きを目で追いたいときに。')}</small>
+            </span>
+          </label>
+        </section>
+
         <section className="card settings__group" aria-labelledby="set-sound">
           <h2 id="set-sound">{t('音')}</h2>
           <label className="settings__item settings__check">
@@ -145,15 +156,19 @@ export function SettingsPage() {
           ))}
         </section>
 
-        <section className="card settings__group" aria-labelledby="set-program">
-          <h2 id="set-program">{t('プログラムの実行')}</h2>
-          <label className="settings__item settings__check">
-            <input type="checkbox" checked={settings.slowMode} onChange={(e) => update({ slowMode: e.target.checked })} />
-            <span>
-              {t('ゆっくり実行する')}
-              <small>{t('ブロックを 1 つずつ光らせながら動かします。動きを目で追いたいときに。')}</small>
-            </span>
-          </label>
+        <section className="card settings__group" aria-labelledby="set-data">
+          <h2 id="set-data">{t('データのリセット')}</h2>
+          {RESETS.map((r) => (
+            <div className="settings__item" key={r.kind}>
+              <span className="settings__label">
+                {r.title}
+                <small>{r.note}</small>
+              </span>
+              <button className="btn btn--danger" onClick={() => reset(r)}>
+                {t('リセット')}
+              </button>
+            </div>
+          ))}
         </section>
 
         <section className="card settings__group" aria-labelledby="set-convert">
@@ -168,21 +183,6 @@ export function SettingsPage() {
               <input type="file" accept=".blch,.zip,.json,.xml" hidden onChange={(e) => void convert(e.target.files?.[0]).then(() => (e.target.value = ''))} />
             </label>
           </div>
-        </section>
-
-        <section className="card settings__group" aria-labelledby="set-data">
-          <h2 id="set-data">{t('データのリセット')}</h2>
-          {RESETS.map((r) => (
-            <div className="settings__item" key={r.kind}>
-              <span className="settings__label">
-                {r.title}
-                <small>{r.note}</small>
-              </span>
-              <button className="btn btn--danger" onClick={() => reset(r)}>
-                {t('リセット')}
-              </button>
-            </div>
-          ))}
         </section>
 
         <section className="card settings__group" aria-labelledby="set-about">
