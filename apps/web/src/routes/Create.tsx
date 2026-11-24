@@ -49,17 +49,25 @@ export function Create() {
     };
   }, []);
 
-  const { containerRef, workspace } = useWorkspace(mode, settings.lang, (ws, fresh) => {
-    // 初めて開いたときだけ、前回実行したプログラムを復元する
-    if (!fresh || !settings.autoSave) return;
-    const last = readLastRun();
-    if (!last) return;
-    try {
-      loadProgramText(last, ws);
-    } catch {
-      /* 壊れた保存データは無視する */
-    }
-  });
+  // 参加ブロックの「マップ」は、作った (読み込んだ) 時点の選択肢で決まる。一覧が届く前だと、置いたブロックも、
+  // 復元した前回のプログラムの保存値も、空の「読み込み中」になる。だから、一覧の取得が終わる (失敗も含む) まで、ワークスペースを作らない
+  const { containerRef, workspace } = useWorkspace(
+    mode,
+    settings.lang,
+    (ws, fresh) => {
+      // 初めて開いたときだけ、前回実行したプログラムを復元する
+      if (!fresh || !settings.autoSave) return;
+      const last = readLastRun();
+      if (!last) return;
+      try {
+        loadProgramText(last, ws);
+      } catch {
+        /* 壊れた保存データは無視する */
+      }
+    },
+    undefined,
+    roomsReady,
+  );
 
   const print = useCallback((text: string) => setOutput((o) => o + (o ? '\n' : '') + text.replace(/^\n+/, '')), []);
 

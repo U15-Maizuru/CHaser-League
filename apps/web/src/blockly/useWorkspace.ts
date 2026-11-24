@@ -7,7 +7,14 @@ import { t } from '../i18n';
  * Blockly のワークスペースを div に作って、画面サイズの変化に追従させる。
  * mode や lang が変わると作り直すが、置いてあるブロックは引き継ぐ。
  */
-export function useWorkspace(mode: Mode, lang: Lang, onReady?: (ws: Blockly.WorkspaceSvg, fresh: boolean) => void, toolboxXml?: string) {
+export function useWorkspace(
+  mode: Mode,
+  lang: Lang,
+  onReady?: (ws: Blockly.WorkspaceSvg, fresh: boolean) => void,
+  toolboxXml?: string,
+  /** false の間は、ワークスペースを作らない (参加ブロックの選択肢の取得を待つ画面が使う) */
+  enabled = true,
+) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [workspace, setWorkspace] = useState<Blockly.WorkspaceSvg | null>(null);
   // 作り直すとき(モード・言語の切替)に、ブロックを引き継ぐための退避
@@ -17,7 +24,7 @@ export function useWorkspace(mode: Mode, lang: Lang, onReady?: (ws: Blockly.Work
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || !enabled) return;
     initBlockly(lang);
     const ws = createWorkspace(el, mode, toolboxXml);
     const fresh = carry.current === null;
@@ -41,7 +48,7 @@ export function useWorkspace(mode: Mode, lang: Lang, onReady?: (ws: Blockly.Work
       ws.dispose();
       setWorkspace(null);
     };
-  }, [mode, lang, toolboxXml]);
+  }, [mode, lang, toolboxXml, enabled]);
 
   return { containerRef, workspace };
 }
