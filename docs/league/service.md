@@ -67,10 +67,18 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `/` `/learn` `/create` … | Blockly CHaser の画面 (学ぶ・作る・戦う・マップ・設定) | `apps/web/dist` (Blockly CHaser のサーバーの部品が配信。`WEB_DIST` で変えられる) |
 | `/league/` | リーグの画面 (ログイン・マイページ・ランキング・対戦の記録) | `apps/league-web/dist` (`LEAGUE_WEB_DIST` で変えられる) |
 
+- Blockly CHaser のホームとメニューの「🏆 リーグ」の入口は、`pnpm build` が Blockly CHaser の画面に `VITE_LEAGUE_URL=/league` を付けてビルドしたときだけ出る
+  (`apps/web/src/lib/league.ts`)。デスクトップ版や、Blockly CHaser の画面だけのビルドには付かないので、そちらにはリーグが出てこない。
+  Blockly CHaser のパッケージ (`@blockly-chaser/*`) はリーグ (`@league/*`) に依存しない (リーグが Blockly CHaser を使うだけ)。
+  このことと、画面だけのビルドにリーグの部品が入らないことは、CI で `scripts/check-standalone.mjs` が確かめる。
 - リーグの画面は、Blockly CHaser の画面の部品を読み込んで使う (`@blockly-chaser-web/*` = `apps/web/src/*`):
   デザイン (tokens.css など)、盤面 (`GameBoard`)、ブロックのファイルの変換 (`programFileToCode`、Blockly CHaser の主催者の画面と同じ)、
   言葉の設定 (日本語 / にほんご。保存先は Blockly CHaser と共通)。
 - 提出は、「作る」で保存したブロックのファイル (.blch / .json / .xml) をそのまま選ぶ。画面の中で JavaScript にしてから送る。
+- Blockly CHaser の「作る」からも出せる (「リーグに出す」ボタン。`VITE_LEAGUE_URL` のあるビルドだけ。`apps/web/src/components/LeagueSubmitDialog.tsx`)。
+  同じオリジンなので、リーグのログインのクッキーがそのまま使える (未ログインなら、ダイアログの中で招待コードを入れてログインする)。
+  出すコードは `generateDisplayCode` で、リーグの画面で .blch を変換したコードと同じになる (`apps/web/src/blockly/leagueCode.test.ts`)。
+  開いた時点で、いまのブロックを「前回実行したプログラム」に保存するので、コードをもらうまでのあいだに画面が失われても、「作る」を開き直せば戻る。
   .py と .js も選べる (受け付ける言語は `LEAGUE_LANGUAGES`)。
 - 対戦の記録は、審判の記録を画面の中で最初から再生し直して、盤面のコマにする (`apps/league-web/src/replay.ts`)。
 

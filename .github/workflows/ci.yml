@@ -13,8 +13,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       # 単体・統合テスト (ブラウザの E2E は別のジョブ)
+      # (Docker が動くので、Bot の隔離のテスト packages/driver/src/sandbox.test.ts も、ここで動く)
       - run: pnpm -r --filter '!@blockly-chaser/e2e' test
+      # デスクトップ版は、リーグなしで作る: Blockly CHaser の画面だけのビルドと、デスクトップ版のまとめに、リーグが入らないこと
       - run: pnpm --filter @blockly-chaser/web build
+      - run: pnpm --filter @blockly-chaser/desktop build
+      - run: node scripts/check-standalone.mjs
+      # Web サービス用のビルド (Blockly CHaser の画面にリーグの入口を付ける + リーグの画面)
+      - run: pnpm build
 
   e2e:
     runs-on: ubuntu-latest

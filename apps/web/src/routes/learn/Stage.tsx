@@ -140,7 +140,7 @@ function StageView({ stage }: { stage: StageDef }) {
   const save = () => {
     if (!workspace) return;
     const name = window.prompt(t("ファイル名を入力してください"), stage.id);
-    if (name) downloadBlob(exportBlch(workspace), `${name}.blch`, 'application/zip');
+    if (name) void exportBlch(workspace, name).then((zip) => downloadBlob(zip, `${name}.blch`, 'application/zip'));
   };
 
   const load = async (file: File | undefined) => {

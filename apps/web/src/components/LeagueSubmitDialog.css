@@ -1,0 +1,65 @@
+/* 「リーグに出す」ダイアログ。Modal の本文は高さが固定 (Python のコード用) なので、この中身のときだけ、内容に合わせる */
+.modal__body:has(.league-dialog) {
+  height: auto;
+}
+
+.league-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.league-dialog p,
+.league-dialog ol {
+  margin: 0;
+}
+
+.league-dialog ol {
+  padding-left: var(--sp-5);
+}
+
+.league-dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.league-dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-weight: 600;
+}
+
+/* 招待コードの入力: 16px 以上 (タブレットで、入力のときに画面が拡大されないように)。見た目だけ等幅・大文字にする (サーバーが、打ち間違いを吸収する) */
+.league-dialog__code {
+  font-size: max(16px, var(--fs-lg));
+  font-family: ui-monospace, Consolas, 'Courier New', monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.league-dialog__sub {
+  color: var(--c-text-sub);
+  font-size: 0.875rem;
+}
+
+.league-dialog__help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.league-dialog__help > summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.league-dialog__help[open] > :not(summary) {
+  margin-top: var(--sp-2);
+}

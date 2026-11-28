@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router';
 import { Home } from './routes/Home';
 import { Create } from './routes/Create';
@@ -12,6 +12,7 @@ import { Watch } from './routes/battle/Watch';
 import { SettingsPage } from './routes/Settings';
 import { Placeholder } from './routes/Placeholder';
 import { t } from './i18n';
+import { LEAGUE_URL } from './lib/league';
 import { findStage } from './tutorial/data';
 
 const NAV = [
@@ -87,12 +88,23 @@ export function App() {
     <div className={collapsed ? 'shell shell--nav-collapsed' : 'shell'}>
       <nav className="nav" aria-label="メインメニュー">
         {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={'end' in n} className="nav__link">
-            <span className="nav__icon" aria-hidden="true">
-              {n.icon}
-            </span>
-            {n.label}
-          </NavLink>
+          <Fragment key={n.to}>
+            {/* リーグの画面は別のページなので、画面の中の移動 (NavLink) ではなく、ふつうのリンクで開く。設定の手前に出す */}
+            {n.to === '/settings' && LEAGUE_URL ? (
+              <a href={LEAGUE_URL} className="nav__link">
+                <span className="nav__icon" aria-hidden="true">
+                  🏆
+                </span>
+                {t('リーグ')}
+              </a>
+            ) : null}
+            <NavLink to={n.to} end={'end' in n} className="nav__link">
+              <span className="nav__icon" aria-hidden="true">
+                {n.icon}
+              </span>
+              {n.label}
+            </NavLink>
+          </Fragment>
         ))}
         {/* たたむボタンは横長の画面 (左にメニューがあるとき) だけ出す */}
         <button
