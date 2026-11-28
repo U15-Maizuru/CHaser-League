@@ -1,7 +1,8 @@
 {
-  "name": "blockly-chaser",
-  "version": "3.0.0-alpha.0",
+  "name": "chaser-league",
+  "version": "0.0.1",
   "private": true,
+  "description": "Blockly CHaser と、Bot を出すと自動で対戦してランキングを出すリーグ (CHaser League)",
   "type": "module",
   "engines": { "node": ">=22" },
   "packageManager": "pnpm@11.8.0",

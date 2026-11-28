@@ -1,6 +1,14 @@
-# Blockly CHaser v3
+# CHaser League
 
-U15舞鶴プロコン向け Blockly CHaser の再構築版。計画は [docs/rewrite/plan.md](docs/rewrite/plan.md)、進み具合は [docs/rewrite/05-progress.md](docs/rewrite/05-progress.md)。
+U15舞鶴プロコン向けの CHaser の遊び場。
+
+- **Blockly CHaser** — ブロック (Blockly) と Python で CHaser を学び・作り・対戦する。ブラウザ・タブレット・デスクトップ版 (Electron)
+- **リーグ** — 作った Bot を出すと、自動で対戦して、ランキングを出す
+
+このリポジトリは、Blockly CHaser v3 (`blockly-chaser-maizuru`) をフォークして、リーグを足していくもの。
+Blockly CHaser の再構築の計画は [docs/rewrite/plan.md](docs/rewrite/plan.md)、進み具合は [docs/rewrite/05-progress.md](docs/rewrite/05-progress.md)。
+
+# Blockly CHaser
 
 ## 開発
 ```bash

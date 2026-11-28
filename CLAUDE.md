@@ -1,9 +1,10 @@
-# blockly-chaser (v3 再構築)
+# CHaser League
 
-小学生向けビジュアルプログラミング (Blockly / Python) で CHaser ゲームを遊ぶアプリ。
-旧版 (Express+EJS+jQuery) の全面再構築。旧版: `..\blockly-chaser-maizuru-legacy` (参照専用、ここからコピーするときは出典を明記)。
+Blockly CHaser (小学生向けビジュアルプログラミング (Blockly / Python) で CHaser ゲームを遊ぶアプリ) と、
+提出された Bot を自動で対戦させるリーグ。Blockly CHaser v3 (`blockly-chaser-maizuru`) をフォークして始めた。
+Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy` (参照専用、ここからコピーするときは出典を明記)。
 
-## 構成
+## 構成 (Blockly CHaser)
 - `packages/engine` — ゲーム規則 (純粋関数、サーバー/ブラウザ/Python橋渡しで共有)
 - `packages/protocol` — Socket.io イベントとペイロードの型
 - `apps/server` — Node + socket.io (ルーム/対戦/CPU/マップ)
