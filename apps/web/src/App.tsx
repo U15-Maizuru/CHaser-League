@@ -12,6 +12,7 @@ import { Watch } from './routes/battle/Watch';
 import { SettingsPage } from './routes/Settings';
 import { Placeholder } from './routes/Placeholder';
 import { t } from './i18n';
+import { findStage } from './tutorial/data';
 
 const NAV = [
   { to: '/', icon: '🏠', label: t("ホーム"), end: true },
@@ -49,6 +50,17 @@ const PAGE_TITLES: [prefix: string, title: string][] = [
 function pageTitle(pathname: string): string {
   const base = 'Blockly CHaser';
   if (pathname === '/') return `${base} - ホーム`;
+  // ステージは、どのステージかが分かる名前にする
+  if (pathname.startsWith('/learn/')) {
+    let id = pathname.slice('/learn/'.length);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      /* 壊れた文字は、そのまま探す (見つからなければ下の名前になる) */
+    }
+    const stage = findStage(id);
+    if (stage) return `${base} - ステージ: ${stage.name}`;
+  }
   const hit = PAGE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix));
   return `${base} - ${hit ? hit[1] : 'ページが見つかりません'}`;
 }
