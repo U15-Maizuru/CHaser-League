@@ -164,6 +164,28 @@
   flex-wrap: wrap;
 }
 
+/* 受付キー・招待コードの表示。写しやすいよう、大きく、等幅で */
+.league-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-lg);
+  letter-spacing: 0.04em;
+  word-break: break-all;
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px dashed var(--c-border);
+  border-radius: var(--r-1);
+  user-select: all;
+}
+
+/* ボット対策の罠の項目。人には見えず、タブでも届かない (display:none だと、見抜くボットがいるので、画面の外に置く) */
+.league-honey {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 /* マイページ: いまのプログラム */
 .league-who {
   margin: 0;
