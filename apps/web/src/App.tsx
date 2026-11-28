@@ -59,7 +59,7 @@ function pageTitle(pathname: string): string {
       /* 壊れた文字は、そのまま探す (見つからなければ下の名前になる) */
     }
     const stage = findStage(id);
-    if (stage) return `${base} - ステージ: ${stage.name}`;
+    if (stage) return `${base} - ${stage.name}`; // 名前が「ステージ 1-1」のように、もうステージと分かる形
   }
   const hit = PAGE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix));
   return `${base} - ${hit ? hit[1] : 'ページが見つかりません'}`;
