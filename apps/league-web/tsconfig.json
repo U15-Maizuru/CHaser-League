@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@blockly-chaser-web/*": ["../web/src/*"],
+      "@data/*": ["../../data/*"],
+      "@py/*": ["../../packages/pylib/py/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}
