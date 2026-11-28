@@ -13,6 +13,10 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `e2e` — Playwright
 - `docs/rewrite` — 計画・仕様
 
+## 構成 (リーグ)
+- `packages/referee` — 1 試合の審判 (手番・反則・時間切れ・記録と再現)。ルール本体は `packages/engine` だけ
+- `docs/league` — リーグの仕様と運用
+
 ## ルール
 - TypeScript strict。コメントは日本語。
 - コミットは Conventional Commits (feat/fix/chore/docs/refactor/test)。
