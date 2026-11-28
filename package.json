@@ -8,6 +8,8 @@
   "packageManager": "pnpm@11.8.0",
   "scripts": {
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "build": "node scripts/build-web.mjs",
+    "start": "pnpm --filter @league/service start"
   }
 }

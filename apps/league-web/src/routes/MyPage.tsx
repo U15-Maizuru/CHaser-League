@@ -1,0 +1,190 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { api, type Me, type MyEntry, type PairSummary } from '../api';
+import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
+import { currentLang, t, tf } from '../i18n';
+
+/** 選べるファイル (convert.ts と同じ)。変換の部品 (Blockly、約 1MB) は、出すときにだけ読み込む */
+const ACCEPT = '.blch,.json,.xml,.js,.py';
+
+/** いまのプログラム: 数字を大きく見せる (勝ち/引き分け/負けは、ランキングと同じ並び) */
+function Current({ entry }: { entry: MyEntry }) {
+  return (
+    <section className="card league-card" aria-labelledby="mp-current">
+      <div className="league-current__head">
+        <h2 className="league-h2" id="mp-current">
+          {t('いまのプログラム')}
+        </h2>
+        <span className={`league-badge league-badge--${entry.status}`}>{statusText(entry)}</span>
+      </div>
+      <p className="league-current__name">{entry.name}</p>
+      <p className="league-sub">
+        {languageText(entry.language)} · {dateTime(entry.createdAt)}
+      </p>
+      {entry.suspendedReason ? (
+        <p className="notice" role="status">
+          {entry.suspendedReason}
+        </p>
+      ) : null}
+      <dl className="league-stats">
+        <div className="league-stat">
+          <dd className="league-stat__value">{ratingText(entry.rating, entry.rd)}</dd>
+          <dt className="league-stat__label">{t('レーティング')}</dt>
+        </div>
+        <div className="league-stat">
+          <dd className="league-stat__value">{entry.games}</dd>
+          <dt className="league-stat__label">{t('試合')}</dt>
+        </div>
+        <div className="league-stat">
+          <dd className="league-stat__value">
+            {entry.wins} / {entry.draws} / {entry.losses}
+          </dd>
+          <dt className="league-stat__label">{t('勝ち/引き分け/負け')}</dt>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => void; onLogout: () => void }) {
+  // 入れ替えたあとの古いプログラムは、履歴に回す。いま動いている (お休み中を含む) のは、新しい方の 1 つ
+  const current = me.entries.find((e) => e.status !== 'retired');
+  const past = me.entries.filter((e) => e !== current);
+  const [file, setFile] = useState<File | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pairs, setPairs] = useState<PairSummary[] | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    api
+      .myPairs()
+      .then((r) => setPairs(r.pairs))
+      .catch(() => setPairs([]));
+  }, [me]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!file) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { fileToProgram } = await import('../convert');
+      const program = await fileToProgram(file, currentLang());
+      if (!me.languages.includes(program.language)) {
+        throw new Error(program.language === 'python' ? t('Python のプログラムは、まだ受け付けていません') : t('このファイルは、まだ受け付けていません'));
+      }
+      // 名前は送らない (表示名は、発行のときに決まったニックネーム)
+      await api.submit(program);
+      setMessage({ ok: true, text: t('提出しました。しばらくすると対戦が始まります。') });
+      setFile(null);
+      if (fileInput.current) fileInput.current.value = '';
+      onChange();
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mine = new Set(me.entries.map((e) => e.id));
+
+  return (
+    <div className="page">
+      <header className="page__head league-head">
+        <h1 className="page-title">{t('マイページ')}</h1>
+        <p className="league-who">{me.nickname}</p>
+      </header>
+      <div className="page__scroll league-stack">
+        {/* 1. いまの状態 (開いて、まず知りたいこと) */}
+        {current ? (
+          <Current entry={current} />
+        ) : (
+          <section className="card league-card">
+            <h2 className="league-h2">{t('いまのプログラム')}</h2>
+            <p className="league-sub">{t('まだプログラムを出していません。')}</p>
+          </section>
+        )}
+
+        {/* 2. 操作: 出す・入れ替える */}
+        <form className="card league-card" onSubmit={submit}>
+          <h2 className="league-h2">{current ? t('プログラムを入れ替える') : t('プログラムを出す')}</h2>
+          <p className="league-sub">{t('「作る」で保存したブロックのファイル (.blch) を選んでください。新しく出すと、前のプログラムと入れ替わります (レーティングは引き継ぎます)。')}</p>
+          <label className="league-field">
+            <span>{t('ファイル')}</span>
+            <input ref={fileInput} type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+          {message ? (
+            <p className={message.ok ? 'notice league-ok' : 'notice'} role={message.ok ? 'status' : 'alert'}>
+              {message.text}
+            </p>
+          ) : null}
+          <div className="league-actions">
+            <button className="btn btn--primary btn--big" type="submit" disabled={busy || !file}>
+              {busy ? t('出しています…') : t('出す')}
+            </button>
+          </div>
+          <p className="league-sub">{t('ニックネームを変えたいときは、管理者に伝えてください。')}</p>
+        </form>
+
+        {/* 3. 結果: 対戦 */}
+        <section className="card league-card" aria-labelledby="mp-pairs">
+          <h2 className="league-h2" id="mp-pairs">
+            {t('最近の対戦')}
+          </h2>
+          {pairs === null ? null : pairs.length === 0 ? (
+            <p className="league-sub">{t('まだ対戦していません。')}</p>
+          ) : (
+            <ul className="league-pairs">
+              {pairs.map((p) => {
+                const meIsA = mine.has(p.a.id);
+                const opp = meIsA ? p.b : p.a;
+                const myScore = meIsA ? p.scoreA : 2 - p.scoreA;
+                return (
+                  <li key={p.id}>
+                    <Link to={`/pairs/${p.id}`} className="league-pair">
+                      <span className="league-pair__when">{dateTime(p.at)}</span>
+                      <span className="league-pair__vs">{tf('{name} と', { name: opp.name })}</span>
+                      <span className={`league-pair__score league-pair__score--${myScore > 1 ? 'win' : myScore < 1 ? 'lose' : 'draw'}`}>
+                        {myScore > 1 ? t('勝ち越し') : myScore < 1 ? t('負け越し') : t('五分')}
+                      </span>
+                      <span className="league-sub">{p.games.map((g) => reasonText(g.reason)).join(' / ')}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* 4. たまにしか見ないもの: 過去のプログラム (たたんでおく) */}
+        {past.length > 0 ? (
+          <details className="card league-card league-details">
+            <summary>
+              {t('これまでのプログラム')} ({past.length})
+            </summary>
+            <ul className="league-history">
+              {past.map((e) => (
+                <li key={e.id}>
+                  <strong>{e.name}</strong>
+                  <span className="league-sub">
+                    {dateTime(e.createdAt)} · {languageText(e.language)} · {statusText(e)}
+                  </span>
+                  <span className="league-sub">
+                    {t('レーティング')} {ratingText(e.rating, e.rd)} · {e.wins} / {e.draws} / {e.losses}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+
+        <div className="league-actions">
+          <button className="btn" onClick={onLogout}>
+            {t('ログアウト')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,7 @@
 // Web サービスの統合テスト。実際に http で起動し、実行プログラム (@league/runner) とつないで試合を通す。
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { runJob, runOnce } from '@league/runner';
 import { startService, type RunningService } from './app.js';
@@ -202,6 +204,29 @@ describe('実行プログラムの合言葉', () => {
       const r = await claimRaw(s);
       expect(r.status).toBe(404);
       expect(r.json).not.toHaveProperty('job');
+    } finally {
+      await s.close();
+    }
+  });
+});
+
+describe('リーグの画面の配信', () => {
+  it('/league の下はリーグの画面 (どのパスでも index.html)、ファイルはそのまま返す', async () => {
+    const config = makeConfig();
+    fs.mkdirSync(path.join(config.leagueWebDist, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(config.leagueWebDist, 'index.html'), '<title>league-index</title>');
+    fs.writeFileSync(path.join(config.leagueWebDist, 'assets', 'app.js'), 'console.log(1)');
+    const s = await startService(config, { now });
+    try {
+      const base = `http://localhost:${s.port}`;
+      for (const p of ['/league', '/league/', '/league/ranking', '/league/pairs/p1']) {
+        const res = await fetch(base + p);
+        expect(res.status, p).toBe(200);
+        expect(await res.text(), p).toContain('league-index');
+      }
+      expect(await fetch(`${base}/league/assets/app.js`).then((r) => r.text())).toBe('console.log(1)');
+      // API は画面に取られない
+      expect((await fetch(`${base}/api/league/me`)).status).toBe(401);
     } finally {
       await s.close();
     }
