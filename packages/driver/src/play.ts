@@ -7,13 +7,23 @@ import type { ParsedMap, Side } from '@blockly-chaser/engine';
 import { Match, type MatchRecord, type MatchResult } from '@league/referee';
 import { BotProcess } from './bot-process.js';
 import { BotSourceError, checkBotSource, type BotSpec, type PreparedBot } from './bot.js';
+import { prepareDocker, type DockerLimits } from './docker.js';
 import { prepareLocal } from './local.js';
 
 export interface PlayOptions {
   map: ParsedMap;
   cool: BotSpec;
   hot: BotSpec;
-  /** 最初の1行を待つ時間。Python の起動を含む */
+  /**
+   * 'none'   隔離なし。この PC の Python をそのまま起動する。自分で書いたプログラムの動作確認用。
+   *          **他人の提出コードは、絶対にこちらで動かさないこと。**
+   * 'docker' Bot ごとにコンテナで動かす。ネットなし・読み取り専用・メモリ/プロセス数/CPU の上限つき。
+   *          他人のコードを動かすのは、こちらだけ。
+   */
+  sandbox?: 'none' | 'docker';
+  /** 言語ごとの既定の制限を上書きする (両方の言語に効く) */
+  docker?: Partial<DockerLimits>;
+  /** 最初の1行を待つ時間。Python やコンテナの起動を含む */
   startupTimeoutMs?: number;
   /** 1手ごとに待つ時間。CHaser のルール (10秒以内に次の手を送らないと負け) の既定値 */
   turnTimeoutMs?: number;
@@ -35,13 +45,16 @@ export interface PlayResult {
 }
 
 const DEFAULT_STARTUP_MS = 5000;
+/** コンテナの起動は、Python 単体より遅い */
+const DEFAULT_DOCKER_STARTUP_MS = 15_000;
 /** CHaser のルール: 10秒以内に次の手を送らないと負け */
 export const DEFAULT_TURN_MS = 10_000;
 /** 持ち時間の既定値。1試合300回ほどの応答の合計で、1回あたり平均0.7秒まで */
 export const DEFAULT_THINK_BUDGET_MS = 200_000;
 
 export async function playMatch(options: PlayOptions): Promise<PlayResult> {
-  const startupMs = options.startupTimeoutMs ?? DEFAULT_STARTUP_MS;
+  const sandbox = options.sandbox ?? 'none';
+  const startupMs = options.startupTimeoutMs ?? (sandbox === 'docker' ? DEFAULT_DOCKER_STARTUP_MS : DEFAULT_STARTUP_MS);
   const turnMs = options.turnTimeoutMs ?? DEFAULT_TURN_MS;
   const budgetMs = options.thinkBudgetMs ?? DEFAULT_THINK_BUDGET_MS;
 
@@ -51,7 +64,8 @@ export async function playMatch(options: PlayOptions): Promise<PlayResult> {
     if (problem) throw new BotSourceError(problem);
   }
 
-  const prepare = (spec: BotSpec): Promise<PreparedBot> => prepareLocal(spec, { ...(options.pythonCommand ? { python: options.pythonCommand } : {}) });
+  const prepare = (spec: BotSpec): Promise<PreparedBot> =>
+    sandbox === 'docker' ? prepareDocker(spec, options.docker) : prepareLocal(spec, { ...(options.pythonCommand ? { python: options.pythonCommand } : {}) });
 
   const match = new Match(options.map);
   const prepared: Record<Side, PreparedBot> = { cool: await prepare(options.cool), hot: await prepare(options.hot) };
