@@ -1,0 +1,40 @@
+{
+  "ids": [
+    "looker",
+    "trap_escape",
+    "wallhug"
+  ],
+  "pairs": 60,
+  "seed0": 9000,
+  "matrix": {
+    "looker>trap_escape": [
+      37,
+      120
+    ],
+    "looker>wallhug": [
+      92,
+      120
+    ],
+    "trap_escape>wallhug": [
+      95,
+      120
+    ]
+  },
+  "tally": {
+    "looker": {
+      "score": 129,
+      "games": 240,
+      "faults": 0
+    },
+    "trap_escape": {
+      "score": 178,
+      "games": 240,
+      "faults": 0
+    },
+    "wallhug": {
+      "score": 53,
+      "games": 240,
+      "faults": 0
+    }
+  }
+}
