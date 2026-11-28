@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@blockly-chaser/engine": "workspace:*",
-    "@league/referee": "workspace:*"
+    "@league/referee": "workspace:*",
+    "js-interpreter": "6.0.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

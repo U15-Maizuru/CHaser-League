@@ -194,6 +194,9 @@ importers:
       '@league/referee':
         specifier: workspace:*
         version: link:../referee
+      js-interpreter:
+        specifier: 6.0.2
+        version: 6.0.2
     devDependencies:
       '@types/node':
         specifier: ^22.0.0

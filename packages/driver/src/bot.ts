@@ -5,10 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import type { BotLaunch } from './bot-process.js';
 
-export type BotLanguage = 'python';
+export type BotLanguage = 'python' | 'javascript';
 
 export interface BotSpec {
-  /** python: 通常の pyCHaser のプログラム */
+  /** python: 通常の pyCHaser のプログラム / javascript: Blockly が生成した JavaScript (Blockly CHaser のコード表示と同じ形) */
   language: BotLanguage;
   /** 提出されたプログラム (書き換えずにそのまま動かす) */
   source: string;
@@ -42,7 +42,7 @@ export function botArgs(name: string): string[] {
   return ['--port=2009', `--name=${name}`, '--host=localhost'];
 }
 
-const SOURCE_FILE: Record<BotLanguage, string> = { python: 'bot.py' };
+const SOURCE_FILE: Record<BotLanguage, string> = { python: 'bot.py', javascript: 'bot.js' };
 
 /** 作業ディレクトリを作り、提出されたプログラムを置く */
 export async function writeBotSource(spec: BotSpec): Promise<{ dir: string; file: string }> {

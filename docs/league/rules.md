@@ -53,9 +53,26 @@ cool が先。各ターンは次の順で、これを `turnMax` 回繰り返す�
 | 言語 | 形式 | 実行方法 |
 |---|---|---|
 | Python | 通常の pyCHaser のプログラム（`from lib.pyCHaser import *`、`Client(port, name, host)`、`main(port, name, host)`）。**書き換えずに**動かす | コンテナの中の CPython 3.12。リーグ用の `lib/pyCHaser.py`（通信だけ標準入出力に差し替えたもの）と、起動役 `py/launcher.py` |
+| JavaScript（Blockly） | Blockly が生成した JavaScript（Blockly CHaser の「コード表示 → JavaScript」と同じ形） | コンテナの中の Node 22 + JS-Interpreter 6.0.2。起動役 `js/launcher.mjs` |
 
-Bot と審判のやり取りは、標準入出力の1行ずつ（命令コード1行 → 10個の整数1行）。
-起動役が通信路を `print()` の出力とは別に用意するので、提出した人は `print()` で自由にデバッグ出力できる（ログとして残る）。
+どちらも、Bot と審判のやり取りは標準入出力の1行ずつ（命令コード1行 → 10個の整数1行）で、言語によらず同じ。
+Python と JavaScript で同じロジックのプログラムは、同じ試合になる（テストで確認）。
+Python では、起動役が通信路を `print()` の出力とは別に用意するので、提出した人は `print()` で自由にデバッグ出力できる（ログとして残る）。
+
+### JavaScript で使える関数
+
+Blockly の生成コードが使うものだけ（Blockly CHaser の `packages/runtime/src/runner.ts` と同じ名前・同じ意味）。
+`process` / `require` / `fs` などの Node の機能は、JS-Interpreter の中から見えない。
+
+| 関数 | 意味 |
+|---|---|
+| `get_ready()` | 周囲9マスを、9桁の数字列で返す |
+| `move_player(dir)` / `put_wall(dir)` / `look(dir)` / `search(dir)` | 行動して、結果を9桁の数字列で返す。`dir` は `"top"` `"bottom"` `"left"` `"right"` |
+| `map_info` `look_info` `search_info` | 変数。`'000000000'` で始まる |
+| `alert(text)` | ログ（標準エラー）に出す |
+| `wait(秒)` `prompt()` `join()` `highlightBlock()` `valueNum()` | Blockly の生成コードが使う補助。`wait` は持ち時間を消費する |
+
+方向を間違える、構文エラーなど、プログラムの異常終了は `crash`、`get_ready` の前の行動は `violation`。
 
 ## 隔離（Docker）
 
@@ -67,13 +84,13 @@ Bot と審判のやり取りは、標準入出力の1行ずつ（命令コード
 | ネットワーク | なし（`--network none`。外部・ホスト・DNS のどれにもつながらない） |
 | ファイル | ルートは読み取り専用。書けるのはメモリ上の `/tmp` の 4MB だけ。提出されたプログラムは `/bot` に読み取り専用で渡す（他の Bot のプログラムは見えない） |
 | 権限 | 権限のないユーザー（10001）。Linux の特権はすべて外し、`no-new-privileges` |
-| メモリ | 64MB（スワップなし）。超えると強制終了されて負け（`crash`） |
-| プロセス数（スレッドを含む） | 16（fork 爆弾は、ここで止まる） |
+| メモリ | Python 64MB、JavaScript 128MB（Node 本体が大きいため。Node 自身も 48MB で止まる）。スワップなし。超えると強制終了されて負け（`crash`） |
+| プロセス数（スレッドを含む） | Python 16、JavaScript 32（fork 爆弾は、ここで止まる） |
 | CPU | 0.5 コア |
 | 環境変数 | 親プロセスのもの（合言葉など）は、コンテナの中に渡らない |
 
 試合のあと、コンテナは名前を指定して強制削除する（`docker` のコマンドを止めただけでは、コンテナが残ることがあるため）。
-隔離が効いていることは、攻撃するプログラム（`fixtures/attack_*.py`）を実際に動かして確かめる（`src/sandbox.test.ts`。Docker が動いていないと飛ばす）。
+隔離が効いていることは、攻撃するプログラム（`fixtures/attack_*.py`・`fixtures/js_*.js`）を実際に動かして確かめる（`src/sandbox.test.ts`。Docker が動いていないと飛ばす）。
 
 ## 時間の制限
 

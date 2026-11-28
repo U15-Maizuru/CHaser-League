@@ -9,7 +9,8 @@ const FIXTURES = path.resolve(import.meta.dirname, '../fixtures');
 
 /** fixtures/ のプログラムを読み込む */
 export function fixture(name: string): BotSpec {
-  return { language: 'python', source: fs.readFileSync(path.join(FIXTURES, name), 'utf8'), name };
+  const language = name.endsWith('.js') ? 'javascript' : 'python';
+  return { language, source: fs.readFileSync(path.join(FIXTURES, name), 'utf8'), name };
 }
 
 /** テンプレートのプログラム (上が空きなら上へ、そうでなければ右へ) を、審判を直接叩いて再現する */

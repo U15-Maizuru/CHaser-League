@@ -21,14 +21,19 @@ export interface DockerLimits {
 /** 言語ごとのコンテナイメージ (buildBotImage で作る) */
 export const BOT_IMAGES: Record<BotLanguage, string> = {
   python: 'league-bot-python:1',
+  javascript: 'league-bot-js:1',
 };
 
-/** 既定値は、Google Cloud の e2-micro (メモリ1GB) で2体動かせる程度 */
+/**
+ * 既定値は、Google Cloud の e2-micro (メモリ1GB) で2体動かせる程度。
+ * Node は Python より、メモリもスレッド数 (プロセス数の上限に数えられる) も多く使うので、上限を大きめにする
+ */
 export const DEFAULT_DOCKER_LIMITS: Record<BotLanguage, DockerLimits> = {
   python: { memory: '64m', cpus: '0.5', pids: 16, tmpSize: '4m' },
+  javascript: { memory: '128m', cpus: '0.5', pids: 32, tmpSize: '4m' },
 };
 
-const DOCKERFILES: Record<BotLanguage, string> = { python: 'Dockerfile.python' };
+const DOCKERFILES: Record<BotLanguage, string> = { python: 'Dockerfile.python', javascript: 'Dockerfile.js' };
 
 /** docker コマンド (信頼できる側) 用の環境変数。コンテナの中には渡らない */
 function dockerCliEnv(): Record<string, string> {

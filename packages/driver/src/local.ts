@@ -1,4 +1,4 @@
-// 隔離なしで、この PC の Python で Bot を動かす。
+// 隔離なしで、この PC の Python / Node で Bot を動かす。
 // **他人の提出コードは、これで動かさないこと。** 自分で書いたプログラムの動作確認・テスト用。
 
 import fs from 'node:fs/promises';
@@ -7,6 +7,7 @@ import { botArgs, writeBotSource, type BotSpec, type PreparedBot } from './bot.j
 
 const DRIVER_DIR = path.resolve(import.meta.dirname, '..');
 const PY_DIR = path.join(DRIVER_DIR, 'py');
+const JS_DIR = path.join(DRIVER_DIR, 'js');
 
 /** Windows で python、それ以外で python3 */
 export const DEFAULT_PYTHON = process.platform === 'win32' ? 'python' : 'python3';
@@ -29,6 +30,18 @@ export interface LocalOptions {
 
 export async function prepareLocal(spec: BotSpec, options: LocalOptions = {}): Promise<PreparedBot> {
   const { dir, file } = await writeBotSource(spec);
+  if (spec.language === 'javascript') {
+    // JS-Interpreter の中で動かす起動役。Node 自身のメモリも小さく抑える
+    return {
+      dir,
+      launch: {
+        command: process.execPath,
+        args: ['--max-old-space-size=64', path.join(JS_DIR, 'launcher.mjs'), file],
+        cwd: dir,
+        env: minimalEnv(),
+      },
+    };
+  }
   // 起動役と同じく、作業ディレクトリの lib/ にリーグ用の pyCHaser を置く (`from lib.pyCHaser import *` で読まれる)
   await fs.mkdir(path.join(dir, 'lib'));
   await fs.copyFile(path.join(PY_DIR, 'lib', 'pyCHaser.py'), path.join(dir, 'lib', 'pyCHaser.py'));

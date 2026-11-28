@@ -33,7 +33,7 @@ export interface PlayOptions {
    * 1試合が最大50分になり、実行環境を長く占有できてしまうため。普通のプログラムは1手あたり数ミリ秒〜数百ミリ秒。
    */
   thinkBudgetMs?: number;
-  /** 隔離なしのときに使う Python の実行ファイル。省略時は Windows で python、それ以外で python3 */
+  /** 隔離なしのときに使う Python の実行ファイル (JavaScript は、このプロセスと同じ Node で動かす)。省略時は Windows で python、それ以外で python3 */
   pythonCommand?: string;
 }
 
