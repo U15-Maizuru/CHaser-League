@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react';
+import { bridge } from '../bridge';
+import { PageHead } from '../components/Card';
+import { SubTabs } from '../components/SubTabs';
+import { NameRequestsPage } from './NameRequestsPage';
+import { ReviewsPage } from './ReviewsPage';
+
+export type RequestsTab = 'names' | 'reviews';
+
+/**
+ * 確認待ち: 運営の人が確かめるものを、1 か所に集める。
+ * 〈確かめ待ち〉強い警告で試合を止めた人・運営の人が戻した人 (プログラムを読んで OK を出す)。一般参加で入って、自動 OK を待っている人も、たたんで出す (件数には入れない)。〈名前の申請〉本人が出したニックネーム (最初のニックネームと付け直し)。
+ * 区切りの名前に、件数を出す。最初に開くのは、指定がなければ、件数があるほう (どちらもなければ、確かめ待ち)
+ */
+export function RequestsPage({ initialTab, refreshKey, onChanged }: { initialTab: RequestsTab | null; refreshKey: number; onChanged: () => void }) {
+  const [tab, setTab] = useState<RequestsTab>(initialTab ?? 'reviews');
+  const [counts, setCounts] = useState<{ names: number; reviews: number } | null>(null);
+  const [auto, setAuto] = useState(initialTab === null);
+
+  const load = () => {
+    void bridge.status().then((r) => {
+      if (!r.ok) return;
+      setCounts({ names: r.value.nameRequestCount, reviews: r.value.reviewCount });
+      // 指定がなければ、最初の 1 回だけ、件数のあるほうを開く
+      if (auto) {
+        setAuto(false);
+        if (r.value.reviewCount === 0 && r.value.nameRequestCount > 0) setTab('names');
+      }
+    });
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [refreshKey]);
+
+  const tabs = [
+    { id: 'reviews', label: counts?.reviews ? `確かめ待ち (${counts.reviews})` : '確かめ待ち' },
+    { id: 'names', label: counts?.names ? `名前の申請 (${counts.names})` : '名前の申請' },
+  ] as const;
+
+  const changed = () => {
+    load();
+    onChanged();
+  };
+
+  return (
+    <section>
+      <PageHead title="確認待ち" />
+      <SubTabs tabs={tabs} value={tab} onChange={setTab} />
+      {tab === 'names' ? <NameRequestsPage onChanged={changed} /> : null}
+      {tab === 'reviews' ? <ReviewsPage refreshKey={refreshKey} onChanged={changed} /> : null}
+    </section>
+  );
+}
