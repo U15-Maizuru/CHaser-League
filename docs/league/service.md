@@ -69,6 +69,8 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 - Blockly CHaser のホームとメニューの「🏆 リーグ」の入口は、`pnpm build` が Blockly CHaser の画面に `VITE_LEAGUE_URL=/league` を付けてビルドしたときだけ出る
   (`apps/web/src/lib/league.ts`)。デスクトップ版や、Blockly CHaser の画面だけのビルドには付かないので、そちらにはリーグが出てこない。
+  Blockly CHaser のパッケージ (`@blockly-chaser/*`) はリーグ (`@league/*`) に依存しない (リーグが Blockly CHaser を使うだけ)。
+  このことと、画面だけのビルドにリーグの部品が入らないことは、CI で `scripts/check-standalone.mjs` が確かめる。
 - リーグの画面は、Blockly CHaser の画面の部品を読み込んで使う (`@blockly-chaser-web/*` = `apps/web/src/*`):
   デザイン (tokens.css など)、盤面 (`GameBoard`)、ブロックのファイルの変換 (`programFileToCode`、Blockly CHaser の主催者の画面と同じ)、
   言葉の設定 (日本語 / にほんご。保存先は Blockly CHaser と共通)。
