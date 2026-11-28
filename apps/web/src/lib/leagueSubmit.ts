@@ -4,6 +4,7 @@
 // 認証は、リーグのログインで発行される署名つきクッキー (path=/、SameSite=Lax) をそのまま使う。
 // この画面とリーグは同じサービス (同じオリジン) から配信されるので、fetch に自動で付く。トークンの受け渡しは要らない。
 // 使う API (apps/service/src/routes-league.ts):
+//   GET  /api/league/info         ログイン不要。公開申請を受け付けているか (applyOpen)
 //   GET  /api/league/me           ログイン必要 (未ログインは 401)
 //   POST /api/league/login        { code } → クッキーが付く
 //   POST /api/league/submissions  { language, source }
@@ -19,6 +20,11 @@ export class LeagueError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+export interface LeagueInfo {
+  /** 招待コードの申請 (公開申請) を受け付けているか */
+  applyOpen: boolean;
 }
 
 export interface LeagueEntry {
@@ -61,6 +67,8 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 }
 
 export const league = {
+  info: (): Promise<LeagueInfo> => call<LeagueInfo>('GET', '/info'),
+
   /** ログインしていなければ null */
   async me(): Promise<LeagueMe | null> {
     try {

@@ -39,7 +39,10 @@ export function seedLedger(dataDir: string, revoked: number[] = []): void {
     issuedAt: 0,
     ...(revoked.includes(serial) ? { revokedAt: 1 } : {}),
   }));
-  const groups = [{ id: 1, name: 'テスト', createdAt: 0, validityDays: null }];
+  const groups = [
+    { id: 0, name: '公開申請', createdAt: 0, validityDays: null },
+    { id: 1, name: 'テスト', createdAt: 0, validityDays: null },
+  ];
   fs.writeFileSync(path.join(dataDir, 'invite-ledger.json'), JSON.stringify({ version: 1, nextSerial: 1_000_000, nextGroupId: 2, groups, entries }));
 }
 
@@ -60,6 +63,9 @@ export function makeConfig(over: Partial<ServiceConfig> = {}): ServiceConfig {
     runnerToken: TOKEN,
     adminToken: ADMIN,
     codeDays: 30,
+    applyMode: 'manual',
+    applyMaxPending: 200,
+    applyRevealDays: 7,
     languages: ['javascript'],
     secureCookies: false,
     sessionDays: 7,

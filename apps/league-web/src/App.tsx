@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router';
 import { ApiError, api, type Me } from './api';
 import { t } from './i18n';
+import { Apply } from './routes/Apply';
 import { Login } from './routes/Login';
 import { MyPage } from './routes/MyPage';
 import { PairView } from './routes/PairView';
@@ -30,6 +31,7 @@ function pageTitle(pathname: string, loggedIn: boolean): string {
   const base = 'CHaser リーグ';
   if (pathname.startsWith('/ranking')) return `${base} - ランキング`;
   if (pathname.startsWith('/pairs/')) return `${base} - ペア`;
+  if (pathname.startsWith('/apply')) return `${base} - 参加の申込み`;
   return loggedIn ? `${base} - マイページ` : `${base} - ログイン`;
 }
 
@@ -38,6 +40,8 @@ export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(loadCollapsed);
+  // 公開申請 (見知らぬ人が、ニックネーム案を出して招待コードを申し込む) を受け付けているか (サーバーの LEAGUE_APPLY_MODE)
+  const [applyOpen, setApplyOpen] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -50,6 +54,12 @@ export function App() {
   }, []);
 
   useEffect(() => void reload(), [reload]);
+  useEffect(() => {
+    api
+      .info()
+      .then((r) => setApplyOpen(r.applyOpen))
+      .catch(() => undefined); // わからなければ、申請の入口を出さない
+  }, []);
   // 画面が変わるたびに、タブの名前を付け替える (ログインの確認中は、前の名前のまま)
   const { pathname } = useLocation();
   useEffect(() => {
@@ -117,7 +127,8 @@ export function App() {
           </div>
         ) : me === undefined ? null : me === null ? (
           <Routes>
-            <Route path="*" element={<Login onLogin={reload} />} />
+            <Route path="/apply" element={<Apply open={applyOpen} onLogin={reload} />} />
+            <Route path="*" element={<Login onLogin={reload} applyOpen={applyOpen} />} />
           </Routes>
         ) : (
           <Routes>

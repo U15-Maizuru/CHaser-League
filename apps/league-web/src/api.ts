@@ -65,6 +65,13 @@ export interface PairDetail {
   logs: Record<string, [string, string]>;
 }
 
+/** 公開申請の状態 (受付キーで見る)。承認済みのときだけ、招待コードが入る */
+export type ApplyStatus =
+  | { state: 'pending'; nickname: string }
+  | { state: 'rejected'; nickname: string; reason: string | null }
+  | { state: 'approved'; nickname: string; code: string; expiresAt: number | null }
+  | { state: 'reveal-ended' | 'revoked' | 'expired'; nickname: string };
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -92,6 +99,11 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 }
 
 export const api = {
+  /** ログイン不要。公開申請を受け付けているか */
+  info: () => call<{ applyOpen: boolean }>('GET', '/api/league/info'),
+  /** website: 人には見えない罠の項目の値 (人はいつも空。ボットが埋めると、サーバーは受け付けた振りをして何も保存しない) */
+  apply: (nickname: string, website: string) => call<{ receiptKey: string }>('POST', '/api/league/apply', { nickname, website }),
+  applyStatus: (receiptKey: string) => call<ApplyStatus>('POST', '/api/league/apply/status', { receiptKey }),
   login: (code: string) => call<{ userId: string }>('POST', '/api/league/login', { code }),
   logout: () => call('POST', '/api/league/logout', {}),
   me: () => call<Me>('GET', '/api/league/me'),

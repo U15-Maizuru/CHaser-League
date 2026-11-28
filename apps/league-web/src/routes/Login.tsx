@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { api } from '../api';
 import { t } from '../i18n';
 
-export function Login({ onLogin }: { onLogin: () => void }) {
+export function Login({ onLogin, applyOpen }: { onLogin: () => void; applyOpen: boolean }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,6 +54,13 @@ export function Login({ onLogin }: { onLogin: () => void }) {
           </button>
           <p className="league-sub">{t("招待コードは、管理者から受け取ってください。ほかの人に教えないでください。")}</p>
         </form>
+        {applyOpen ? (
+          <p>
+            <Link to="/apply" className="btn">
+              {t('招待コードをもらう (申請する)')}
+            </Link>
+          </p>
+        ) : null}
       </div>
     </div>
   );

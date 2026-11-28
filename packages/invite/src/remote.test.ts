@@ -66,17 +66,18 @@ describe('remote', () => {
     expect(text).toContain('たろう,AAAAA-BBBBB,2026-12-20');
   });
 
-  it('issue: --no-expiry を送る。--labels・--group がない・空・数が不正なときは、サーバーに送らず止まる', async () => {
+  it('issue: --no-expiry を送る。--group を省くと、グループを送らない (公開申請のグループ)。--labels がない・空・数が不正なときは、サーバーに送らず止まる', async () => {
     const names = path.join(dir, 'names.txt');
     fs.writeFileSync(names, 'たろう\n');
     const h = harness(() => ({ status: 201, json: { ok: true, entries: [], warnings: [] } }));
     await runRemote(['issue', '--labels', names, '--group', '講習会A', '--no-expiry'], h.ctx);
     expect(h.calls[0]!.body).toEqual({ labels: ['たろう'], groupName: '講習会A', noExpiry: true });
+    await runRemote(['issue', '--labels', names], h.ctx);
+    expect(h.calls[1]!.body).toEqual({ labels: ['たろう'] });
 
     const h2 = harness(() => ({ json: {} }));
     expect(await runRemote(['issue', '--group', '講習会A'], h2.ctx)).toBe(1);
-    expect(await runRemote(['issue', '--labels', names], h2.ctx)).toBe(1);
-    expect(h2.text().err).toContain('--group');
+    expect(h2.text().err).toContain('--labels');
     const empty = path.join(dir, 'empty.txt');
     fs.writeFileSync(empty, '\n\n');
     expect(await runRemote(['issue', '--labels', empty, '--group', '講習会A'], h2.ctx)).toBe(1);
@@ -123,6 +124,45 @@ describe('remote', () => {
     expect(h.calls).toHaveLength(1);
   });
 
+  it('pending / applications: 申請を表にする (警告と却下の理由も)。--state を確かめる', async () => {
+    const h = harness(() => ({
+      json: {
+        ok: true,
+        applications: [
+          { id: 'ABCD2345', nickname: 'やまだたろう', state: 'pending', createdAt: Date.UTC(2026, 10, 18, 3, 0), warnings: ['name-like'] },
+          { id: 'EFGH6789', nickname: 'ほし', state: 'rejected', createdAt: 0, reason: 'ほかの人と紛らわしい', warnings: [] },
+        ],
+      },
+    }));
+    expect(await runRemote(['pending'], h.ctx)).toBe(0);
+    expect(h.calls[0]).toMatchObject({ method: 'GET', url: 'https://league.example/api/admin/applications?state=pending' });
+    const { out } = h.text();
+    for (const s of ['ABCD2345', 'やまだたろう', '確認待ち', '2026-11-18 12:00', '警告:', '却下', '理由: ほかの人と紛らわしい']) expect(out).toContain(s);
+
+    await runRemote(['applications'], h.ctx);
+    expect(h.calls[1]!.url).toContain('state=all');
+    expect(await runRemote(['applications', '--state', 'x'], h.ctx)).toBe(1);
+    expect(h.calls).toHaveLength(2);
+
+    const none = harness(() => ({ json: { ok: true, applications: [] } }));
+    await runRemote(['pending'], none.ctx);
+    expect(none.text().out).toContain('ありません');
+  });
+
+  it('approve / reject: ID を URL に入れ、直したニックネーム・理由を送る。--id がなければ送らない', async () => {
+    const h = harness((c) => ({ json: { ok: true, application: { id: 'ABCD2345', nickname: 'ほし', state: c.url.endsWith('/approve') ? 'approved' : 'rejected', createdAt: 0, serial: 77, warnings: [] } } }));
+    expect(await runRemote(['approve', '--id', 'ABCD2345', '--nickname', 'ほし'], h.ctx)).toBe(0);
+    expect(h.calls[0]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/applications/ABCD2345/approve', body: { nickname: 'ほし' } });
+    expect(h.text().out).toContain('通し番号 77');
+    await runRemote(['approve', '--id', 'ABCD2345'], h.ctx);
+    expect(h.calls[1]!.body).toEqual({});
+    expect(await runRemote(['reject', '--id', 'ABCD2345', '--reason', '紛らわしい'], h.ctx)).toBe(0);
+    expect(h.calls[2]).toMatchObject({ url: 'https://league.example/api/admin/applications/ABCD2345/reject', body: { reason: '紛らわしい' } });
+    expect(await runRemote(['approve'], h.ctx)).toBe(1);
+    expect(h.text().err).toContain('--id');
+    expect(h.calls).toHaveLength(3);
+  });
+
   it('合言葉・URL がないとき、合言葉が違うとき、サーバーのエラーは、分かる言葉で止まる', async () => {
     const noToken = harness(() => ({ json: {} }), { LEAGUE_ADMIN_TOKEN: undefined });
     expect(await runRemote(['list'], noToken.ctx)).toBe(1);
@@ -148,7 +188,7 @@ describe('remote', () => {
     const h = harness(() => ({ json: { ok: true, issued: [] } }), { LEAGUE_ADMIN_TOKEN: undefined });
     await runRemote(['list', '--token-file', f], h.ctx);
     expect(h.calls[0]!.auth).toBe('Bearer from-file');
-    expect(await runRemote(['pending', '--token-file', f], h.ctx)).toBe(1);
+    expect(await runRemote(['bogus', '--token-file', f], h.ctx)).toBe(1);
     expect(h.text().err).toContain('知らないコマンド');
   });
 });

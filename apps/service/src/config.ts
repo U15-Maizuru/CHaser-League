@@ -14,8 +14,17 @@ export interface ServiceConfig {
   runnerToken: string | null;
   /** 管理 API (/api/admin) の合言葉。招待コードの一括発行・失効・一覧に使う。なければ管理 API を開かない */
   adminToken: string | null;
-  /** 新しいグループに一括発行するコードの、既定の有効日数 */
+  /** 新しいグループと公開申請のグループに発行するコードの、既定の有効日数 */
   codeDays: number;
+  /**
+   * 公開申請 (見知らぬ人が、ニックネーム案を出して招待コードを申し込む) を受け付けるか。
+   * off: 受け付けない (既定) / manual: 受け付けて、管理者が承認する
+   */
+  applyMode: 'off' | 'manual';
+  /** 確認待ちの申請の上限。超えたら、承認が進むまで新しい申請を断る */
+  applyMaxPending: number;
+  /** 承認してから、受付キーでコードを見られる日数 */
+  applyRevealDays: number;
   /** 提出を受け付ける言語 */
   languages: BotLanguage[];
   /** https のときだけ送るクッキーにする (本番) */
@@ -53,6 +62,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
   if (runnerToken !== null && runnerToken.length < 32) throw new ConfigError('LEAGUE_RUNNER_TOKEN は 32 文字以上にしてください');
   const adminToken = env.LEAGUE_ADMIN_TOKEN || null;
   if (adminToken !== null && adminToken.length < 32) throw new ConfigError('LEAGUE_ADMIN_TOKEN は 32 文字以上にしてください');
+  const applyMode = env.LEAGUE_APPLY_MODE ?? 'off';
+  if (applyMode !== 'off' && applyMode !== 'manual') throw new ConfigError('LEAGUE_APPLY_MODE は off か manual にしてください');
+  if (applyMode !== 'off' && adminToken === null) {
+    throw new ConfigError('公開申請を受け付けるには、承認に使う LEAGUE_ADMIN_TOKEN (32 文字以上) が必要です');
+  }
   const positive = (name: string, fallback: number, max: number): number => {
     const v = env[name] === undefined ? fallback : Number(env[name]);
     if (!Number.isInteger(v) || v < 1 || v > max) throw new ConfigError(`${name} は 1〜${max} の整数にしてください`);
@@ -65,6 +79,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
     runnerToken,
     adminToken,
     codeDays: positive('LEAGUE_CODE_DAYS', 30, 3000),
+    applyMode,
+    applyMaxPending: positive('LEAGUE_APPLY_MAX_PENDING', 200, 10_000),
+    applyRevealDays: positive('LEAGUE_APPLY_REVEAL_DAYS', 7, 365),
     languages: parseLanguages(env.LEAGUE_LANGUAGES),
     secureCookies: env.NODE_ENV === 'production',
     sessionDays: 7,

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCli, type CliContext } from './commands.ts';
 import { checkLedgerShape, emptyLedger, issue, loadLedger, revoke, saveLedger } from './ledger.ts';
+import { PUBLIC_APPLY_GROUP, PUBLIC_APPLY_GROUP_NAME } from './code.ts';
 
 const NOW = Date.UTC(2026, 10, 16, 3, 0); // 2026-11-16 12:00 JST
 const SECRET = randomBytes(32).toString('base64');
@@ -56,8 +57,10 @@ describe('台帳', () => {
 
   it('グループの記録が正しくない台帳は、読まない', () => {
     const fresh = emptyLedger();
-    expect(fresh.groups).toEqual([]);
+    expect(fresh.groups).toEqual([{ id: PUBLIC_APPLY_GROUP, name: PUBLIC_APPLY_GROUP_NAME, createdAt: 0, validityDays: null }]);
     expect(checkLedgerShape(fresh)).toBeNull();
+    // 公開申請のグループがなければ断る
+    expect(checkLedgerShape({ ...fresh, groups: [] })).toContain('公開申請');
     // グループの記録がない
     const noGroups = { version: 1, nextSerial: 100, entries: [{ serial: 1, label: 'x', group: 7, expiryDay: null, issuedAt: 1 }] };
     expect(checkLedgerShape(noGroups)).toContain('グループの記録がありません');
@@ -69,11 +72,12 @@ describe('台帳', () => {
     expect(checkLedgerShape(dangling)).toContain('グループの記録がない項目');
     // 記録が正しい形か (名前が空・ID の重複・有効日数が整数でない)
     const g1 = { id: 1, name: 'a', createdAt: 1, validityDays: 30 };
-    expect(checkLedgerShape({ ...fresh, groups: [{ ...g1, name: '' }], nextGroupId: 2 })).toContain('グループの記録が正しくありません');
-    expect(checkLedgerShape({ ...fresh, groups: [g1, g1], nextGroupId: 2 })).toContain('グループの記録が正しくありません');
-    expect(checkLedgerShape({ ...fresh, groups: [{ ...g1, validityDays: 1.5 }], nextGroupId: 2 })).toContain('グループの記録が正しくありません');
+    const g0 = fresh.groups[0]!;
+    expect(checkLedgerShape({ ...fresh, groups: [g0, { ...g1, name: '' }], nextGroupId: 2 })).toContain('グループの記録が正しくありません');
+    expect(checkLedgerShape({ ...fresh, groups: [g0, g1, g1], nextGroupId: 2 })).toContain('グループの記録が正しくありません');
+    expect(checkLedgerShape({ ...fresh, groups: [g0, { ...g1, validityDays: 1.5 }], nextGroupId: 2 })).toContain('グループの記録が正しくありません');
     // 正しいグループがあれば、項目も指せる
-    const ok = { ...fresh, nextGroupId: 8, groups: [{ id: 7, name: '講習会', createdAt: 1, validityDays: 30 }], entries: dangling.entries };
+    const ok = { ...fresh, nextGroupId: 8, groups: [g0, { id: 7, name: '講習会', createdAt: 1, validityDays: 30 }], entries: dangling.entries };
     expect(checkLedgerShape(ok)).toBeNull();
     // 次の ID が、すでにあるグループの ID 以下だと、あとで ID がぶつかるので断る
     expect(checkLedgerShape({ ...ok, nextGroupId: 7 })).toContain('番号');

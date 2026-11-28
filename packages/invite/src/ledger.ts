@@ -4,7 +4,7 @@
 import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { MAX_SERIAL } from './code.ts';
+import { MAX_SERIAL, PUBLIC_APPLY_GROUP, PUBLIC_APPLY_GROUP_NAME } from './code.ts';
 
 export interface LedgerEntry {
   serial: number;
@@ -26,7 +26,7 @@ export interface GroupRecord {
   name: string;
   /** 作った時刻 (ms) */
   createdAt: number;
-  /** このグループの既定の有効日数 (一括発行と、期限の延長の既定)。null は、期限なし */
+  /** このグループの既定の有効日数 (一括発行と、期限の延長の既定)。null は、期限なし。公開申請のグループは、サーバーの設定を使う (ここは null) */
   validityDays: number | null;
 }
 
@@ -42,13 +42,14 @@ export interface Ledger {
 /**
  * 新しい台帳。通し番号は、ランダムな位置から始める。台帳をなくして作り直したとき、
  * 以前に発行した通し番号 (= 別のユーザー) と、かぶらないようにするため。
+ * 公開申請のグループ (PUBLIC_APPLY_GROUP) は、最初から入っている。
  */
 export function emptyLedger(): Ledger {
   return {
     version: 1,
     nextSerial: randomInt(1, MAX_SERIAL - 2 ** 20),
     nextGroupId: 1,
-    groups: [],
+    groups: [{ id: PUBLIC_APPLY_GROUP, name: PUBLIC_APPLY_GROUP_NAME, createdAt: 0, validityDays: null }],
     entries: [],
   };
 }
@@ -65,6 +66,7 @@ export function checkLedgerShape(value: unknown): string | null {
     ids.add(g.id);
   }
   if ([...ids].some((id) => id >= (l.nextGroupId as number))) return '台帳のグループの番号が正しくありません';
+  if (!ids.has(PUBLIC_APPLY_GROUP)) return '台帳に、公開申請のグループの記録がありません';
   if (l.entries.some((e) => !ids.has(e.group))) return '台帳に、グループの記録がない項目があります';
   return null;
 }

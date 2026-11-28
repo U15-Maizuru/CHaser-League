@@ -1,11 +1,13 @@
 // 管理 API (/api/admin/*)。合言葉 (Authorization: Bearer ...) が要る。管理者の PC の CLI (`invite remote`) から使う。
+// 招待コードの一括発行・一覧・失効と、公開申請の承認・却下。
 
 import express, { type Router } from 'express';
+import type { ApplyService } from './apply.js';
 import type { CodeAdmin } from './codes.js';
 import { bearer, handle, requireJson } from './http.js';
 
-export function adminRouter(deps: { codes: CodeAdmin; token: string }): Router {
-  const { codes } = deps;
+export function adminRouter(deps: { codes: CodeAdmin; apply: ApplyService; token: string }): Router {
+  const { codes, apply } = deps;
   const router = express.Router();
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
@@ -35,6 +37,31 @@ export function adminRouter(deps: { codes: CodeAdmin; token: string }): Router {
     handle((req, res) => {
       codes.revoke((req.body as { serial?: unknown } | undefined)?.serial);
       res.json({ ok: true });
+    }),
+  );
+
+  // 公開申請の一覧 (受付キーは入らない)。?state=pending / approved / rejected (ないときは全部)
+  router.get('/applications', (req, res) => {
+    const s = req.query.state;
+    const state = s === 'pending' || s === 'approved' || s === 'rejected' ? s : 'all';
+    res.json({ ok: true, applications: apply.list(state) });
+  });
+
+  router.post(
+    '/applications/:id/approve',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { nickname?: unknown };
+      res.json({ ok: true, application: apply.approve(req.params.id, body.nickname) });
+    }),
+  );
+
+  router.post(
+    '/applications/:id/reject',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { reason?: unknown };
+      res.json({ ok: true, application: apply.reject(req.params.id, body.reason) });
     }),
   );
 

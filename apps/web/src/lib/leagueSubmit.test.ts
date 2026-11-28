@@ -67,6 +67,12 @@ describe('通信', () => {
     await expect(league.submit('x')).rejects.toMatchObject({ status: 429, message: '続けて提出するときは、20 秒待ってください' });
   });
 
+  it('info: ログインなしで、公開申請を受け付けているかを聞く', async () => {
+    const calls = stubFetch([200, { ok: true, applyOpen: true }]);
+    expect(await league.info()).toMatchObject({ applyOpen: true });
+    expect(calls[0]).toMatchObject({ url: '/api/league/info', init: { method: 'GET' } });
+  });
+
   it('サーバーにつながらないときは、状態 0 で、わかる言葉', async () => {
     stubFetch(new TypeError('Failed to fetch'));
     await expect(league.me()).rejects.toMatchObject({ status: 0, message: 'サーバーにつながりませんでした' });
