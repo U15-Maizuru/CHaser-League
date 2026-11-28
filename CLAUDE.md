@@ -17,6 +17,7 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `packages/referee` — 1 試合の審判 (手番・反則・時間切れ・記録と再現)。ルール本体は `packages/engine` だけ
 - `packages/driver` — 提出された Bot を書き換えずに動かし、審判とつないで 1 試合を進める
 - `packages/league` — 対戦スケジュール (負荷の制御) と Glicko のランキング。保存先にも実行環境にも依存しない
+- `packages/invite` — 招待コード (秘密鍵と通し番号から作る 10 文字) と、発行の台帳・CLI
 - `docs/league` — リーグの仕様と運用
 
 ## ルール
