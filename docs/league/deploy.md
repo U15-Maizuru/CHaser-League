@@ -92,7 +92,8 @@ Build Filters の案【未確認。パスの書き方・包含と除外の併用
 | `LEAGUE_ADMIN_TOKEN` | 招待コードを発行するなら必須。32 文字以上。実行プログラムの合言葉とは別の値 |
 | `LEAGUE_LANGUAGES` | 既定 `javascript`。Python も受けるなら `javascript,python` |
 | `LEAGUE_ACTIVE_DAYS` | ログインも提出もない人を対戦から外すまでの日数（既定 30）。登録は残る |
-| `LEAGUE_CODE_DAYS` | 新しいグループに一括発行するコードの、既定の有効日数（既定 30） |
+| `LEAGUE_CODE_DAYS` | 新しいグループと公開申請のグループに発行するコードの、既定の有効日数（既定 30） |
+| `LEAGUE_APPLY_MODE` | 公開申請を受け付けるなら `manual`（既定 `off`）。`LEAGUE_ADMIN_TOKEN` が要る。承認は `invite remote pending` / `approve` |
 | `NODE_ENV` | `production`（クッキーを https だけで送る）。Render が既定で入れる場合がある【未確認】 |
 | `ELECTRON_SKIP_BINARY_DOWNLOAD` | `1`（上の注意） |
 | `PORT` | Render が決めるので設定しない（コードは `PORT` を読む） |

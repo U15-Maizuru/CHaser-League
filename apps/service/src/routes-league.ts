@@ -1,8 +1,10 @@
 // リーグの画面から使う API (/api/league/*)。ログイン (招待コード) のあとは、署名つきクッキーのセッション。
+// ログインなしで使えるのは、ログイン・受付の状態 (/info)・公開申請 (/apply) だけ。
 
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { DAY_MS } from '@league/league';
+import type { ApplyService } from './apply.js';
 import type { ServiceConfig } from './config.js';
 import type { LeagueService } from './core.js';
 import { UserError } from './errors.js';
@@ -13,15 +15,18 @@ import { SESSION_COOKIE, readCookie, type Session, type SessionSigner } from './
 export interface LeagueRouteDeps {
   service: LeagueService;
   ledger: ServerLedger;
+  apply: ApplyService;
   signer: SessionSigner;
   config: ServiceConfig;
   now: () => number;
   /** ログインの試行回数の上限 (IP ごと、15分あたり) */
   loginLimit: number;
+  /** 公開申請の回数の上限 (IP ごと、15分あたり)。状態の確認は、この 6 倍 */
+  applyLimit: number;
 }
 
 export function leagueRouter(deps: LeagueRouteDeps): Router {
-  const { service, ledger, signer, config } = deps;
+  const { service, ledger, apply, signer, config } = deps;
   const router = express.Router();
   router.use(express.json({ limit: '256kb' }));
   router.use((_req, res, next) => {
@@ -36,6 +41,48 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     legacyHeaders: false,
     message: { ok: false, error: 'ログインの回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
   });
+
+  // 公開申請は、見知らぬ人が使う入口。申請は少なめ、状態の確認は多めに許す (受付キーは 60 ビットの秘密なので、当てずっぽうは通らない)
+  const applyLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: deps.applyLimit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { ok: false, error: '申請の回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
+  });
+  const statusLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: deps.applyLimit * 6,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { ok: false, error: '確かめる回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
+  });
+
+  // ログインしていなくても使える: 画面が、申請の案内を出すか決めるため
+  router.get('/info', (_req, res) => {
+    res.json({ ok: true, applyOpen: apply.open });
+  });
+
+  router.post(
+    '/apply',
+    applyLimiter,
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { nickname?: unknown; website?: unknown };
+      // 人には見えない罠の項目 (website)。ボットが埋めたら、受け付けた振りをして、何も保存しない
+      if (typeof body.website === 'string' && body.website !== '') return void res.status(201).json({ ok: true, ...apply.decoyKey() });
+      res.status(201).json({ ok: true, ...apply.apply(body.nickname) });
+    }),
+  );
+
+  router.post(
+    '/apply/status',
+    statusLimiter,
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...apply.status((req.body as { receiptKey?: unknown } | undefined)?.receiptKey) });
+    }),
+  );
 
   const sessionOf = (req: Request): Session | null => {
     const s = signer.verify(readCookie(req.headers.cookie, SESSION_COOKIE), deps.now());

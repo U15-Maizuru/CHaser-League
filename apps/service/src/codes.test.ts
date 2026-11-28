@@ -110,11 +110,10 @@ describe('招待コードの一括発行', () => {
     expect((await anon().req('POST', '/api/league/login', { code: none.json.entries[0].code })).status).toBe(200);
   });
 
-  it('不正な値・多すぎる人数・空・グループなしは断る。500 人までは一度に発行できる', async () => {
+  it('不正な値・多すぎる人数・空・空のグループ名は断る。500 人までは一度に発行できる', async () => {
     await start();
     expect((await issue({ labels: ['あか'], groupName: 'A', days: 0 })).status).toBe(400);
     expect((await issue({ labels: ['あか'], groupName: 'A', days: 1.5 })).status).toBe(400);
-    expect((await issue({ labels: ['あか'] })).status).toBe(400);
     expect((await issue({ labels: ['あか'], groupName: '   ' })).status).toBe(400);
     expect((await issue({ labels: ['あか'], groupName: 'あ'.repeat(21) })).status).toBe(400);
     expect((await issue({ labels: [], groupName: 'A' })).status).toBe(400);
@@ -124,6 +123,15 @@ describe('招待コードの一括発行', () => {
     const big = await issue({ labels: Array.from({ length: 500 }, (_, i) => `ゆうしゃ${i}`), groupName: 'A' });
     expect(big.status, big.json.error).toBe(201);
     expect(big.json.entries).toHaveLength(500);
+  });
+
+  it('グループを指定しないと、公開申請のグループに入る (有効日数は、サーバーの既定)', async () => {
+    await start({ codeDays: 20 });
+    const r = await issue({ labels: ['あか'] });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    expect(r.json.entries[0].expiresAt - now()).toBeGreaterThan(19 * DAY_MS);
+    expect(r.json.entries[0].expiresAt - now()).toBeLessThan(21 * DAY_MS);
+    expect((await issued()).find((v) => v.nickname === 'あか')!.groupName).toBe('公開申請');
   });
 
   it('管理者の CLI (invite remote) で、発行・一覧・失効ができる', async () => {

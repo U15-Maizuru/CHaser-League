@@ -4,13 +4,14 @@
 //   submissions/<id>.json  提出されたプログラム
 //   pairs/<id>.json        1ペア (2試合) の記録とログ。League の保存期間を過ぎたら消す
 //   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
+//   applications/<id>.json 公開申請 (ニックネーム案と、承認の状態)。受付キーそのものは持たず、ハッシュだけ
 //
 // 書き込みは、一時ファイルに書いてから置き換える (途中で止まっても、壊れたファイルが残らない)。
 
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BotLanguage } from '@league/driver';
-import { loadLedger, saveLedger, type Ledger } from '@league/invite';
+import { loadLedger, saveLedger, type ApplicationState, type LabelWarning, type Ledger } from '@league/invite';
 import type { LeagueSnapshot } from '@league/league';
 import type { MatchRecord, MatchResult } from '@league/referee';
 
@@ -43,14 +44,32 @@ export interface StoredPair {
   logs: Record<string, [string, string]>;
 }
 
+/** 公開申請。個人情報は持たない (ニックネーム案と時刻だけ) */
+export interface Application {
+  /** 申請の ID (管理者が承認・却下で指定する) */
+  id: string;
+  /** 受付キーの HMAC (hex)。受付キーそのものは保存しない */
+  keyHash: string;
+  nickname: string;
+  state: ApplicationState;
+  createdAt: number;
+  decidedAt?: number;
+  /** 却下の理由 (申請した人に見える) */
+  reason?: string;
+  /** 承認したときの、台帳の通し番号 */
+  serial?: number;
+  warnings: LabelWarning[];
+}
+
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
-type Kind = 'submissions' | 'pairs';
+type Kind = 'submissions' | 'pairs' | 'applications';
 
 export class FileStore {
   constructor(readonly dir: string) {
     fs.mkdirSync(path.join(dir, 'submissions'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'pairs'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'applications'), { recursive: true });
   }
 
   private file(kind: Kind, id: string): string {
@@ -111,6 +130,30 @@ export class FileStore {
       }
     }
     return removed;
+  }
+
+  saveApplication(a: Application): void {
+    this.write(this.file('applications', a.id), a);
+  }
+
+  application(id: string): Application | null {
+    if (!SAFE_ID.test(id)) return null;
+    return this.read<Application>(this.file('applications', id));
+  }
+
+  applications(): Application[] {
+    const dir = path.join(this.dir, 'applications');
+    const out: Application[] = [];
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith('.json')) continue;
+      const a = this.read<Application>(path.join(dir, name));
+      if (a) out.push(a);
+    }
+    return out;
+  }
+
+  deleteApplication(id: string): void {
+    if (SAFE_ID.test(id)) fs.rmSync(this.file('applications', id), { force: true });
   }
 
   /** データの置き場の使用量 (バイト)。ディスクが足りなくなる前に気づくための目安 */

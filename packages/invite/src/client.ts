@@ -2,7 +2,7 @@
 // fetch だけを使うので、Node でもブラウザでも動く (ファイルや node: の部品は使わない)。
 // 型は client-types.ts、日時の表示と CSV は client-format.ts にある (ここから、まとめて出す)。
 
-import type { BatchIssueOptions, IssuedView, IssueResult } from './client-types.ts';
+import type { ApplicationState, ApplicationView, BatchIssueOptions, IssuedView, IssueResult } from './client-types.ts';
 
 export type * from './client-types.ts';
 export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime } from './client-format.ts';
@@ -78,7 +78,7 @@ export class AdminClient {
   async issue(labels: string[], options: BatchIssueOptions): Promise<IssueResult> {
     const body = {
       labels,
-      groupName: options.groupName,
+      ...(options.groupName !== undefined ? { groupName: options.groupName } : {}),
       ...(options.days !== undefined ? { days: options.days } : {}),
       ...(options.noExpiry ? { noExpiry: true } : {}),
     };
@@ -89,6 +89,21 @@ export class AdminClient {
   /** 発行したコードを失効させる (そのコードのセッションも、すぐに使えなくなる) */
   async revoke(serial: number): Promise<void> {
     await this.call('POST', '/revoke', { serial });
+  }
+
+  /** 公開申請の一覧 (古い順)。state で絞る */
+  async applications(state: ApplicationState | 'all' = 'all'): Promise<ApplicationView[]> {
+    return (await this.call<{ applications: ApplicationView[] }>('GET', `/applications?state=${encodeURIComponent(state)}`)).applications;
+  }
+
+  /** 承認する。nickname を渡すと、直してから承認する (直したものも、同じ検査を通す) */
+  async approve(id: string, nickname?: string): Promise<ApplicationView> {
+    return (await this.call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/approve`, nickname ? { nickname } : {})).application;
+  }
+
+  /** 却下する。理由は、申請した人に見える */
+  async reject(id: string, reason?: string): Promise<ApplicationView> {
+    return (await this.call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/reject`, reason ? { reason } : {})).application;
   }
 
   /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */

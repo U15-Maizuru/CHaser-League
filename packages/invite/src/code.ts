@@ -20,6 +20,13 @@ export const DAY_MS = 86_400_000;
 const EPOCH_JST_MS = Date.UTC(2025, 0, 1) - 9 * 3_600_000;
 export const MAX_SERIAL = 0xffffff;
 
+/**
+ * 公開申請 (見知らぬ人がニックネームを申し込む) で発行するコードのグループ。台帳に、いつも固定の記録として入っている
+ * (名前の付け直し・削除はできない)。一括発行でグループを指定しないときも、ここに入る
+ */
+export const PUBLIC_APPLY_GROUP = 0;
+export const PUBLIC_APPLY_GROUP_NAME = '公開申請';
+
 export type VerifyFailure = 'format' | 'signature' | 'expired' | 'revoked' | 'not-issued';
 
 export type VerifyResult =

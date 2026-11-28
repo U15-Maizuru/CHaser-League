@@ -32,7 +32,10 @@ pnpm --filter @league/service test        # 統合テスト (実行プログラ�
 | `LEAGUE_DATA_DIR` | | リーグのデータの保存先。既定は `./league-data`。Render では永続ディスクの場所 |
 | `LEAGUE_RUNNER_TOKEN` | | 実行プログラムの合言葉 (32文字以上)。ないと実行プログラムの API を開かない (試合が行われない) |
 | `LEAGUE_ADMIN_TOKEN` | | 管理 API (`/api/admin`) の合言葉 (32文字以上)。ないと管理 API を開かない (招待コードを発行できない)。実行プログラムの合言葉とは別の値にする |
-| `LEAGUE_CODE_DAYS` | | 新しいグループに一括発行するコードの、既定の有効日数 (既定 30、最大 3000) |
+| `LEAGUE_CODE_DAYS` | | 新しいグループと公開申請のグループに発行するコードの、既定の有効日数 (既定 30、最大 3000) |
+| `LEAGUE_APPLY_MODE` | | 公開申請 ([invite.md](invite.md#公開申請)) を受け付けるか。`off` (既定) / `manual` (管理者が承認する。`LEAGUE_ADMIN_TOKEN` が要る) |
+| `LEAGUE_APPLY_MAX_PENDING` | | 確認待ちの申請の上限 (既定 200)。超えたら、新しい申請を断る |
+| `LEAGUE_APPLY_REVEAL_DAYS` | | 承認してから、受付キーでコードを見られる日数 (既定 7) |
 | `LEAGUE_ACTIVE_DAYS` | | ログインも提出もない人を、対戦から外すまでの日数 (既定 30、最大 3650)。登録は残り、ログインか再提出で戻る |
 | `LEAGUE_LANGUAGES` | | 提出を受け付ける言語 (`javascript`, `python`)。既定は `javascript` |
 | `LEAGUE_WEB_DIST` | | リーグの画面のビルドの場所。既定は `apps/league-web/dist` |
@@ -49,7 +52,9 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `core.ts` | `LeagueService`: リーグの状態 (League) と保存先を持つ窓口。提出の受け付け・順位表・対戦の記録と状況 |
 | `runner-queue.ts` | 試合の実行プログラムとのやりとり: 試合を渡す・結果を再生し直して確かめて反映する・期限切れを捨てる |
 | `server-ledger.ts` | 発行したコードの台帳: ログインのときのコードの確認・発行・失効・一覧 |
-| `codes.ts` | `CodeAdmin`: 管理者による一括発行 (ニックネームとグループ名の検査)・失効 |
+| `nicknames.ts` | `NicknameRules`: ニックネームの検査 (形式・NG ワード・重複)。一括発行と公開申請で共通 |
+| `codes.ts` | `CodeAdmin`: 管理者による一括発行 (グループ名の検査)・失効 |
+| `apply.ts` | `ApplyService`: 公開申請 (申請・受付キーでの状態の確認・承認・却下・古い申請の削除) |
 | `session.ts` | ログインのセッション (署名つきのクッキー) |
 | `store.ts` / `config.ts` / `errors.ts` | ファイルへの保存・環境変数の読み込み・利用者に見せてよい失敗 (`UserError`) |
 
@@ -58,7 +63,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `app.ts` | サーバーの組み立て (Blockly CHaser・リーグの画面と API) |
 | `routes-league.ts` / `routes-admin.ts` / `routes-runner.ts` | `/api/league` (画面)・`/api/admin` (管理者の CLI)・`/api/runner` (実行プログラム)。共通の部品は `http.ts` |
 
-テストは、`test-harness.ts` (共通の準備) を使う `service.test.ts` (ログイン・提出・試合の通し) と `codes.test.ts` (一括発行・失効)。
+テストは、`test-harness.ts` (共通の準備) を使う `service.test.ts` (ログイン・提出・試合の通し)・`codes.test.ts` (一括発行・失効)・`apply.test.ts` (公開申請)。
 
 ## 画面
 
@@ -87,6 +92,9 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 | | 内容 |
 |---|---|
+| `GET /api/league/info` | ログイン不要。公開申請を受け付けているか (`applyOpen`) |
+| `POST /api/league/apply` `{nickname}` | ログイン不要。公開申請。受付キーを 1 回だけ返す。IP ごとに 15 分 5 回まで |
+| `POST /api/league/apply/status` `{receiptKey}` | ログイン不要。申請の状態 (確認待ち・却下と理由・承認ならコード)。IP ごとに 15 分 30 回まで |
 | `POST /api/league/login` `{code}` | 招待コードでログイン。IP ごとに 15 分 10 回まで |
 | `POST /api/league/logout` | |
 | `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、ニックネーム (`nickname`。発行のときに決まったもの) |
@@ -102,9 +110,12 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 | | 内容 |
 |---|---|
-| `POST /api/admin/issue` `{labels, groupName, days?, noExpiry?}` | 一括発行 (最大 500 人)。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは名前で選び、なければ作る |
+| `POST /api/admin/issue` `{labels, groupName?, days?, noExpiry?}` | 一括発行 (最大 500 人)。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは名前で選び、なければ作る (省くと、公開申請のグループ) |
 | `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。コードそのものは含まない) |
 | `POST /api/admin/revoke` `{serial}` | コードを失効させる (そのセッションも、すぐに使えなくなる)。すでに失効済みなら 409 |
+| `GET /api/admin/applications?state=` | 公開申請の一覧 (`pending` / `approved` / `rejected`。省くと全部)。受付キーは入らない |
+| `POST /api/admin/applications/:id/approve` `{nickname?}` | 承認する (公開申請のグループに発行する)。`nickname` で直して承認もできる。承認・却下済みなら 409 |
+| `POST /api/admin/applications/:id/reject` `{reason?}` | 却下する。理由は申請した人に見える |
 
 ### API (実行プログラムから)
 `Authorization: Bearer <LEAGUE_RUNNER_TOKEN>`。約束は `packages/runner-protocol`。
@@ -116,7 +127,8 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 ### 保存するもの (`LEAGUE_DATA_DIR`)
 `league.json` (League の状態)、`submissions/` (提出)、`pairs/` (棋譜、14日で消す)、
-`invite-ledger.json` (発行したコードの台帳。ニックネームとグループは入るが、コードは持たない)。
+`invite-ledger.json` (発行したコードの台帳。ニックネームとグループは入るが、コードは持たない)、
+`applications/` (公開申請。受付キーは持たず、秘密鍵つきのハッシュだけ)。
 
 **Render の無料枠では、これらはスピンダウンや再デプロイのたびに消える** (無料の Web サービスには永続ディスクがない)。
 永続ディスクの付く有料のインスタンスにして、`LEAGUE_DATA_DIR` をディスクの接続先にする ([deploy.md](deploy.md))。
