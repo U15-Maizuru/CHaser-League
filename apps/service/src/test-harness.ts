@@ -1,0 +1,96 @@
+// 統合テストの共通の準備: 設定・時計・台帳・HTTP のクライアント。
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll } from 'vitest';
+import { deriveCode, formatCode } from '@league/invite';
+import type { ServiceConfig } from './config.js';
+
+const FIXTURES = path.resolve(import.meta.dirname, '../../../packages/driver/fixtures');
+export const fixture = (name: string): string => fs.readFileSync(path.join(FIXTURES, name), 'utf8');
+
+export const SECRET = randomBytes(32).toString('base64');
+export const DAY_MS = 86_400_000;
+
+/** テストの時計 (ms)。clock.ms を書き換えて、時間を進める */
+export const clock = { ms: Date.UTC(2026, 10, 17, 3, 0, 0) };
+export const now = (): number => clock.ms;
+
+/** 台帳に入れておく通し番号と、そのニックネーム (コードは、通し番号と秘密鍵から決まる) */
+export const SERIALS = [101, 202, 303, 404];
+export const LABELS: Record<number, string> = { 101: 'たろう', 202: 'はな', 303: 'じろう', 404: 'さくら' };
+export const code = (serial: number): string => formatCode(deriveCode(serial, SECRET));
+
+/** 台帳を、テスト用の内容で書く。revoked の通し番号は、失効にする */
+export function seedLedger(dataDir: string, revoked: number[] = []): void {
+  const entries = SERIALS.map((serial) => ({
+    serial,
+    label: LABELS[serial]!,
+    group: 1,
+    expiryDay: null,
+    issuedAt: 0,
+    ...(revoked.includes(serial) ? { revokedAt: 1 } : {}),
+  }));
+  const groups = [{ id: 1, name: 'テスト', createdAt: 0, validityDays: null }];
+  fs.writeFileSync(path.join(dataDir, 'invite-ledger.json'), JSON.stringify({ version: 1, nextSerial: 1_000_000, nextGroupId: 2, groups, entries }));
+}
+
+/** テストが作った一時のフォルダ (終わったら消す) */
+const tmpDirs: string[] = [];
+afterAll(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
+export function makeConfig(over: Partial<ServiceConfig> = {}): ServiceConfig {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'league-service-'));
+  tmpDirs.push(dataDir);
+  seedLedger(dataDir);
+  return {
+    port: 0,
+    dataDir,
+    inviteSecret: SECRET,
+    languages: ['javascript'],
+    secureCookies: false,
+    sessionDays: 7,
+    leagueWebDist: path.join(dataDir, 'no-web'),
+    corsOrigin: undefined,
+    league: {},
+    ...over,
+  };
+}
+
+export class Client {
+  cookie = '';
+  constructor(
+    private readonly base: string,
+    private readonly bearer?: string,
+  ) {}
+
+  async req(method: string, pathname: string, body?: unknown, headers: Record<string, string> = {}) {
+    const res = await fetch(this.base + pathname, {
+      method,
+      headers: {
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(this.cookie ? { Cookie: this.cookie } : {}),
+        ...(this.bearer ? { Authorization: `Bearer ${this.bearer}` } : {}),
+        ...headers,
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) this.cookie = set.split(';')[0]!;
+    const text = await res.text();
+    let json: any = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = text;
+    }
+    return { status: res.status, json, headers: res.headers };
+  }
+
+  login(serial: number) {
+    return this.req('POST', '/api/league/login', { code: code(serial) });
+  }
+}

@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import type { BotLaunch } from './bot-process.js';
 
-export type BotLanguage = 'python' | 'javascript';
+/** 動かせる言語 */
+export const BOT_LANGUAGES = ['python', 'javascript'] as const;
+export type BotLanguage = (typeof BOT_LANGUAGES)[number];
 
 export interface BotSpec {
   /** python: 通常の pyCHaser のプログラム / javascript: Blockly が生成した JavaScript (Blockly CHaser のコード表示と同じ形) */
