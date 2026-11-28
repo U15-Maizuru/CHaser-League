@@ -1,0 +1,27 @@
+{
+  "name": "@league/runner",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "試合の実行プログラム。Docker の使えるマシンで動き、Web サービスから試合を受け取って、結果を返す",
+  "main": "./src/runner.ts",
+  "types": "./src/runner.ts",
+  "scripts": {
+    "start": "node --use-env-proxy --env-file-if-exists=.env --import tsx src/index.ts",
+    "package": "node scripts/build-package.mjs",
+    "build-images": "tsx src/build-images.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@league/driver": "workspace:*",
+    "@league/runner-protocol": "workspace:*",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
