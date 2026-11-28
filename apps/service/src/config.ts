@@ -12,6 +12,10 @@ export interface ServiceConfig {
   inviteSecret: string;
   /** 実行プログラムの合言葉。なければ、実行プログラムの API を開かない */
   runnerToken: string | null;
+  /** 管理 API (/api/admin) の合言葉。招待コードの一括発行・失効・一覧に使う。なければ管理 API を開かない */
+  adminToken: string | null;
+  /** 新しいグループに一括発行するコードの、既定の有効日数 */
+  codeDays: number;
   /** 提出を受け付ける言語 */
   languages: BotLanguage[];
   /** https のときだけ送るクッキーにする (本番) */
@@ -47,6 +51,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
   if (Buffer.from(inviteSecret, 'base64').length < 32) throw new ConfigError('LEAGUE_INVITE_SECRET が短すぎます (32バイト以上の base64)');
   const runnerToken = env.LEAGUE_RUNNER_TOKEN || null;
   if (runnerToken !== null && runnerToken.length < 32) throw new ConfigError('LEAGUE_RUNNER_TOKEN は 32 文字以上にしてください');
+  const adminToken = env.LEAGUE_ADMIN_TOKEN || null;
+  if (adminToken !== null && adminToken.length < 32) throw new ConfigError('LEAGUE_ADMIN_TOKEN は 32 文字以上にしてください');
   const positive = (name: string, fallback: number, max: number): number => {
     const v = env[name] === undefined ? fallback : Number(env[name]);
     if (!Number.isInteger(v) || v < 1 || v > max) throw new ConfigError(`${name} は 1〜${max} の整数にしてください`);
@@ -57,6 +63,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
     dataDir: path.resolve(env.LEAGUE_DATA_DIR ?? 'league-data'),
     inviteSecret,
     runnerToken,
+    adminToken,
+    codeDays: positive('LEAGUE_CODE_DAYS', 30, 3000),
     languages: parseLanguages(env.LEAGUE_LANGUAGES),
     secureCookies: env.NODE_ENV === 'production',
     sessionDays: 7,

@@ -3,14 +3,17 @@
 //
 //   /api/league/*  画面から使う。ログイン (招待コード) のあとは、署名つきクッキーのセッション   routes-league.ts
 //   /api/runner/*  試合の実行プログラムから使う。合言葉 (Authorization: Bearer ...) が要る     routes-runner.ts
+//   /api/admin/*   管理者の CLI から使う (招待コードの発行・失効・一覧)。別の合言葉が要る         routes-admin.ts
 
 import http from 'node:http';
 import express from 'express';
 import helmet from 'helmet';
 import type { Server } from 'socket.io';
 import { attachGameServer, listen, type Catalog, type GameServer } from '@blockly-chaser/server';
+import { CodeAdmin } from './codes.js';
 import type { ServiceConfig } from './config.js';
 import { LeagueService } from './core.js';
+import { adminRouter } from './routes-admin.js';
 import { leagueRouter } from './routes-league.js';
 import { runnerRouter } from './routes-runner.js';
 import { ServerLedger } from './server-ledger.js';
@@ -54,6 +57,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.get('/healthz', (_req, res) => void res.json({ ok: true }));
   app.use('/api/league', leagueRouter({ service, ledger, signer, config, now, loginLimit: options.loginLimit ?? 10 }));
   if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
+  if (config.adminToken) app.use('/api/admin', adminRouter({ codes: new CodeAdmin(ledger, config, now), token: config.adminToken }));
   app.use(game.handler);
 
   const port = await listen(httpServer, config.port);

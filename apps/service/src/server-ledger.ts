@@ -1,9 +1,23 @@
-// サーバーが発行した招待コードの台帳。HTTP には依存しない。
+// サーバーが発行した招待コードの台帳。HTTP にも、ニックネームの検査にも依存しない。
 //
 // 台帳には、コードも秘密鍵も入らない (通し番号・ニックネーム・グループ・期限・失効の記録だけ)。コードは、秘密鍵と台帳から作り直す。
 // ログインのとき、入力されたコードを、ここで引いて確かめる (verifyCode)。
 
-import { deriveCode, expiryEndMs, normalizeCode, userIdOf, type Ledger, type LedgerEntry } from '@league/invite';
+import {
+  deriveCode,
+  expiryEndMs,
+  formatCode,
+  issue,
+  normalizeCode,
+  normalizeForMatch,
+  revoke,
+  userIdOf,
+  type GroupRecord,
+  type IssuedStatus,
+  type IssuedView,
+  type Ledger,
+  type LedgerEntry,
+} from '@league/invite';
 import type { FileStore } from './store.js';
 
 export type VerifyFailure = 'format' | 'not-issued' | 'expired' | 'revoked';
@@ -11,6 +25,18 @@ export type VerifyFailure = 'format' | 'not-issued' | 'expired' | 'revoked';
 export type VerifyResult =
   | { ok: true; serial: number; userId: string; expiresAt: number | null }
   | { ok: false; reason: VerifyFailure };
+
+export interface AllocateOptions {
+  /** 入れるグループの ID (台帳にあるもの)。newGroup とは、どちらか一方 */
+  group?: number;
+  /** 新しいグループを作って入れる (作るのは、発行と同じ 1 回の保存。発行に失敗したら、作らない) */
+  newGroup?: { name: string; validityDays: number | null };
+  /** 期限の日 (台帳の expiryDay)。null なら期限なし */
+  expiryDay: number | null;
+  now: number;
+}
+
+export type RevokeResult = 'revoked' | 'not-found' | 'already-revoked';
 
 export class ServerLedger {
   private readonly ledger: Ledger;
@@ -44,8 +70,14 @@ export class ServerLedger {
     return { ok: true, serial: e.serial, userId: userIdOf(e.serial), expiresAt };
   }
 
+  // ---------------------------------------------------------------- 調べる
+
   entry(serial: number): LedgerEntry | undefined {
     return this.entries.get(serial);
+  }
+
+  isIssued(serial: number): boolean {
+    return this.entries.has(serial);
   }
 
   isRevoked(serial: number): boolean {
@@ -57,8 +89,104 @@ export class ServerLedger {
     return this.entries.get(serial)?.label ?? null;
   }
 
+  /** このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みの分が、すでに使っているか */
+  usesLabel(label: string): boolean {
+    const key = normalizeForMatch(label);
+    return this.ledger.entries.some((e) => e.revokedAt === undefined && normalizeForMatch(e.label) === key);
+  }
+
+  // ---------------------------------------------------------------- グループ
+
+  groupById(id: number): GroupRecord | undefined {
+    return this.ledger.groups.find((g) => g.id === id);
+  }
+
+  /** この名前 (表記ゆれを同じとみなす) のグループの ID。なければ undefined */
+  groupIdByName(name: string): number | undefined {
+    const key = normalizeForMatch(name);
+    return this.ledger.groups.find((g) => normalizeForMatch(g.name) === key)?.id;
+  }
+
+  private addGroup(name: string, validityDays: number | null, now: number): GroupRecord {
+    const g: GroupRecord = { id: this.ledger.nextGroupId, name, createdAt: now, validityDays };
+    this.ledger.nextGroupId += 1;
+    this.ledger.groups.push(g);
+    return g;
+  }
+
+  // ---------------------------------------------------------------- 発行・失効
+
+  /**
+   * ニックネームを、通し番号つきで台帳に書き込んで保存する。
+   * まれに、コードがほかの項目とぶつかるときは、通し番号を飛ばす。
+   * newGroup があるときは、グループも同じ保存で作る (発行に失敗したら、グループも作らない)
+   */
+  allocate(labels: string[], options: AllocateOptions): LedgerEntry[] {
+    const created: LedgerEntry[] = [];
+    const groupsBefore = this.ledger.groups.length;
+    const nextGroupBefore = this.ledger.nextGroupId;
+    const nextSerialBefore = this.ledger.nextSerial;
+    try {
+      const group = options.newGroup ? this.addGroup(options.newGroup.name, options.newGroup.validityDays, options.now).id : options.group;
+      if (group === undefined || !this.groupById(group)) throw new Error('グループがありません');
+      for (const label of labels) {
+        while (this.byCode.has(deriveCode(this.ledger.nextSerial, this.secret))) this.ledger.nextSerial += 1;
+        const [entry] = issue(this.ledger, [label], { group, expiryDay: options.expiryDay, now: options.now });
+        this.byCode.set(deriveCode(entry!.serial, this.secret), entry!);
+        created.push(entry!);
+      }
+    } catch (e) {
+      // 途中で止まったら、メモリの台帳を元に戻す (保存していないので、ファイルは元のまま)
+      this.ledger.groups.length = groupsBefore;
+      this.ledger.nextGroupId = nextGroupBefore;
+      this.ledger.nextSerial = nextSerialBefore;
+      this.ledger.entries = this.ledger.entries.filter((x) => !created.includes(x));
+      this.reindex();
+      throw e;
+    }
+    this.store.saveInviteLedger(this.ledger);
+    this.reindex();
+    return created;
+  }
+
+  revoke(serial: number): RevokeResult {
+    if (!this.entries.has(serial)) return 'not-found';
+    if (!revoke(this.ledger, serial, this.now())) return 'already-revoked';
+    this.store.saveInviteLedger(this.ledger);
+    return 'revoked';
+  }
+
+  // ---------------------------------------------------------------- コード・状態・一覧
+
+  /** コードを、秘密鍵と台帳の項目から作る (台帳には、コードを残していない) */
+  code(e: LedgerEntry): string {
+    return formatCode(deriveCode(e.serial, this.secret));
+  }
+
   /** 有効期限 (ms。この時刻になると使えなくなる)。期限なしは null */
   expiresAt(e: LedgerEntry): number | null {
     return e.expiryDay === null ? null : expiryEndMs(e.expiryDay);
+  }
+
+  status(e: LedgerEntry): IssuedStatus {
+    if (e.revokedAt !== undefined) return 'revoked';
+    const expiresAt = this.expiresAt(e);
+    return expiresAt !== null && this.now() >= expiresAt ? 'expired' : 'active';
+  }
+
+  /** 発行済みのコードの一覧 (新しい順)。コードそのものは含まない */
+  issuedList(): IssuedView[] {
+    return [...this.ledger.entries]
+      .sort((a, b) => b.issuedAt - a.issuedAt || b.serial - a.serial)
+      .map((e) => ({
+        serial: e.serial,
+        nickname: e.label,
+        group: e.group,
+        groupName: this.groupById(e.group)?.name ?? '',
+        issuedAt: e.issuedAt,
+        expiresAt: this.expiresAt(e),
+        ...(e.revokedAt !== undefined ? { revokedAt: e.revokedAt } : {}),
+        status: this.status(e),
+      }));
   }
 }

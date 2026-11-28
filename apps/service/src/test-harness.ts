@@ -16,6 +16,8 @@ export const fixture = (name: string): string => fs.readFileSync(path.join(FIXTU
 export const SECRET = randomBytes(32).toString('base64');
 /** 実行プログラムの合言葉 */
 export const TOKEN = randomBytes(24).toString('hex');
+/** 管理 API の合言葉 */
+export const ADMIN = randomBytes(24).toString('hex');
 export const DAY_MS = 86_400_000;
 
 /** テストの時計 (ms)。clock.ms を書き換えて、時間を進める */
@@ -41,8 +43,8 @@ export function seedLedger(dataDir: string, revoked: number[] = []): void {
   fs.writeFileSync(path.join(dataDir, 'invite-ledger.json'), JSON.stringify({ version: 1, nextSerial: 1_000_000, nextGroupId: 2, groups, entries }));
 }
 
-/** テストが作った一時のフォルダ (終わったら消す) */
-const tmpDirs: string[] = [];
+/** テストが作った一時のフォルダ (終わったら消す)。自分で作るテストは、ここに足す */
+export const tmpDirs: string[] = [];
 afterAll(() => {
   for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -56,6 +58,8 @@ export function makeConfig(over: Partial<ServiceConfig> = {}): ServiceConfig {
     dataDir,
     inviteSecret: SECRET,
     runnerToken: TOKEN,
+    adminToken: ADMIN,
+    codeDays: 30,
     languages: ['javascript'],
     secureCookies: false,
     sessionDays: 7,
