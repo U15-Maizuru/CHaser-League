@@ -1,0 +1,90 @@
+{
+  "ids": [
+    "chaser_inv",
+    "lean_wait",
+    "looker",
+    "trap_escape",
+    "wallhug"
+  ],
+  "pairs": 60,
+  "seed0": 9000,
+  "matrix": {
+    "chaser_inv>lean_wait": [
+      75,
+      120
+    ],
+    "chaser_inv>looker": [
+      94,
+      120
+    ],
+    "chaser_inv>trap_escape": [
+      91.5,
+      120
+    ],
+    "chaser_inv>wallhug": [
+      118.5,
+      120
+    ],
+    "lean_wait>looker": [
+      78,
+      120
+    ],
+    "lean_wait>trap_escape": [
+      75,
+      120
+    ],
+    "lean_wait>wallhug": [
+      92,
+      120
+    ],
+    "looker>trap_escape": [
+      37,
+      120
+    ],
+    "looker>wallhug": [
+      92,
+      120
+    ],
+    "trap_escape>wallhug": [
+      95,
+      120
+    ]
+  },
+  "tally": {
+    "chaser_inv": {
+      "score": 379,
+      "games": 480,
+      "faults": 0,
+      "ms": 54908,
+      "turns": 50548
+    },
+    "lean_wait": {
+      "score": 290,
+      "games": 480,
+      "faults": 0,
+      "ms": 55475,
+      "turns": 45379
+    },
+    "looker": {
+      "score": 197,
+      "games": 480,
+      "faults": 0,
+      "ms": 54001,
+      "turns": 47045
+    },
+    "trap_escape": {
+      "score": 251.5,
+      "games": 480,
+      "faults": 0,
+      "ms": 56751.5,
+      "turns": 49974
+    },
+    "wallhug": {
+      "score": 82.5,
+      "games": 480,
+      "faults": 0,
+      "ms": 55534.5,
+      "turns": 47014
+    }
+  }
+}
