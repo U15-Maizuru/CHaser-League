@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import fs from 'node:fs';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,8 +7,17 @@ import { pwa } from './pwa';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+// 手元用の追加ヘッダ: local-head.html があれば、index.html の <head> の末尾に差し込む (Git には入れない。無ければ何もしない)
+function localHead(): Plugin {
+  const file = path.join(here, 'local-head.html');
+  return {
+    name: 'local-head',
+    transformIndexHtml: () => (fs.existsSync(file) ? [{ tag: 'head', injectTo: 'head', children: fs.readFileSync(file, 'utf8') }] : []),
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), pwa(path.resolve(here, 'public'), path.resolve(here, 'sw.template.js'))],
+  plugins: [react(), localHead(), pwa(path.resolve(here, 'public'), path.resolve(here, 'sw.template.js'))],
   resolve: {
     // ゲームのデータ (チュートリアルのステージなど) はリポジトリ直下の data/ にある。画面に同梱して、サーバーなしでも遊べるようにする
     alias: {

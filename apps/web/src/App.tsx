@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router';
+import { useEffect, useState } from 'react';
+import { NavLink, Route, Routes, useLocation } from 'react-router';
 import { Home } from './routes/Home';
 import { Create } from './routes/Create';
 import { StageMap } from './routes/learn/StageMap';
@@ -33,7 +33,32 @@ function loadCollapsed(): boolean {
   }
 }
 
+// 画面ごとのタブの名前。訳さない (言語を切り替えても同じ名前のほうが、履歴や集計で扱いやすい)
+const PAGE_TITLES: [prefix: string, title: string][] = [
+  ['/learn/', 'ステージ'],
+  ['/learn', '学ぶ'],
+  ['/create/python', '作る (Python)'],
+  ['/create', '作る'],
+  ['/battle/host', '戦う (対戦をひらく)'],
+  ['/battle/watch', '戦う (観戦)'],
+  ['/battle', '戦う'],
+  ['/maps', 'マップ'],
+  ['/settings', '設定'],
+];
+
+function pageTitle(pathname: string): string {
+  const base = 'Blockly CHaser';
+  if (pathname === '/') return `${base} - ホーム`;
+  const hit = PAGE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix));
+  return `${base} - ${hit ? hit[1] : 'ページが見つかりません'}`;
+}
+
 export function App() {
+  // 画面が変わるたびに、タブの名前を付け替える
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = pageTitle(pathname);
+  }, [pathname]);
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   const toggle = () => {
     const next = !collapsed;
