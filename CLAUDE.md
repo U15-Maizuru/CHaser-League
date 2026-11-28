@@ -15,6 +15,7 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 
 ## 構成 (リーグ)
 - `packages/referee` — 1 試合の審判 (手番・反則・時間切れ・記録と再現)。ルール本体は `packages/engine` だけ
+- `packages/driver` — 提出された Bot を書き換えずに動かし、審判とつないで 1 試合を進める
 - `docs/league` — リーグの仕様と運用
 
 ## ルール
