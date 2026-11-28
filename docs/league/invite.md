@@ -49,3 +49,24 @@ pnpm --filter @league/invite invite secret
 | 個人情報 | コードにも台帳にも、本名・学校名などを入れない運用にする |
 
 コードは「合言葉」と同じで、知っている人はそのユーザーとして参加できる。
+
+## 発行と失効
+
+発行・失効・一覧は、管理者の PC から、サーバーの管理 API（`/api/admin`、合言葉 `LEAGUE_ADMIN_TOKEN`）を使って行う。
+接続先は `--url` か環境変数 `LEAGUE_URL`、合言葉は環境変数 `LEAGUE_ADMIN_TOKEN` か `--token-file`。
+
+```bash
+# 一括発行: names.txt は 1 行 1 人のニックネーム (本名は入れない)。コードの一覧を codes.csv に保存する (Excel 用の BOM つき)
+pnpm --filter @league/invite invite remote issue --labels names.txt --group 講習会A --out codes.csv
+pnpm --filter @league/invite invite remote list                 # 発行したコードの一覧 (コードそのものは出ない)
+pnpm --filter @league/invite invite remote revoke --serial 1234 # 失効させる (そのコードのセッションも、すぐに使えなくなる)
+```
+
+- **ニックネームの検査**（`packages/invite/src/label.ts`）: 16 文字まで、文字・数字・「ー」「・」「_」「-」だけ。
+  URL・メールアドレス・電話番号のようなものと、NG ワード（Blockly CHaser の表 `apps/server/ng_words.json`。カタカナ・全角・半角カナ・記号をはさんだ書き方も同じとみなす）は通らない。
+  一覧の中の重複と、発行済み（失効していないもの）との重複も通らない（表記ゆれを同じとみなす）。
+  **1 人でも通らなければ、1 人も発行しない**（問題は行ごとに出る）。漢字だけの 2〜4 文字（本名かもしれない）は、発行して警告を出す。
+- **グループ**は名前で選ぶ。同じ名前（表記ゆれを同じとみなす）のグループがあれば、それに入れ、なければ作る。
+- **有効期限**: `--days N` か `--no-expiry`。省略すると、グループの既定の有効日数（新しいグループは、サーバーの `LEAGUE_CODE_DAYS`。既定 30 日）。
+  新しいグループの既定の有効日数は、そのグループを作った発行の日数になる。
+- コードは、発行のときの応答（と `--out` の CSV）にしか出ない。本人にだけ渡す。

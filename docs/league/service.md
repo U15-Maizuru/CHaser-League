@@ -1,0 +1,128 @@
+# Web サービスと試合の実行プログラム
+
+```
+Web サービス (apps/service。Render など)                Docker の使えるマシン (実行プログラム: apps/runner)
+ ├ Blockly CHaser (apps/server・apps/web)
+ │   画面・部屋・対戦・観戦・マップ                  ├ Web サービスに試合を取りに行く (https)
+ ├ /league/       リーグの画面 (apps/league-web)      ├ driver + Docker で2試合 (先手・後手を入れ替え)
+ ├ /api/league/*  ログイン・提出・ランキング・棋譜    └ 結果と記録を返す
+ ├ /api/runner/*  試合の受け渡し  ◀────────────────
+ └ /api/admin/*   招待コードの発行・失効・一覧  ◀── 管理者の PC (invite remote)
+```
+
+- 実行プログラムから Web サービスに取りに行くので、試合を動かすマシンは外からの接続を受けなくてよい。
+- 次の対戦は、実行プログラムが問い合わせたときに決める (`League.plan`。[scheduling.md](scheduling.md))。実行プログラムが止まっていても、試合はたまらない。
+- 同時に渡す試合は1つ。期限 (20分) までに結果が来なければ取り消し、実行環境の不具合として扱う
+  (レーティングは動かさず、League の待ち時間が伸びる)。
+- 受け取った記録は、Web サービスの審判で再生し直し、結果が合うときだけレーティングに入れる。
+  実行プログラムのバージョン違いや不具合で、間違った結果が入らないようにするため。
+- 他人の提出プログラムは、実行プログラムの Docker の中でだけ動かす (隔離の内容は [rules.md](rules.md))。
+
+## Web サービス (apps/service)
+
+```bash
+pnpm build                                # Blockly CHaser の画面と、リーグの画面をビルドする (scripts/build-web.mjs)
+pnpm start                                # 起動 (= pnpm --filter @league/service start。tsx で動く)
+pnpm --filter @league/service test        # 統合テスト (実行プログラムとつないで試合を通す)
+```
+
+| 環境変数 | 必須 | 内容 |
+|---|---|---|
+| `LEAGUE_INVITE_SECRET` | ○ | 招待コードの秘密鍵 ([invite.md](invite.md))。セッションの鍵もここから作る |
+| `LEAGUE_DATA_DIR` | | リーグのデータの保存先。既定は `./league-data`。Render では永続ディスクの場所 |
+| `LEAGUE_RUNNER_TOKEN` | | 実行プログラムの合言葉 (32文字以上)。ないと実行プログラムの API を開かない (試合が行われない) |
+| `LEAGUE_ADMIN_TOKEN` | | 管理 API (`/api/admin`) の合言葉 (32文字以上)。ないと管理 API を開かない (招待コードを発行できない)。実行プログラムの合言葉とは別の値にする |
+| `LEAGUE_CODE_DAYS` | | 新しいグループに一括発行するコードの、既定の有効日数 (既定 30、最大 3000) |
+| `LEAGUE_ACTIVE_DAYS` | | ログインも提出もない人を、対戦から外すまでの日数 (既定 30、最大 3650)。登録は残り、ログインか再提出で戻る |
+| `LEAGUE_LANGUAGES` | | 提出を受け付ける言語 (`javascript`, `python`)。既定は `javascript` |
+| `LEAGUE_WEB_DIST` | | リーグの画面のビルドの場所。既定は `apps/league-web/dist` |
+| `PORT` | | 既定 3000 |
+| `NODE_ENV=production` | | クッキーを https だけで送る |
+| `COMMON_KEY`・`WEB_DIST` など | | Blockly CHaser の設定 (`apps/server/src/config.ts`)。`COMMON_KEY` は既定値が公開リポジトリにあるので、本番では必ず設定する |
+
+### ファイルの構成 (apps/service/src)
+
+HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分けてある。
+
+| 中身 | 役目 |
+|---|---|
+| `core.ts` | `LeagueService`: リーグの状態 (League) と保存先を持つ窓口。提出の受け付け・順位表・対戦の記録と状況 |
+| `runner-queue.ts` | 試合の実行プログラムとのやりとり: 試合を渡す・結果を再生し直して確かめて反映する・期限切れを捨てる |
+| `server-ledger.ts` | 発行したコードの台帳: ログインのときのコードの確認・発行・失効・一覧 |
+| `codes.ts` | `CodeAdmin`: 管理者による一括発行 (ニックネームとグループ名の検査)・失効 |
+| `session.ts` | ログインのセッション (署名つきのクッキー) |
+| `store.ts` / `config.ts` / `errors.ts` | ファイルへの保存・環境変数の読み込み・利用者に見せてよい失敗 (`UserError`) |
+
+| HTTP | 役目 |
+|---|---|
+| `app.ts` | サーバーの組み立て (Blockly CHaser・リーグの画面と API) |
+| `routes-league.ts` / `routes-admin.ts` / `routes-runner.ts` | `/api/league` (画面)・`/api/admin` (管理者の CLI)・`/api/runner` (実行プログラム)。共通の部品は `http.ts` |
+
+テストは、`test-harness.ts` (共通の準備) を使う `service.test.ts` (ログイン・提出・試合の通し) と `codes.test.ts` (一括発行・失効)。
+
+## 画面
+
+| パス | 画面 | ビルドの場所 |
+|---|---|---|
+| `/` `/learn` `/create` … | Blockly CHaser の画面 (学ぶ・作る・戦う・マップ・設定) | `apps/web/dist` (Blockly CHaser のサーバーの部品が配信。`WEB_DIST` で変えられる) |
+| `/league/` | リーグの画面 (ログイン・マイページ・ランキング・対戦の記録) | `apps/league-web/dist` (`LEAGUE_WEB_DIST` で変えられる) |
+
+- リーグの画面は、Blockly CHaser の画面の部品を読み込んで使う (`@blockly-chaser-web/*` = `apps/web/src/*`):
+  デザイン (tokens.css など)、盤面 (`GameBoard`)、ブロックのファイルの変換 (`programFileToCode`、Blockly CHaser の主催者の画面と同じ)、
+  言葉の設定 (日本語 / にほんご。保存先は Blockly CHaser と共通)。
+- 提出は、「作る」で保存したブロックのファイル (.blch / .json / .xml) をそのまま選ぶ。画面の中で JavaScript にしてから送る。
+  .py と .js も選べる (受け付ける言語は `LEAGUE_LANGUAGES`)。
+- 対戦の記録は、審判の記録を画面の中で最初から再生し直して、盤面のコマにする (`apps/league-web/src/replay.ts`)。
+
+### API (画面から)
+ログインのあとは、署名つきのクッキー (`HttpOnly`、`SameSite=Lax`、7日。コードの期限が先ならそこまで) を使う。POST は JSON だけ。
+
+| | 内容 |
+|---|---|
+| `POST /api/league/login` `{code}` | 招待コードでログイン。IP ごとに 15 分 10 回まで |
+| `POST /api/league/logout` | |
+| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、ニックネーム (`nickname`。発行のときに決まったもの) |
+| `GET /api/league/me/entries/:id/source` | 自分が提出したプログラム |
+| `POST /api/league/submissions` `{language, source}` | 提出。30秒に1回・1日30回まで。**名前を送っても使わず、ニックネームが表示名になる** |
+| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`)。`userId` は返さない |
+| `GET /api/league/pairs?mine=1` | 最近の対戦 |
+| `GET /api/league/pairs/:id` | 2試合の記録 (棋譜)。Bot のログは本人のぶんだけ |
+| `GET /api/league/status` | 負荷の状況・実行プログラムの状態 (最後の問い合わせ・試合中か)・データの置き場の使用量 (`diskBytes`。永続ディスクが足りなくなる前に気づくための目安) |
+
+### API (管理者から)
+`Authorization: Bearer <LEAGUE_ADMIN_TOKEN>`。管理者の PC の CLI (`invite remote ...`、[invite.md](invite.md#発行と失効)) から使う。
+
+| | 内容 |
+|---|---|
+| `POST /api/admin/issue` `{labels, groupName, days?, noExpiry?}` | 一括発行 (最大 500 人)。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは名前で選び、なければ作る |
+| `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。コードそのものは含まない) |
+| `POST /api/admin/revoke` `{serial}` | コードを失効させる (そのセッションも、すぐに使えなくなる)。すでに失効済みなら 409 |
+
+### API (実行プログラムから)
+`Authorization: Bearer <LEAGUE_RUNNER_TOKEN>`。約束は `packages/runner-protocol`。
+
+| | 内容 |
+|---|---|
+| `POST /api/runner/claim` `{protocol, runnerId}` | 次の試合。ないときは `{job: null, retryAfterMs, reason}`。約束の版が違うと 409 |
+| `POST /api/runner/jobs/:id/report` | 2試合の結果と記録。実行できなかったときは `{ok: false, error}` |
+
+### 保存するもの (`LEAGUE_DATA_DIR`)
+`league.json` (League の状態)、`submissions/` (提出)、`pairs/` (棋譜、14日で消す)、
+`invite-ledger.json` (発行したコードの台帳。ニックネームとグループは入るが、コードは持たない)。
+
+**Render の無料枠では、これらはスピンダウンや再デプロイのたびに消える** (無料の Web サービスには永続ディスクがない)。
+永続ディスクの付く有料のインスタンスにして、`LEAGUE_DATA_DIR` をディスクの接続先にする ([deploy.md](deploy.md))。
+ディスク付きのサービスは、台数を増やせない。
+
+## 実行プログラム (apps/runner)
+
+```bash
+pnpm --filter @league/runner build-images   # Bot のイメージを作る (初回と、packages/driver の Dockerfile・py/ を変えたとき)
+pnpm --filter @league/runner start          # 起動
+```
+
+- 設定は `apps/runner/.env.example` を `.env` にコピーして書く (`LEAGUE_SERVICE_URL`・`LEAGUE_RUNNER_TOKEN`・`LEAGUE_RUNNER_ID`)。
+  環境変数で直接渡してもよい (環境変数が優先)。`LEAGUE_SERVICE_URL` は https だけ (localhost を除く。合言葉を送るため)。
+- Docker が動いていなければ起動しない。`LEAGUE_RUNNER_UNSAFE_LOCAL=1` で隔離なしにできるが、
+  自分のプログラムだけで試すときに限る。
+- Web サービスに届かないときは、待ち時間を伸ばしながら再試行する (合言葉の誤り・約束の版違いは、5 分おき)。
