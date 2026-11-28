@@ -1,5 +1,6 @@
 // HTTP の共通の部品 (ルーターで共有する)。
 
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { UserError } from './errors.js';
 
@@ -24,4 +25,15 @@ export function handle(fn: Handler): Handler {
 export function requireJson(req: Request, res: Response, next: NextFunction): void {
   if (!req.is('application/json')) return void res.status(415).json({ ok: false, error: 'JSON で送ってください' });
   next();
+}
+
+const digest = (v: string): Buffer => createHash('sha256').update(v).digest();
+
+/** 合言葉 (Authorization: Bearer ...) の確認。長さの違いで時間が変わらないよう、ハッシュどうしを比べる */
+export function bearer(token: string) {
+  const expected = digest(`Bearer ${token}`);
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!timingSafeEqual(digest(req.headers.authorization ?? ''), expected)) return void res.status(401).json({ ok: false });
+    next();
+  };
 }

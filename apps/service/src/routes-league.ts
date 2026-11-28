@@ -116,6 +116,23 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     res.json({ ok: true, ...service.ranking() });
   });
 
+  router.get('/pairs', auth, (req, res) => {
+    const s = me(res);
+    const mine = req.query.mine === '1' ? new Set(service.entriesOf(s.userId).map((e) => e.id)) : undefined;
+    const limit = Number(req.query.limit ?? 50);
+    res.json({ ok: true, pairs: service.recentPairs({ ...(mine ? { entryIds: mine } : {}), limit: Number.isFinite(limit) ? limit : 50 }) });
+  });
+
+  router.get('/pairs/:id', auth, (req, res) => {
+    const p = service.pairDetail(String(req.params.id), me(res).userId);
+    if (!p) return void res.status(404).json({ ok: false });
+    res.json({ ok: true, pair: p });
+  });
+
+  router.get('/status', auth, (_req, res) => {
+    res.json({ ok: true, ...service.status() });
+  });
+
   router.use((_req, res) => void res.status(404).json({ ok: false }));
   return router;
 }

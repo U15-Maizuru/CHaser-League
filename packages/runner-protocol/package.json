@@ -1,0 +1,23 @@
+{
+  "name": "@league/runner-protocol",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web サービスと試合の実行プログラムのあいだの約束 (試合の受け渡しと結果の形)",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@blockly-chaser/engine": "workspace:*",
+    "@league/driver": "workspace:*",
+    "@league/referee": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

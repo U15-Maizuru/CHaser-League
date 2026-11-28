@@ -2,6 +2,7 @@
 //
 //   league.json            League の状態 (参加者・レーティング・対戦の集計)
 //   submissions/<id>.json  提出されたプログラム
+//   pairs/<id>.json        1ペア (2試合) の記録とログ。League の保存期間を過ぎたら消す
 //   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
 //
 // 書き込みは、一時ファイルに書いてから置き換える (途中で止まっても、壊れたファイルが残らない)。
@@ -11,6 +12,7 @@ import path from 'node:path';
 import type { BotLanguage } from '@league/driver';
 import { loadLedger, saveLedger, type Ledger } from '@league/invite';
 import type { LeagueSnapshot } from '@league/league';
+import type { MatchRecord, MatchResult } from '@league/referee';
 
 export interface Submission {
   entryId: string;
@@ -21,13 +23,34 @@ export interface Submission {
   createdAt: number;
 }
 
+export interface StoredGame {
+  cool: string;
+  hot: string;
+  result: MatchResult;
+  record: MatchRecord;
+  durationMs: number;
+}
+
+export interface StoredPair {
+  id: string;
+  at: number;
+  a: string;
+  b: string;
+  names: Record<string, string>;
+  seed: number;
+  games: [StoredGame, StoredGame];
+  /** entryId → [1試合目のログ, 2試合目のログ]。本人にだけ見せる */
+  logs: Record<string, [string, string]>;
+}
+
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
-type Kind = 'submissions';
+type Kind = 'submissions' | 'pairs';
 
 export class FileStore {
   constructor(readonly dir: string) {
     fs.mkdirSync(path.join(dir, 'submissions'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'pairs'), { recursive: true });
   }
 
   private file(kind: Kind, id: string): string {
@@ -65,6 +88,43 @@ export class FileStore {
   submission(entryId: string): Submission | null {
     if (!SAFE_ID.test(entryId)) return null;
     return this.read<Submission>(this.file('submissions', entryId));
+  }
+
+  savePair(p: StoredPair): void {
+    this.write(this.file('pairs', p.id), p);
+  }
+
+  pair(id: string): StoredPair | null {
+    if (!SAFE_ID.test(id)) return null;
+    return this.read<StoredPair>(this.file('pairs', id));
+  }
+
+  /** before より前に書かれた棋譜を消す。消した数を返す */
+  prunePairs(before: number): number {
+    const dir = path.join(this.dir, 'pairs');
+    let removed = 0;
+    for (const name of fs.readdirSync(dir)) {
+      const file = path.join(dir, name);
+      if (fs.statSync(file).mtimeMs < before) {
+        fs.rmSync(file, { force: true });
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
+  /** データの置き場の使用量 (バイト)。ディスクが足りなくなる前に気づくための目安 */
+  usageBytes(): number {
+    const walk = (dir: string): number => {
+      let total = 0;
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, ent.name);
+        if (ent.isDirectory()) total += walk(p);
+        else if (ent.isFile()) total += fs.statSync(p).size;
+      }
+      return total;
+    };
+    return walk(this.dir);
   }
 
   /** 招待コードの台帳 (なければ、通し番号がランダムな位置から始まる空の台帳) */

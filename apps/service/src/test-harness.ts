@@ -1,16 +1,21 @@
-// 統合テストの共通の準備: 設定・時計・台帳・HTTP のクライアント。
+// 統合テストの共通の準備: 設定・時計・台帳・HTTP のクライアント・実行プログラム。
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { deriveCode, formatCode } from '@league/invite';
+import type { RunnerOptions } from '@league/runner';
+import { RUNNER_PROTOCOL, type ClaimResponse } from '@league/runner-protocol';
+import type { RunningService } from './app.js';
 import type { ServiceConfig } from './config.js';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../../packages/driver/fixtures');
 export const fixture = (name: string): string => fs.readFileSync(path.join(FIXTURES, name), 'utf8');
 
 export const SECRET = randomBytes(32).toString('base64');
+/** 実行プログラムの合言葉 */
+export const TOKEN = randomBytes(24).toString('hex');
 export const DAY_MS = 86_400_000;
 
 /** テストの時計 (ms)。clock.ms を書き換えて、時間を進める */
@@ -50,9 +55,13 @@ export function makeConfig(over: Partial<ServiceConfig> = {}): ServiceConfig {
     port: 0,
     dataDir,
     inviteSecret: SECRET,
+    runnerToken: TOKEN,
     languages: ['javascript'],
     secureCookies: false,
     sessionDays: 7,
+    leaseMs: 20 * 60_000,
+    turnTimeoutMs: 10_000,
+    thinkBudgetMs: 200_000,
     leagueWebDist: path.join(dataDir, 'no-web'),
     corsOrigin: undefined,
     league: {},
@@ -93,4 +102,40 @@ export class Client {
   login(serial: number) {
     return this.req('POST', '/api/league/login', { code: code(serial) });
   }
+}
+
+/** 実行プログラムの設定。テストの Bot は自分で書いたもの (driver の fixtures) だけなので、隔離なし (sandbox: 'none') で動かす */
+export const runnerOpts = (s: RunningService): RunnerOptions => ({
+  serviceUrl: `http://localhost:${s.port}`,
+  token: TOKEN,
+  runnerId: 'test-runner',
+  sandbox: 'none',
+  log: () => undefined,
+});
+
+/** 実行プログラムの代わりに、試合を直接問い合わせる */
+export async function claimRaw(s: RunningService, protocol: unknown = RUNNER_PROTOCOL) {
+  const res = await fetch(`http://localhost:${s.port}/api/runner/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ protocol, runnerId: 'raw' }),
+  });
+  const text = await res.text();
+  let json: ClaimResponse | null = null;
+  try {
+    json = JSON.parse(text) as ClaimResponse;
+  } catch {
+    json = null;
+  }
+  return { status: res.status, json };
+}
+
+/** 実行プログラムの代わりに、結果を直接送る */
+export async function reportRaw(s: RunningService, jobId: string, body: unknown) {
+  const res = await fetch(`http://localhost:${s.port}/api/runner/jobs/${jobId}/report`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, json: (await res.json()) as unknown };
 }

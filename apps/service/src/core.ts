@@ -1,12 +1,15 @@
 // リーグの中心の処理。HTTP には依存しない (routes-*.ts が HTTP とつなぐ)。
 //
-// LeagueService は、リーグの状態 (League) と、保存先 (FileStore) を持つ窓口。
-// ここには、提出の受け付けと順位表を置く。
+// LeagueService は、リーグの状態 (League) と、保存先 (FileStore) を持ち、次の部品をつなぐ窓口:
+//   RunnerQueue     試合の実行プログラムとのやりとり (試合を渡す・結果を確かめて反映する)        runner-queue.ts
+// ここには、提出の受け付け・順位表・対戦の記録と状況を置く。
 
 import { checkBotSource, type BotLanguage } from '@league/driver';
 import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
+import type { ClaimResponse } from '@league/runner-protocol';
 import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
+import { RunnerQueue } from './runner-queue.js';
 import type { FileStore, Submission } from './store.js';
 
 /** 提出の間隔と、1日の回数の上限 (1人あたり) */
@@ -27,7 +30,10 @@ export interface ServiceRanking {
 
 export class LeagueService {
   readonly league: League;
+  private readonly runner: RunnerQueue;
   private submits = new Map<string, number[]>();
+  private usage = 0;
+  private usageAt = -Infinity;
 
   constructor(
     private readonly store: FileStore,
@@ -36,6 +42,7 @@ export class LeagueService {
   ) {
     const snapshot = store.loadLeague();
     this.league = snapshot ? League.fromJSON(snapshot, config.league) : new League(config.league);
+    this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save() });
   }
 
   private save(): void {
@@ -125,6 +132,21 @@ export class LeagueService {
     return recent;
   }
 
+  // ---------------------------------------------------------------- 実行プログラム (RunnerQueue に任せる)
+
+  expireLease(): void {
+    this.runner.expireLease();
+  }
+
+  claim(protocol: unknown, runnerId: string): ClaimResponse {
+    return this.runner.claim(protocol, runnerId);
+  }
+
+  /** 実行プログラムからの結果。受け付けられないときは UserError */
+  report(jobId: string, body: unknown): void {
+    this.runner.report(jobId, body);
+  }
+
   // ---------------------------------------------------------------- 見る
 
   /** 順位表。userId は返さない */
@@ -132,5 +154,52 @@ export class LeagueService {
     const r = this.league.ranking(this.now());
     const strip = ({ userId: _userId, ...rest }: RankingResult['ranked'][number]): PublicRow => rest;
     return { ranked: r.ranked.map(strip), provisional: r.provisional.map(strip) };
+  }
+
+  // ---------------------------------------------------------------- 対戦の記録・状況
+
+  /** 最近のペア (新しい順)。entryIds を渡すと、その参加者のものだけ */
+  recentPairs(options: { entryIds?: ReadonlySet<string>; limit?: number } = {}) {
+    const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+    const ids = options.entryIds;
+    const name = (id: string) => this.league.entry(id)?.name ?? id;
+    return this.league
+      .allPairs()
+      .filter((p) => !ids || ids.has(p.a) || ids.has(p.b))
+      .slice(-limit)
+      .reverse()
+      .map((p) => ({
+        id: p.id,
+        at: p.at,
+        a: { id: p.a, name: name(p.a) },
+        b: { id: p.b, name: name(p.b) },
+        scoreA: p.scoreA,
+        games: p.games.map((g) => ({ cool: g.cool, hot: g.hot, winner: g.winner, reason: g.reason })),
+      }));
+  }
+
+  /** ペアの記録 (棋譜)。ログは、見ている人の参加者のぶんだけ入れる */
+  pairDetail(id: string, viewerUserId: string) {
+    const p = this.store.pair(id);
+    if (!p) return null;
+    const own = Object.fromEntries(Object.entries(p.logs).filter(([entryId]) => this.league.entry(entryId)?.userId === viewerUserId));
+    return { ...p, logs: own };
+  }
+
+  /** 状況: 対戦の負荷・実行プログラム・ディスクの使用量 */
+  status() {
+    const now = this.now();
+    // ディスクの使用量 (目安)。全ファイルを数えるので、1分は前の値を使う
+    if (now - this.usageAt >= 60_000) {
+      this.usageAt = now;
+      this.usage = this.store.usageBytes();
+    }
+    return {
+      now,
+      diskBytes: this.usage,
+      load: this.league.loadStatus(now),
+      ...this.runner.state(),
+      languages: this.config.languages,
+    };
   }
 }

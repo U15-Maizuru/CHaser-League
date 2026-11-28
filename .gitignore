@@ -3,6 +3,10 @@ dist/
 release/
 .DS_Store
 *.log
+.env
+.env.*
+!.env.example
+league-data/
 playwright-report/
 test-results/
 test-results/

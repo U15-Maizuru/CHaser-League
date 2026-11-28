@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Web サービスの本体。Blockly CHaser (部屋・対戦・観戦・画面) を組み込み、リーグの API を足す",
+  "description": "Web サービスの本体。Blockly CHaser (部屋・対戦・観戦・画面) を組み込み、リーグの API と、試合の実行プログラムへの受け渡しを足す",
   "main": "./src/app.ts",
   "types": "./src/app.ts",
   "scripts": {
@@ -17,6 +17,8 @@
     "@league/driver": "workspace:*",
     "@league/invite": "workspace:*",
     "@league/league": "workspace:*",
+    "@league/referee": "workspace:*",
+    "@league/runner-protocol": "workspace:*",
     "express": "^5.1.0",
     "express-rate-limit": "^8.0.0",
     "helmet": "^8.0.0",
@@ -24,6 +26,7 @@
     "tsx": "^4.19.0"
   },
   "devDependencies": {
+    "@league/runner": "workspace:*",
     "@types/express": "^5.0.0",
     "@types/node": "^22.0.0",
     "socket.io-client": "^4.8.1",

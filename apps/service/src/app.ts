@@ -1,5 +1,8 @@
 // Web サービスを起動する。Blockly CHaser (部屋・対戦・観戦・マップ・画面の配信) を同じ http サーバーに取り付け、
 // その前にリーグの API を置く。
+//
+//   /api/league/*  画面から使う。ログイン (招待コード) のあとは、署名つきクッキーのセッション   routes-league.ts
+//   /api/runner/*  試合の実行プログラムから使う。合言葉 (Authorization: Bearer ...) が要る     routes-runner.ts
 
 import http from 'node:http';
 import express from 'express';
@@ -9,6 +12,7 @@ import { attachGameServer, listen, type Catalog, type GameServer } from '@blockl
 import type { ServiceConfig } from './config.js';
 import { LeagueService } from './core.js';
 import { leagueRouter } from './routes-league.js';
+import { runnerRouter } from './routes-runner.js';
 import { ServerLedger } from './server-ledger.js';
 import { SessionSigner } from './session.js';
 import { FileStore } from './store.js';
@@ -49,9 +53,14 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.use('/api', helmet({ contentSecurityPolicy: false }));
   app.get('/healthz', (_req, res) => void res.json({ ok: true }));
   app.use('/api/league', leagueRouter({ service, ledger, signer, config, now, loginLimit: options.loginLimit ?? 10 }));
+  if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
   app.use(game.handler);
 
   const port = await listen(httpServer, config.port);
+
+  // 実行プログラムが止まって試合を返さないとき、次の問い合わせを待たずに期限切れにする
+  const leaseTimer = setInterval(() => service.expireLease(), 30_000);
+  leaseTimer.unref();
 
   return {
     httpServer,
@@ -61,6 +70,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     ledger,
     port,
     close: async () => {
+      clearInterval(leaseTimer);
       await game.close();
       httpServer.closeAllConnections?.();
     },

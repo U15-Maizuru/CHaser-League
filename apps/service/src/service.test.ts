@@ -1,9 +1,10 @@
-// Web サービスの統合テスト。実際に http で起動して確かめる。
+// Web サービスの統合テスト。実際に http で起動し、実行プログラム (@league/runner) とつないで試合を通す。
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { runJob, runOnce } from '@league/runner';
 import { startService, type RunningService } from './app.js';
 import type { ServiceConfig } from './config.js';
-import { Client, code, fixture, makeConfig, now, seedLedger } from './test-harness.js';
+import { Client, claimRaw, clock, code, fixture, makeConfig, now, reportRaw, runnerOpts, seedLedger } from './test-harness.js';
 
 describe('Web サービス', () => {
   let s: RunningService;
@@ -101,19 +102,109 @@ describe('Web サービス', () => {
     expect((await hana.req('GET', `/api/league/me/entries/${entryId}/source`)).status).toBe(404);
   });
 
-  it('試合がまだないので、ランキングは空', async () => {
+  it('試合がまだないので、ランキングは空。参加者が1人のあいだは、試合をしない', async () => {
     const c = client();
     await c.login(101);
     expect((await c.req('GET', '/api/league/ranking')).json).toMatchObject({ ranked: [], provisional: [] });
+    expect((await claimRaw(s)).json).toMatchObject({ job: null, reason: 'no-entries' });
   });
 
-  it('再起動しても、提出が残る', async () => {
+  it('実行プログラムの API は、合言葉がないと使えない。約束の版が違うと試合を渡さない', async () => {
+    const post = (headers: Record<string, string>) =>
+      fetch(`${base}/api/runner/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: '{}' });
+    expect((await post({})).status).toBe(401);
+    expect((await post({ Authorization: 'Bearer x' })).status).toBe(401);
+    expect((await claimRaw(s, 999)).status).toBe(409);
+  });
+
+  it('2人そろうと、実行プログラムが試合をして、結果がレーティングと棋譜に入る', async () => {
+    const taro = client();
+    await taro.login(101);
+    const hana = client();
+    await hana.login(202);
+    expect((await hana.req('POST', '/api/league/submissions', { language: 'javascript', source: fixture('blockly_random.js') })).status).toBe(201);
+
+    const r = await runOnce(runnerOpts(s));
+    expect(r.ran).not.toBeNull();
+
+    const me = await taro.req('GET', '/api/league/me');
+    expect(me.json.entries[0].games).toBe(2);
+    expect(me.json.entries[0].rd).toBeLessThan(350);
+
+    // 配置試合に届いていないので、まだ暫定
+    const ranking = await taro.req('GET', '/api/league/ranking');
+    expect(ranking.json.provisional.map((x: { name: string }) => x.name).sort()).toEqual(['たろう', 'はな']);
+    expect(ranking.json.provisional[0]).not.toHaveProperty('userId');
+
+    const pairs = await taro.req('GET', '/api/league/pairs?mine=1');
+    expect(pairs.json.pairs).toHaveLength(1);
+    // どちらも普通に動くプログラムなので、反則・時間切れ・異常終了で決着していない
+    for (const g of pairs.json.pairs[0].games) expect(['violation', 'timeout', 'crash']).not.toContain(g.reason);
+    const detail = await taro.req('GET', `/api/league/pairs/${pairs.json.pairs[0].id}`);
+    expect(detail.json.pair.games).toHaveLength(2);
+    expect(detail.json.pair.games[0].record.entries.length).toBeGreaterThan(0);
+    // ログは自分の参加者のぶんだけ
+    expect(Object.keys(detail.json.pair.logs)).toEqual([me.json.entries[0].id]);
+
+    const status = await taro.req('GET', '/api/league/status');
+    expect(status.json).toMatchObject({ inFlight: null, runner: { runnerId: 'test-runner' }, languages: ['javascript'] });
+    expect(status.json.diskBytes).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('記録と合わない結果 (勝ち負けの書き換え) は受け付けず、レーティングに入れない', async () => {
+    clock.ms += 10 * 60_000;
+    const job = (await claimRaw(s)).json!.job;
+    expect(job).not.toBeNull();
+    const report = await runJob(job!, runnerOpts(s));
+    if (!report.ok) throw new Error(report.error);
+    const g = report.games[0];
+    g.result = { ...g.result, winner: g.result.winner === 'cool' ? 'hot' : 'cool', reason: 'score' };
+    const before = s.service.league.allPairs().length;
+    expect((await reportRaw(s, job!.jobId, report)).status).toBe(400);
+    expect(s.service.league.allPairs().length).toBe(before);
+    // 実行環境の不具合として扱い、しばらく試合を止める
+    expect((await claimRaw(s)).json).toMatchObject({ job: null, reason: 'backoff' });
+  }, 60_000);
+
+  it('実行プログラムが期限までに返さないと取り消し、あとから届いた結果は受け付けない', async () => {
+    clock.ms += 10 * 60_000; // 前のテストの待ち時間を過ぎる
+    const job = (await claimRaw(s)).json!.job!;
+    expect(job).not.toBeNull();
+    expect((await claimRaw(s)).json).toMatchObject({ job: null, reason: 'busy' });
+    clock.ms += config.leaseMs + 1;
+    expect((await claimRaw(s)).json).toMatchObject({ job: null, reason: 'backoff' });
+    expect((await reportRaw(s, job.jobId, { ok: false, error: 'late' })).status).toBe(409);
+  });
+
+  it('再起動しても、提出とレーティングと棋譜が残る', async () => {
+    const before = s.service.league.toJSON();
     await s.close();
     s = await startService(config, { now });
     base = `http://localhost:${s.port}`;
     const c = client();
     await c.login(101);
-    expect((await c.req('GET', '/api/league/me')).json.entries).toHaveLength(1);
+    const me = await c.req('GET', '/api/league/me');
+    expect(me.json.entries).toHaveLength(1);
+    expect(me.json.entries[0].games).toBe(2);
+    // ログインで「最後に来た時刻」は変わるので、レーティングと成績を比べる
+    const pick = (es: typeof before.entries) => es.map(({ id, rating, rd, games, wins, draws, losses, status }) => ({ id, rating, rd, games, wins, draws, losses, status }));
+    expect(pick(s.service.league.toJSON().entries)).toEqual(pick(before.entries));
+    const pairs = await c.req('GET', '/api/league/pairs');
+    expect(pairs.json.pairs).toHaveLength(1);
+    expect((await c.req('GET', `/api/league/pairs/${pairs.json.pairs[0].id}`)).status).toBe(200);
+  });
+});
+
+describe('実行プログラムの合言葉', () => {
+  it('合言葉を設定しなければ、実行プログラムの API を開かない', async () => {
+    const s = await startService(makeConfig({ runnerToken: null }), { now });
+    try {
+      const r = await claimRaw(s);
+      expect(r.status).toBe(404);
+      expect(r.json).not.toHaveProperty('job');
+    } finally {
+      await s.close();
+    }
   });
 });
 

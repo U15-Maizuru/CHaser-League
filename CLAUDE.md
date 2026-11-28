@@ -18,7 +18,9 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `packages/driver` — 提出された Bot を書き換えずに動かし、審判とつないで 1 試合を進める
 - `packages/league` — 対戦スケジュール (負荷の制御) と Glicko のランキング。保存先にも実行環境にも依存しない
 - `packages/invite` — 招待コード (秘密鍵と通し番号から作る 10 文字) と、発行の台帳・CLI
-- `apps/service` — Web サービス。Blockly CHaser を同じ http サーバーに取り付け、リーグの API (`/api/league`) を足す
+- `packages/runner-protocol` — Web サービスと試合の実行プログラムのあいだの約束 (試合の受け渡しと結果の形)
+- `apps/service` — Web サービス。Blockly CHaser を同じ http サーバーに取り付け、リーグの API (`/api/league`) と、実行プログラムへの試合の受け渡し (`/api/runner`) を足す
+- `apps/runner` — 試合の実行プログラム。Docker の使えるマシンで動き、Web サービスから試合を取りに行って、結果を返す
 - `docs/league` — リーグの仕様と運用
 
 ## ルール
