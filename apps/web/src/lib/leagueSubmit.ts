@@ -1,0 +1,99 @@
+// 「作る」の画面から、リーグ (CHaser League) にプログラムを出すための通信と判定。
+// リーグの Web サービスに組み込んだときだけ使う (VITE_LEAGUE_URL があるビルド。lib/league.ts)。
+//
+// 認証は、リーグのログインで発行される署名つきクッキー (path=/、SameSite=Lax) をそのまま使う。
+// この画面とリーグは同じサービス (同じオリジン) から配信されるので、fetch に自動で付く。トークンの受け渡しは要らない。
+// 使う API (apps/service/src/routes-league.ts):
+//   GET  /api/league/me           ログイン必要 (未ログインは 401)
+//   POST /api/league/login        { code } → クッキーが付く
+//   POST /api/league/submissions  { language, source }
+
+import { t } from '../i18n';
+
+const API = '/api/league';
+
+/** リーグが返す失敗。status: HTTP の状態 (サーバーにつながらなかったときは 0) */
+export class LeagueError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export interface LeagueEntry {
+  id: string;
+  name: string;
+  rating: number;
+  games: number;
+  createdAt: number;
+}
+
+export interface LeagueMe {
+  userId: string;
+  /** 招待コードの発行のときに、管理者が決めたニックネーム。ランキングに出る名前 */
+  nickname: string;
+  /** リーグが受け付けている言語 */
+  languages: string[];
+  entries: LeagueEntry[];
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, {
+      method,
+      credentials: 'same-origin',
+      ...(body !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    throw new LeagueError(t('サーバーにつながりませんでした'), 0);
+  }
+  type Body = { ok?: boolean; error?: string } & Record<string, unknown>;
+  let json: Body | null = null;
+  try {
+    json = (await res.json()) as Body;
+  } catch {
+    /* 本文が JSON でないとき */
+  }
+  if (!res.ok) throw new LeagueError(json?.error ?? t('リーグに出せませんでした'), res.status);
+  return json as T;
+}
+
+export const league = {
+  /** ログインしていなければ null */
+  async me(): Promise<LeagueMe | null> {
+    try {
+      return await call<LeagueMe>('GET', '/me');
+    } catch (e) {
+      if (e instanceof LeagueError && e.status === 401) return null;
+      throw e;
+    }
+  },
+
+  /** 招待コードでログインする。失敗は LeagueError (メッセージは、そのまま見せてよい文) */
+  async login(code: string): Promise<void> {
+    await call('POST', '/login', { code });
+  },
+
+  /** ブロックから作った JavaScript を出す。新しく出すと、前の提出と入れ替わる (レーティングは引き継がれる) */
+  async submit(source: string): Promise<{ entry: LeagueEntry }> {
+    return await call<{ entry: LeagueEntry }>('POST', '/submissions', { language: 'javascript', source });
+  },
+};
+
+export type Readiness = { ok: true } | { ok: false; reason: string };
+
+/** 出せる状態か。出せないときは、その理由 (そのまま見せてよい文) */
+export function checkReady(me: LeagueMe, code: string): Readiness {
+  if (code.trim() === '') return { ok: false, reason: t('ブロックがありません。「CHaser に参加する」ブロックから作ってみよう。') };
+  if (!me.languages.includes('javascript')) {
+    return { ok: false, reason: t('いまのリーグは、ブロックのプログラムを受け付けていません。') };
+  }
+  return { ok: true };
+}
+
+/** いちばん新しい提出 (まだなければ null) */
+export function latestEntry(me: LeagueMe): LeagueEntry | null {
+  return me.entries.reduce<LeagueEntry | null>((best, e) => (best === null || e.createdAt > best.createdAt ? e : best), null);
+}

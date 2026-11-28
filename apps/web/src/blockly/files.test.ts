@@ -1,7 +1,8 @@
 // 保存データの互換: 旧版が作った形式 (.blch / .json / .xml / localStorage の文字列) を読み込めること。
 import * as Blockly from 'blockly/core';
 import { describe, expect, it } from 'vitest';
-import { exportBlch, importProgramFile, LoadError, loadProgramText } from './files';
+import { unzipSync } from 'fflate';
+import { BLCH_API_VERSION, exportBlch, importProgramFile, LoadError, loadProgramText } from './files';
 import { initBlockly } from './setup';
 
 // 旧版が保存する形式のプログラム (type 名とフィールド名は旧版と同じ)
@@ -44,11 +45,23 @@ describe('保存データの互換 (プログラム)', () => {
   it('.blch (ZIP: program.json + info.json) を書き出して、読み込み直せる', async () => {
     const a = workspace();
     Blockly.serialization.workspaces.load(LEGACY_JSON, a);
-    const zip = exportBlch(a);
+    const zip = await exportBlch(a);
 
     const b = workspace();
     await importProgramFile(new File([zip as BlobPart], 'p.blch'), b);
     expect(Blockly.serialization.workspaces.save(b)).toEqual(Blockly.serialization.workspaces.save(a));
+  });
+
+  it('保存した .blch には、実行用の program.js・見る用の program.py・実行 API の版が入る (docs/blch-format.md)', async () => {
+    const a = workspace();
+    Blockly.serialization.workspaces.load(LEGACY_JSON, a);
+    const files = unzipSync(await exportBlch(a, 'たろう'));
+    const text = (name: string): string => new TextDecoder().decode(files[name]);
+    expect(Object.keys(files).sort()).toEqual(['info.json', 'program.js', 'program.json', 'program.py']);
+    expect(text('program.js')).toContain('move_player("top")');
+    expect(text('program.js')).not.toContain('highlightBlock');
+    expect(text('program.py')).toContain('player.walk(Up)');
+    expect(JSON.parse(text('info.json'))).toMatchObject({ apiVersion: BLCH_API_VERSION, name: 'たろう' });
   });
 
   it('.xml (旧い Blockly の XML) を読み込める', async () => {

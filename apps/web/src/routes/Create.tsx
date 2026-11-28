@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ModeTabs } from '../components/ModeTabs';
 import type { Socket } from 'socket.io-client';
@@ -17,6 +17,10 @@ import * as Blockly from 'blockly/core';
 import './Create.css';
 import { t, tf } from '../i18n';
 
+// 「リーグに出す」は、リーグに組み込んだビルド (VITE_LEAGUE_URL あり) だけ。条件をここに直接書くので、
+// ないビルド (デスクトップ版・単体) では、この行ごと取り除かれ、ダイアログの部品も、通信の部品も、入らない
+const LeagueSubmitDialog = import.meta.env.VITE_LEAGUE_URL ? lazy(() => import('../components/LeagueSubmitDialog')) : null;
+
 const RESULT_TEXT: Record<string, string> = { cool: t("COOL の勝ち"), hot: t("HOT の勝ち"), draw: t("引き分け") };
 
 export function Create() {
@@ -31,6 +35,7 @@ export function Create() {
   const [running, setRunning] = useState(false);
   const [output, setOutput] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [leagueOpen, setLeagueOpen] = useState(false);
   const runnerRef = useRef<ProgramRunner | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const outputRef = useRef<HTMLPreElement>(null);
@@ -138,7 +143,7 @@ export function Create() {
   const save = useCallback(() => {
     if (!workspace) return;
     const name = window.prompt(t("ファイル名を入力してください"), 'program');
-    if (name) downloadBlob(exportBlch(workspace), `${name}.blch`, 'application/zip');
+    if (name) void exportBlch(workspace, name).then((zip) => downloadBlob(zip, `${name}.blch`, 'application/zip'));
   }, [workspace]);
 
   const load = useCallback(
@@ -209,11 +214,22 @@ export function Create() {
             <button className="btn" onClick={clear} disabled={!workspace || running}>
               {t("全部消す")}
             </button>
+            {LeagueSubmitDialog && (
+              <button className="btn" onClick={() => setLeagueOpen(true)} disabled={!workspace || running}>
+                {t("リーグに出す")}
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       {pythonCode !== null && <PythonPreview code={pythonCode} onClose={() => setPythonCode(null)} />}
+
+      {LeagueSubmitDialog && leagueOpen && workspace && (
+        <Suspense fallback={null}>
+          <LeagueSubmitDialog workspace={workspace} autoSave={settings.autoSave} onClose={() => setLeagueOpen(false)} />
+        </Suspense>
+      )}
 
       {notice && (
         <div className="notice" role="alert">

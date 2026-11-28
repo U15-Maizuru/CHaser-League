@@ -1,0 +1,328 @@
+// 「作る」の画面から、ブロックのプログラムをリーグ (CHaser League) に出すダイアログ。
+// リーグに組み込んだビルドだけで読み込む (routes/Create.tsx が、VITE_LEAGUE_URL のあるときだけ import する。デスクトップ版には入らない)。
+//
+// 流れ: 確かめる (ログイン済みか)
+//   → 未ログイン: 招待コードを入れてログイン (ここで済む)。コードがない人には、管理者からもらうことと、ブロックの保存を案内する
+//   → ログイン済み: 「〇〇 さんとして出します」を見せて、出す。ログインしただけでは、出さない
+//
+// プログラムを失わないために、開いた時点で、いまのブロックを「前回実行したプログラム」の場所に保存する (自動保存が入っているとき)。
+// コードをもらうまでのあいだに、タブを閉じたり、ブラウザに破棄されたり、同じ窓でリーグが開いたりしても、「作る」を開き直せば戻る。
+
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import * as Blockly from 'blockly/core';
+import { downloadBlob, exportBlch } from '../blockly/files';
+import { generateDisplayCode } from '../blockly/setup';
+import { t, tf } from '../i18n';
+import { LEAGUE_URL } from '../lib/league';
+import { checkReady, latestEntry, league, LeagueError, type LeagueMe } from '../lib/leagueSubmit';
+import { readLastRun, writeLastRun } from '../lib/settings';
+import { Modal } from './Modal';
+import './LeagueSubmitDialog.css';
+
+type Stage =
+  | { k: 'checking' }
+  | { k: 'login' }
+  | { k: 'ready'; me: LeagueMe }
+  | { k: 'sending'; me: LeagueMe }
+  | { k: 'blocked'; reason: string; link: boolean }
+  | { k: 'done' }
+  | { k: 'failed'; message: string };
+
+/** コードを間違えたとき、ヒントを出すまでの回数 */
+const HINT_AFTER = 3;
+
+interface Props {
+  workspace: Blockly.WorkspaceSvg;
+  /** 設定の「自動保存」。入っているときだけ、開き直したときに、前回のプログラムが戻る */
+  autoSave: boolean;
+  onClose(): void;
+}
+
+export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Props) {
+  const [stage, setStage] = useState<Stage>({ k: 'checking' });
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failures, setFailures] = useState(0);
+  /** ログインの画面で、招待コードを持っているか (ask: まだ聞いていない)。持っていない人に、入力欄を見せないため */
+  const [hasCode, setHasCode] = useState<'ask' | 'yes' | 'no'>('ask');
+  /** ブロックを、このブラウザに保存できたか (開き直したときに戻せるか) */
+  const [draftSaved, setDraftSaved] = useState(false);
+  // 開いているあいだ、ブロックは動かせない (ダイアログが前にある)。開いた時点の JavaScript とブロックの数を使う
+  const source = useRef('');
+  const blocks = useRef(0);
+
+  const enter = useCallback((me: LeagueMe): void => {
+    const r = checkReady(me, source.current);
+    setStage(r.ok ? { k: 'ready', me } : { k: 'blocked', reason: r.reason, link: true });
+  }, []);
+
+  const check = useCallback(async (): Promise<void> => {
+    setStage({ k: 'checking' });
+    setError(null);
+    try {
+      const me = await league.me();
+      if (me) return enter(me);
+      setStage({ k: 'login' });
+    } catch (e) {
+      setStage({ k: 'failed', message: e instanceof Error ? e.message : String(e) });
+    }
+  }, [enter]);
+
+  useEffect(() => {
+    source.current = generateDisplayCode(workspace);
+    blocks.current = workspace.getAllBlocks(false).length;
+    // いまのブロックを保存する (コードをもらうまでのあいだなどに、画面が失われても戻せるように)。読み戻して、保存できたか確かめる
+    if (autoSave) {
+      const text = JSON.stringify(Blockly.serialization.workspaces.save(workspace));
+      writeLastRun(text);
+      setDraftSaved(readLastRun() === text);
+    }
+    if (source.current.trim() === '') {
+      // ブロックがなければ、ログインを求める前に伝える
+      setStage({ k: 'blocked', reason: t('ブロックがありません。「CHaser に参加する」ブロックから作ってみよう。'), link: false });
+      return;
+    }
+    void check();
+  }, [workspace, autoSave, check]);
+
+  const close = useCallback(() => {
+    if (stage.k !== 'sending') onClose();
+  }, [stage.k, onClose]);
+
+  const login = async (e: FormEvent): Promise<void> => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await league.login(code);
+      const me = await league.me();
+      if (!me) throw new LeagueError(t('ログインできませんでした。もう一度ためしてください。'), 401);
+      setCode(''); // 招待コードは、画面に残さない
+      enter(me);
+    } catch (err) {
+      if (err instanceof LeagueError && err.status === 401) setFailures((n) => n + 1);
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = async (me: LeagueMe): Promise<void> => {
+    setStage({ k: 'sending', me });
+    setError(null);
+    try {
+      await league.submit(source.current);
+      setStage({ k: 'done' });
+    } catch (err) {
+      if (err instanceof LeagueError && err.status === 401) {
+        // ログインの期限が切れた
+        setHasCode('yes');
+        setStage({ k: 'login' });
+        setError(t('ログインの期限が切れました。もう一度ログインしてください。'));
+        return;
+      }
+      setStage({ k: 'ready', me });
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const saveFile = (): void => {
+    const name = window.prompt(t('ファイル名を入力してください'), 'program');
+    if (name) void exportBlch(workspace, name).then((zip) => downloadBlob(zip, `${name}.blch`, 'application/zip'));
+  };
+
+  const leagueUrl = LEAGUE_URL ?? '/league';
+
+  // ---- 本文と、下のボタン (状態ごと)
+  let body: ReactNode;
+  let actions: ReactNode = (
+    <button className="btn" onClick={close}>
+      {t('やめる')}
+    </button>
+  );
+
+  switch (stage.k) {
+    case 'checking':
+      body = <p>{t('確かめています…')}</p>;
+      break;
+
+    case 'login': {
+      const saveBlock = (
+        <>
+          <p>{t('あとで出すときは、先に保存しておこう。招待コードをもらったら、保存したファイルを「読み込み」で開いて、もういちど「リーグに出す」を押そう。')}</p>
+          <p className="league-dialog__sub">
+            {draftSaved
+              ? t('ブロックは、このブラウザにも保存しました。ページを開き直しても、もどります。')
+              : autoSave
+                ? t('このブラウザには保存できませんでした。ファイルに保存してね。')
+                : t('自動の保存は、オフです。ファイルに保存してね。')}
+          </p>
+          <button className="btn" onClick={saveFile}>
+            {t('ブロックを保存する')}
+          </button>
+        </>
+      );
+      body = (
+        <>
+          <p>{t('作ったプログラムを出すと、ほかの人のプログラムと自動で対戦して、ランキングが出ます。')}</p>
+          <p>
+            <strong>{t('まず、リーグにログインしてください。')}</strong>
+          </p>
+          {hasCode === 'ask' ? (
+            <div className="league-dialog__form">
+              <button className="btn btn--primary btn--big" onClick={() => setHasCode('yes')}>
+                {t('招待コードを持っている')}
+              </button>
+              <button className="btn btn--big" onClick={() => setHasCode('no')}>
+                {t('招待コードを持っていない')}
+              </button>
+            </div>
+          ) : null}
+          {hasCode === 'yes' ? (
+            <>
+              <form className="league-dialog__form" onSubmit={(e) => void login(e)}>
+                <label className="league-dialog__field">
+                  <span>{t('招待コード')}</span>
+                  <input
+                    className="input league-dialog__code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="XXXXX-XXXXX"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    inputMode="text"
+                    maxLength={40}
+                    autoFocus
+                  />
+                </label>
+                {error && (
+                  <p className="notice" role="alert">
+                    {error}
+                  </p>
+                )}
+                {failures >= HINT_AFTER && <p className="league-dialog__sub">{t('コードは 10 文字です。0 とオー、1 とアイは、まちがえても大丈夫です。')}</p>}
+                <button className="btn btn--primary btn--big" type="submit" disabled={busy || code.trim() === ''}>
+                  {busy ? t('ログインしています…') : t('ログインする')}
+                </button>
+              </form>
+              <p className="league-dialog__sub">{t('招待コードは、ほかの人に教えないでください。')}</p>
+              <p>
+                <button className="btn" onClick={() => setHasCode('no')}>
+                  {t('招待コードを持っていないとき')}
+                </button>
+              </p>
+            </>
+          ) : null}
+          {hasCode === 'no' ? (
+            <>
+              <p>{t('招待コードは、管理者からもらいます。持っていないときは、管理者に聞いてください。')}</p>
+              {saveBlock}
+              <p>
+                <button className="btn" onClick={() => setHasCode('yes')}>
+                  {t('招待コードを入力する')}
+                </button>
+              </p>
+            </>
+          ) : null}
+        </>
+      );
+      break;
+    }
+
+    case 'ready':
+    case 'sending': {
+      const me = stage.me;
+      const latest = latestEntry(me);
+      const sending = stage.k === 'sending';
+      body = (
+        <>
+          <p>
+            <strong>{tf('{name} さんとして出します。', { name: me.nickname })}</strong>
+          </p>
+          <p>{tf('ブロック {n} 個', { n: blocks.current })}</p>
+          <p>
+            {latest
+              ? tf('いまの提出 (レーティング {rating}・{games} 試合) と入れ替わります。レーティングは引き継ぎます。', { rating: Math.round(latest.rating), games: latest.games })
+              : t('はじめての提出です。')}
+          </p>
+          {error && (
+            <p className="notice" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      );
+      actions = (
+        <>
+          <button className="btn btn--primary" onClick={() => void send(me)} disabled={sending}>
+            {sending ? t('出しています…') : t('出す')}
+          </button>
+          <button className="btn" onClick={close} disabled={sending}>
+            {t('やめる')}
+          </button>
+        </>
+      );
+      break;
+    }
+
+    case 'blocked':
+      body = (
+        <>
+          <p className="notice" role="alert">
+            {stage.reason}
+          </p>
+          {stage.link && (
+            <a className="btn" href={leagueUrl} target="_blank" rel="noopener noreferrer">
+              {t('リーグの画面をひらく')}
+            </a>
+          )}
+        </>
+      );
+      break;
+
+    case 'done':
+      body = (
+        <>
+          <p>
+            <strong>{t('出しました。')}</strong>
+          </p>
+          <p>{t('対戦は、自動で行われます。結果は、リーグの画面で見られます。')}</p>
+          <a className="btn btn--primary" href={leagueUrl} target="_blank" rel="noopener noreferrer">
+            {t('リーグで見る')}
+          </a>
+        </>
+      );
+      actions = (
+        <button className="btn" onClick={close}>
+          {t('閉じる')}
+        </button>
+      );
+      break;
+
+    case 'failed':
+      body = (
+        <p className="notice" role="alert">
+          {stage.message}
+        </p>
+      );
+      actions = (
+        <>
+          <button className="btn btn--primary" onClick={() => void check()}>
+            {t('もういちど確かめる')}
+          </button>
+          <button className="btn" onClick={close}>
+            {t('やめる')}
+          </button>
+        </>
+      );
+      break;
+  }
+
+  return (
+    <Modal title={t('リーグに出す')} onClose={close} actions={actions}>
+      <div className="league-dialog">{body}</div>
+    </Modal>
+  );
+}
