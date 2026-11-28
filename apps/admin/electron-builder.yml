@@ -1,0 +1,14 @@
+appId: League.Admin
+productName: CHaser League Admin
+directories:
+  output: release
+  buildResources: build
+# メインとプリロードは、依存ごと 1 つのファイルにまとめてある (build.mjs)。node_modules は同梱しない
+files:
+  - dist/**
+  - package.json
+win:
+  icon: build/icon.png
+  target:
+    - target: portable
+      arch: [x64]
