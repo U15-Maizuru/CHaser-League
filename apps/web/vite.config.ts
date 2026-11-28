@@ -7,12 +7,16 @@ import { pwa } from './pwa';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// 手元用の追加ヘッダ: local-head.html があれば、index.html の <head> の末尾に差し込む (Git には入れない。無ければ何もしない)
+// 手元用の追加ヘッダ: local-head.html (無ければ環境変数 LOCAL_HEAD_HTML) があれば、index.html の <head> の末尾に差し込む (Git には入れない。どちらも無ければ何もしない)
 function localHead(): Plugin {
   const file = path.join(here, 'local-head.html');
   return {
     name: 'local-head',
-    transformIndexHtml: () => (fs.existsSync(file) ? [{ tag: 'head', injectTo: 'head', children: fs.readFileSync(file, 'utf8') }] : []),
+    transformIndexHtml: () => {
+      // ファイルが優先。無ければ環境変数 LOCAL_HEAD_HTML (ビルドする場所で、ファイルを置けないとき用)
+      const html = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : (process.env.LOCAL_HEAD_HTML ?? '');
+      return html.trim() ? [{ tag: 'head', injectTo: 'head', children: html }] : [];
+    },
   };
 }
 
