@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'" />
+<title>CHaser League 常設 PC</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<main>
+  <h1>CHaser League 常設 PC</h1>
+  <p class="lead">このアプリを開いたままにしなくても、トレイ (画面の右下) で動き続けます。ウィンドウを閉じても、止まりません。</p>
+
+  <section class="card">
+    <h2>サーバー</h2>
+    <label>Web サービスの URL
+      <input id="url" type="url" placeholder="https://xxxx.onrender.com" autocomplete="off" spellcheck="false" />
+    </label>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <h2>保守プログラム</h2>
+      <span id="watcher-badge" class="badge">-</span>
+    </div>
+    <p class="note">バックアップ・自動復元・状態の報告。管理アプリの「ホーム」と「サーバー」→「データ」に出ます。</p>
+    <label class="check"><input id="watcher-on" type="checkbox" /> 動かす</label>
+    <label>管理 API の合言葉 (Render の LEAGUE_ADMIN_TOKEN と同じ値)
+      <input id="admin-token" type="password" autocomplete="off" spellcheck="false" />
+    </label>
+    <p id="watcher-msg" class="status"></p>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <h2>実行プログラム</h2>
+      <span id="runner-badge" class="badge">-</span>
+    </div>
+    <p class="note">試合を動かします。提出されたプログラムを、Docker の中で動かすので、<strong>Docker Desktop を起動しておく</strong>必要があります。</p>
+    <label class="check"><input id="runner-on" type="checkbox" /> 動かす</label>
+    <label>実行プログラムの合言葉 (Render の LEAGUE_RUNNER_TOKEN と同じ値。管理 API の合言葉とは別の値)
+      <input id="runner-token" type="password" autocomplete="off" spellcheck="false" />
+    </label>
+    <p id="runner-msg" class="status"></p>
+    <p id="images-msg" class="status"></p>
+    <button id="rebuild" type="button" class="secondary">Bot のイメージを作り直す</button>
+  </section>
+
+  <section class="card">
+    <label class="check"><input id="auto-start" type="checkbox" /> Windows にログインしたとき、自動で起動する</label>
+  </section>
+
+  <div class="actions">
+    <button id="save" type="button">保存して、動かす</button>
+    <button id="folder" type="button" class="secondary">データの場所を開く</button>
+    <span id="save-msg" class="status"></span>
+  </div>
+
+  <section class="card">
+    <h2>記録</h2>
+    <pre id="log"></pre>
+  </section>
+  <p id="version" class="note"></p>
+</main>
+<script src="renderer.js"></script>
+</body>
+</html>
