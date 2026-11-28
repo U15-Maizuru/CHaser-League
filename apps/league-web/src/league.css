@@ -1,0 +1,626 @@
+/* リーグの画面だけの部品。色・余白は Blockly CHaser のデザイントークン (tokens.css) を使う。 */
+
+.league-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.league-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.league-card {
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  max-width: 960px;
+}
+
+.league-login {
+  max-width: 480px;
+}
+
+.league-h2 {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  margin: 0;
+}
+
+.league-sub {
+  color: var(--c-text-sub);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.league-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* カードの中の小さなフォーム (ニックネームの申請など)。入力とボタンの間をあける */
+.league-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* 控えめなボタン (ニックネームの申請など、カードの主役でない操作)。タブレットで押せる高さは残す */
+.league-btn-sm {
+  min-height: 38px;
+  padding: 0 var(--sp-3);
+  font-size: 0.95rem;
+}
+
+.league-ok {
+  border-color: var(--c-ok);
+  background: color-mix(in srgb, var(--c-ok) 12%, var(--c-surface));
+  color: var(--c-text);
+}
+
+.league-table-wrap {
+  overflow-x: auto;
+}
+
+.league-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 520px;
+}
+
+.league-table th,
+.league-table td {
+  text-align: left;
+  padding: var(--sp-2);
+  border-bottom: 2px solid var(--c-border);
+  vertical-align: middle;
+}
+
+.league-table th {
+  color: var(--c-text-sub);
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+/* ランキングの「みんな / 自分のグループ」の切り替え (幅いっぱいに広げない)。
+   .seg は overflow: hidden なので、縦に並べる枠の中では、下の表が長いと高さが縮んで見えなくなる。縮ませない */
+.league-scope {
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+
+.league-rank {
+  width: 4.5rem;
+}
+
+/* 順位の札 (ドット文字)。1〜3 位は金・銀・銅 */
+.league-rank__badge {
+  display: inline-block;
+  min-width: 40px;
+  padding: 2px 4px;
+  border: 2px solid var(--c-frame);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+.league-rank__badge--1,
+.league-rank__badge--2,
+.league-rank__badge--3 {
+  border-color: #1a1400;
+  color: #1a1400;
+}
+
+.league-rank__badge--1 {
+  background: #ffd23f;
+}
+
+.league-rank__badge--2 {
+  background: #c9d0e6;
+}
+
+.league-rank__badge--3 {
+  background: #d9925a;
+}
+
+.league-row--active {
+  background: var(--c-surface-2);
+}
+
+/* 順位表の自分の行: いちばん目立たせる (左の色の帯・薄い色・太字。帯と太字があるので、色だけには頼らない) */
+.league-row--mine {
+  background: var(--c-blue);
+  color: var(--c-blue-text);
+  font-weight: 800;
+}
+.league-row--mine > td:first-child {
+  box-shadow: inset 6px 0 0 var(--c-primary);
+}
+.league-row--mine .league-rank__badge:not([class*='--']) {
+  border-color: currentColor;
+}
+
+.league-pairs {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.league-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--bw) solid var(--c-frame);
+  background: var(--c-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.league-pair:hover {
+  border-color: var(--c-text-sub);
+}
+
+.league-pair__when {
+  color: var(--c-text-sub);
+}
+
+.league-pair__score {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+}
+
+.league-pair__score--win {
+  color: var(--c-ok);
+}
+
+.league-pair__score--lose {
+  color: var(--c-hot);
+}
+
+.league-replay {
+  max-width: 720px;
+}
+
+.league-board {
+  /* 盤面の部品は、空いている場所いっぱいに収まる。棋譜では高さを決めておく */
+  height: min(70vh, 640px);
+  display: flex;
+}
+
+.league-result {
+  font-weight: 700;
+  margin: 0;
+}
+
+.league-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.league-slider {
+  width: 100%;
+  min-height: var(--tap);
+}
+
+.league-logs pre {
+  max-height: 240px;
+  overflow: auto;
+  background: var(--c-surface-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-1);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.league-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* マイページ: いまのプログラム */
+.league-who {
+  margin: 0;
+  color: var(--c-text-sub);
+  font-weight: 600;
+}
+
+.league-current__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.league-current__name {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl, 1.5rem);
+  font-weight: 400;
+  margin: 0;
+  word-break: break-all;
+}
+
+.league-badge {
+  padding: 2px var(--sp-2);
+  border: 2px solid var(--c-frame);
+  font-size: 0.85rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.league-badge--active {
+  border-color: var(--c-ok);
+  color: var(--c-ok);
+}
+
+/* 数字のタイル。狭い画面では折り返す */
+.league-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+}
+.league-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: var(--sp-3);
+  background: var(--c-surface-2);
+  border: 2px solid var(--c-frame);
+}
+.league-stat__value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+.league-stat__label {
+  color: var(--c-text-sub);
+  font-size: 0.85rem;
+}
+
+/* たたんでおく欄 (これまでのプログラム・公開での名前) */
+.league-details > summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: var(--fs-lg);
+}
+.league-details[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+.league-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.league-history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--c-border);
+}
+
+/* マイページ: 公開ランキングでの名前 */
+.league-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  cursor: pointer;
+}
+.league-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+/* マイページ: 順位表にのせる範囲・ニックネームを見せる人 (ラジオボタンの組) */
+.league-choices {
+  border: none;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.league-choices > legend {
+  padding: 0;
+  margin: 0 0 var(--sp-1);
+}
+
+.league-candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+}
+
+.login-badge__sub {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+/* 設定の中の小見出し */
+.league-h3 {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: 1em;
+  font-weight: 700;
+}
+
+/* 管理者のお知らせ (画面の上に出す) */
+
+.league-notice {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-surface-2);
+  border-bottom: 1px solid var(--c-border, currentColor);
+  white-space: pre-wrap;
+  font-weight: 600;
+}
+
+/* ランキングの組み込みの AI: 参加者の行のあいだに引く「強さの目安の線」。行全体に点線を通し、名前とレーティングは、線を切るように上に乗せる。
+   参加者の行より目立たせない (小さく、薄い文字) */
+.league-row--ai > td {
+  padding-block: 2px;
+  border-bottom: none;
+  color: var(--c-text-sub);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  background-image: linear-gradient(to right, var(--c-border) 60%, transparent 60%);
+  background-size: 10px 2px;
+  background-repeat: repeat-x;
+  background-position: left center;
+}
+.league-ai-chip {
+  /* 線を文字のところだけ切る (カードの背景と同じ色) */
+  background: var(--c-surface);
+  padding-inline: var(--sp-1, 4px);
+  margin-inline: calc(-1 * var(--sp-1, 4px));
+}
+.league-ai-style {
+  color: var(--c-muted, inherit);
+  font-size: var(--fs-sm, 0.85em);
+}
+/* AI の線は、広い画面と狭い画面 (タブレットの縦向きなど) で、形を切り替える (Ranking.tsx の Rows)。
+   狭い画面では、名前を名前の列に入れると、列が広がって見出しが折れるため、表の幅いっぱいの 1 つのセルにする */
+.league-row--ai-narrow {
+  display: none;
+}
+@media (max-width: 720px) {
+  .league-row--ai-wide {
+    display: none;
+  }
+  .league-row--ai-narrow {
+    display: table-row;
+  }
+}
+
+/* 入口 (ログイン) の画面: 1 列。「作ってみる」のカードと、参加コードの入力 (控えめ) */
+.league-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  max-width: 560px;
+}
+
+.league-entry .btn {
+  align-self: flex-start;
+}
+
+/* 「作ってみる」は、いちばん押してほしいボタンなので、幅いっぱいに */
+.league-entry .btn--big {
+  align-self: stretch;
+}
+
+/* 参加コードの入力 (持っている人だけが使うので、控えめに) */
+.league-card--quiet {
+  background: transparent;
+  box-shadow: none;
+}
+
+.league-card--quiet .league-h2 {
+  font-size: 1rem;
+}
+
+.league-lead {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  margin: 0;
+}
+
+/* 参加コード (マイページで、もう一度見る) */
+.league-key {
+  font-family: ui-monospace, Consolas, 'Courier New', monospace;
+  font-size: var(--fs-xl, 1.5rem);
+  letter-spacing: 0.1em;
+  text-align: center;
+  padding: var(--sp-3);
+  border: 1px dashed var(--c-border);
+  border-radius: var(--radius, 8px);
+  user-select: all;
+}
+
+/* ログアウトの確認 (Modal の本文は高さが固定なので、この中身のときだけ、内容に合わせる) */
+.modal__body:has(.league-logout) {
+  height: auto;
+}
+
+.league-logout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.league-logout p {
+  margin: 0;
+}
+
+/* 「〇〇 でログイン中」の横のログアウト */
+.league-logout-btn {
+  margin-left: var(--sp-2);
+  font-weight: 600;
+}
+
+/* あそびかた・保護者・先生の方へ (読み物のページ) */
+.league-guide p,
+.league-guide ul,
+.league-guide ol {
+  margin: 0;
+  line-height: 1.8;
+}
+
+.league-guide ul,
+.league-guide ol {
+  padding-left: 1.5em;
+}
+
+.league-guide li + li {
+  margin-top: var(--sp-1);
+}
+
+/* ルールのページへのリンク (幅いっぱいに広げない) */
+.league-guide__rules {
+  align-self: flex-start;
+}
+
+/* よくある質問: 質問を押すと、答えが開く */
+.league-faq {
+  display: flex;
+  flex-direction: column;
+}
+
+.league-faq__item {
+  border-bottom: 1px solid var(--c-border);
+}
+
+.league-faq__item > summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-weight: 600;
+  list-style: none;
+}
+
+.league-faq__item > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* flex にするとブラウザの三角が消えるので、開け閉めの印を自分で出す */
+.league-faq__item > summary::before {
+  content: '▸';
+  color: var(--c-text-sub);
+  transition: transform 0.15s;
+}
+
+.league-faq__item[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.league-faq__item > p {
+  padding: 0 0 var(--sp-3) 1em;
+}
+
+/* 運営者の名前と連絡先 */
+.league-contact {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+}
+
+.league-contact dt {
+  color: var(--c-text-sub);
+}
+
+.league-contact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 入口の、あそびかたと保護者向けのリンク */
+.league-guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+}
+
+.league-guide-links a {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 発行の依頼 (/league/request): 問題・警告の一覧 (点を付けない) */
+.league-problems {
+  list-style: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* メニューのない画面 (発行の依頼)。.shell はメニューの列 (88px) と本文の 2 列なので使わず、本文だけの 1 列にする */
+.league-standalone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* リーグの中のメニュー (マイページ・ランキング・あそびかた)。横長の画面では左のメニューの中にあるので、狭い画面だけ出す */
+.league-subnav {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .league-subnav {
+    display: flex;
+    flex: none;
+    margin-bottom: var(--sp-3);
+    border: var(--bw) solid var(--c-ink);
+  }
+
+  .league-subnav__link {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    background: var(--c-surface);
+    color: var(--c-text);
+    text-decoration: none;
+    font-weight: 800;
+  }
+
+  .league-subnav__link + .league-subnav__link {
+    border-left: var(--bw) solid var(--c-ink);
+  }
+
+  .league-subnav__link[aria-current='page'] {
+    background: var(--c-primary);
+    color: var(--c-primary-text);
+  }
+}
