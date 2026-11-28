@@ -1,0 +1,339 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { api, type Me, type MyEntry, type NicknameScope, type PairSummary, type Profile, type RankingScope } from '../api';
+import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
+import { currentLang, t, tf } from '../i18n';
+import { LoginBadge } from './LoginBadge';
+import { LogoutButton } from './LogoutButton';
+import { NicknameForm } from './NicknameForm';
+import { VisibilityForm } from './VisibilityForm';
+
+/** 選べるファイル (convert.ts と同じ)。変換の部品 (Blockly、約 1MB) は、出すときにだけ読み込む */
+const ACCEPT = '.blch,.json,.xml,.js,.py';
+
+/** いまのプログラム: 数字を大きく見せる (勝ち/引き分け/負けは、ランキングと同じ並び) */
+/** 順位のタイルの下に添える説明: 順位表にのせていない人には、見えている順位が「のせていたら」の順位だとわかるように */
+function unlistedNote(entry: MyEntry, ranking: RankingScope): string | null {
+  if (ranking === 'none' && (entry.rank || entry.groupRank)) return t('順位表にはのせていません。のせていたら、この順位です。');
+  if (ranking === 'group' && entry.rank) return t('みんなの順位表にはのせていません。「みんなの中で」は、のせていたらの順位です。');
+  return null;
+}
+
+/** 確かめ待ちの人に見せる文 (理由は言わない。いまどうなっているかだけ)。stopped: 試合を止めている */
+function ReviewNote({ stopped }: { stopped: boolean }) {
+  return <p className="league-sub">{stopped ? t('いまは、対戦をお休みしています。運営の人が確かめたら、また対戦します。') : t('いまは、組み込みの AI と対戦しています。ほかの人と対戦するまで、もう少し待ってね。')}</p>;
+}
+
+/** 自分の参加コードを、もう一度見る (別のパソコンやタブレットで続けるとき)。押したときだけ取りに行く */
+function MyCode() {
+  const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const show = async () => {
+    setError(null);
+    try {
+      setCode((await api.myCode()).code);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <details className="card league-card league-details">
+      <summary>{t('参加コード')}</summary>
+      <p className="league-sub">{t('別のパソコンやタブレットで続けるときに使います。ほかの人には教えないでね。')}</p>
+      {code ? (
+        <p className="league-key">{code}</p>
+      ) : (
+        <p>
+          <button type="button" className="btn" onClick={() => void show()}>
+            {t('参加コードを見る')}
+          </button>
+        </p>
+      )}
+      {error ? (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </details>
+  );
+}
+
+function Current({ entry, ranking, underReview, stopped }: { entry: MyEntry; ranking: RankingScope; underReview: boolean; stopped: boolean }) {
+  const note = unlistedNote(entry, ranking);
+  return (
+    <section className="card league-card" aria-labelledby="mp-current">
+      <div className="league-current__head">
+        <h2 className="league-h2" id="mp-current">
+          {t('いまのプログラム')}
+        </h2>
+        <span className={`league-badge league-badge--${entry.status}`}>{statusText(entry)}</span>
+      </div>
+      <p className="league-current__name">{entry.name}</p>
+      <p className="league-sub">
+        {languageText(entry.language)} · {dateTime(entry.createdAt)}
+        {entry.proxy ? ` ${t('(運営の人が代わりにエントリー)')}` : ''}
+      </p>
+      {entry.suspendedReason ? (
+        <p className="notice" role="status">
+          {entry.suspendedReason}
+        </p>
+      ) : underReview ? (
+        <ReviewNote stopped={stopped} />
+      ) : null}
+      <dl className="league-stats">
+        {entry.groupRank ? (
+          <div className="league-stat">
+            <dd className="league-stat__value">{tf('{n} 位', { n: entry.groupRank })}</dd>
+            <dt className="league-stat__label">{t('自分のグループで')}</dt>
+          </div>
+        ) : null}
+        {entry.rank ? (
+          <div className="league-stat">
+            <dd className="league-stat__value">{tf('{n} 位', { n: entry.rank })}</dd>
+            <dt className="league-stat__label">{t('みんなの中で')}</dt>
+          </div>
+        ) : null}
+        <div className="league-stat">
+          <dd className="league-stat__value">{ratingText(entry.rating, entry.rd)}</dd>
+          <dt className="league-stat__label">{t('レーティング')}</dt>
+        </div>
+        <div className="league-stat">
+          <dd className="league-stat__value">{entry.games}</dd>
+          <dt className="league-stat__label">{t('試合')}</dt>
+        </div>
+        <div className="league-stat">
+          <dd className="league-stat__value">
+            {entry.wins} / {entry.draws} / {entry.losses}
+          </dd>
+          <dt className="league-stat__label">{t('勝ち/引き分け/負け')}</dt>
+        </div>
+      </dl>
+      {note ? <p className="league-sub">{note}</p> : null}
+    </section>
+  );
+}
+
+export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
+  // 入れ替えたあとの古いプログラムは、履歴に回す。いま動いている (お休み中を含む) のは、新しい方の 1 つ
+  const current = me.entries.find((e) => e.status !== 'retired');
+  const past = me.entries.filter((e) => e !== current);
+  const [file, setFile] = useState<File | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pairs, setPairs] = useState<PairSummary[] | null>(null);
+  const [profile, setProfile] = useState<Profile>(me.profile);
+  const [candidates, setCandidates] = useState<string[] | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    api
+      .myPairs()
+      .then((r) => setPairs(r.pairs))
+      .catch(() => setPairs([]));
+  }, [me]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!file) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { fileToProgram } = await import('../convert');
+      const program = await fileToProgram(file, currentLang());
+      if (!me.languages.includes(program.language)) {
+        throw new Error(program.language === 'python' ? t('Python のプログラムは、まだ受け付けていません') : t('このファイルは、まだ受け付けていません'));
+      }
+      // 名前は送らない (表示名は、発行のときに決まったニックネーム)
+      await api.submit(program);
+      setMessage({ ok: true, text: t('エントリーしました。しばらくすると対戦が始まります。') });
+      setFile(null);
+      if (fileInput.current) fileInput.current.value = '';
+      onChange();
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mine = new Set(me.entries.map((e) => e.id));
+
+  const changeProfile = async (input: { codename?: string; ranking?: RankingScope; nickname?: NicknameScope }) => {
+    setProfileError(null);
+    // 選んだ範囲は、すぐに画面に映す (サーバーの返事を待つと、ラジオボタンの印が一度戻って見える)。断られたら、元に戻す
+    const before = profile;
+    if (input.ranking || input.nickname) setProfile({ ...profile, ...(input.ranking ? { ranking: input.ranking } : {}), ...(input.nickname ? { nickname: input.nickname } : {}) });
+    try {
+      setProfile((await api.setProfile(input)).profile);
+      setCandidates(null);
+      // 順位表にのせる範囲を変えると、マイページの順位の説明も変わるので、読み直す
+      if (input.ranking) onChange();
+    } catch (err) {
+      setProfile(before);
+      setProfileError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const loadCandidates = async () => {
+    setProfileError(null);
+    try {
+      setCandidates((await api.codenames()).candidates);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  return (
+    <div className="page">
+      <header className="page__head league-head">
+        <h1 className="page-title">{t('マイページ')}</h1>
+        <LoginBadge me={me} />
+      </header>
+      <div className="page__scroll league-stack">
+        {/* 0. ニックネームが、まだ決まっていない人には、いちばん上で、決めてもらう (ニックネームを使える人だけ。一般参加の人などは、呼び名だけ) */}
+        {me.provisional && me.nicknameAllowed ? (
+          <section className="card league-card" aria-labelledby="mp-nick">
+            <h2 className="league-h2" id="mp-nick">
+              {t('ニックネームを決めよう')}
+            </h2>
+            <p className="league-sub">{t('ほかの人に見せる名前です。本名は入れないでください。')}</p>
+            <p className="league-sub">{tf('運営の人が確かめるまで、いまの名前 ({name}) のまま遊べます。', { name: me.nickname })}</p>
+            <NicknameForm me={me} onChange={onChange} />
+          </section>
+        ) : null}
+
+        {/* 1. いまの状態 (開いて、まず知りたいこと) */}
+        {current ? (
+          <Current entry={current} ranking={profile.ranking} underReview={me.underReview} stopped={me.stopped} />
+        ) : (
+          <section className="card league-card">
+            <h2 className="league-h2">{t('いまのプログラム')}</h2>
+            <p className="league-sub">{t('まだプログラムをエントリーしていません。')}</p>
+            {me.underReview ? <ReviewNote stopped={me.stopped} /> : null}
+          </section>
+        )}
+
+        {/* 2. 操作: エントリーする・入れ替える */}
+        <form className="card league-card" onSubmit={submit}>
+          <h2 className="league-h2">{current ? t('プログラムを入れ替える') : t('プログラムをエントリーする')}</h2>
+          {/* Python は、サーバーが受け付けているとき (LEAGUE_LANGUAGES) だけ案内する。入れ替わりの説明は、前のプログラムがあるときだけ */}
+          <p className="league-sub">
+            {me.languages.includes('python')
+              ? t('「作る」で保存したファイル (.blch) か、Python のプログラム (.py) を選んで、「エントリー」を押してください。')
+              : t('「作る」で保存したファイル (.blch) を選んで、「エントリー」を押してください。')}
+            {current ? t('前のプログラムと入れ替わります (レーティングは引き継ぎます)。') : null}
+          </p>
+          <p className="league-sub">{t('「作る」の「リーグにエントリー」からも、エントリーできます。')}</p>
+          <label className="league-field">
+            <span>{t('ファイル')}</span>
+            <input ref={fileInput} type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+          {message ? (
+            <p className={message.ok ? 'notice league-ok' : 'notice'} role={message.ok ? 'status' : 'alert'}>
+              {message.text}
+            </p>
+          ) : null}
+          <div className="league-actions">
+            <button className="btn btn--primary btn--big" type="submit" disabled={busy || !file}>
+              {busy ? t('エントリーしています…') : t('エントリー')}
+            </button>
+          </div>
+        </form>
+
+        {/* 3. 結果: 対戦 */}
+        <section className="card league-card" aria-labelledby="mp-pairs">
+          <h2 className="league-h2" id="mp-pairs">
+            {t('最近の対戦')}
+          </h2>
+          {pairs === null ? null : pairs.length === 0 ? (
+            <p className="league-sub">{t('まだ対戦していません。')}</p>
+          ) : (
+            <ul className="league-pairs">
+              {pairs.map((p) => {
+                const meIsA = mine.has(p.a.id);
+                const opp = meIsA ? p.b : p.a;
+                const myScore = meIsA ? p.scoreA : 2 - p.scoreA;
+                return (
+                  <li key={p.id}>
+                    <Link to={`/pairs/${p.id}`} className="league-pair">
+                      <span className="league-pair__when">{dateTime(p.at)}</span>
+                      <span className="league-pair__vs">{tf('{name} と', { name: opp.name })}</span>
+                      <span className={`league-pair__score league-pair__score--${myScore > 1 ? 'win' : myScore < 1 ? 'lose' : 'draw'}`}>{myScore > 1 ? t('勝ち') : myScore < 1 ? t('負け') : t('引き分け')}</span>
+                      <span className="league-sub">{p.games.map((g) => reasonText(g.reason)).join(' / ')}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* 4. たまにしか見ないもの: 過去のプログラム・公開での名前 (たたんでおく) */}
+        {past.length > 0 ? (
+          <details className="card league-card league-details">
+            <summary>
+              {t('これまでのプログラム')} ({past.length})
+            </summary>
+            <ul className="league-history">
+              {past.map((e) => (
+                <li key={e.id}>
+                  <strong>{e.name}</strong>
+                  <span className="league-sub">
+                    {dateTime(e.createdAt)} · {languageText(e.language)} · {statusText(e)}
+                  </span>
+                  <span className="league-sub">
+                    {t('レーティング')} {ratingText(e.rating, e.rd)} · {e.wins} / {e.draws} / {e.losses}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+
+        {/* 名前と順位表の設定 (たまにしか使わないので、たたんでおく): ニックネームの付け直し・順位表にのせる範囲・ニックネームを見せる人・呼び名 */}
+        <details className="card league-card league-details" open={me.nameRequest !== null}>
+          <summary>{t('名前と順位表の設定')}</summary>
+          {me.provisional || !me.nicknameAllowed ? null : (
+            <>
+              <h3 className="league-h3">{t('ニックネームを変える')}</h3>
+              <p className="league-sub">
+                {t('いまのニックネーム')}: <strong>{me.nickname}</strong>。{t('運営の人が確かめると、変わります。')}
+              </p>
+              <NicknameForm me={me} onChange={onChange} />
+            </>
+          )}
+          <VisibilityForm profile={profile} groupRanking={me.groupRanking} showNickname={!me.provisional} onPick={(input) => void changeProfile(input)} />
+          <h3 className="league-h3">{t('呼び名')}</h3>
+          <p className="league-sub">{me.provisional ? t('リーグでは、この呼び名で見えます。') : t('ニックネームを見せない人には、この呼び名が見えます。')}</p>
+          <p>
+            {t('いまの呼び名')}: <strong>{profile.codename}</strong>{' '}
+            <button type="button" className="btn" onClick={() => void loadCandidates()}>
+              {t('別の呼び名にする')}
+            </button>
+          </p>
+          {candidates ? (
+            <div className="league-candidates" role="group" aria-label={t('呼び名を選んでください')}>
+              {candidates.map((c) => (
+                <button key={c} type="button" className="btn" onClick={() => void changeProfile({ codename: c })}>
+                  {c}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {profileError ? (
+            <p className="notice" role="alert">
+              {profileError}
+            </p>
+          ) : null}
+        </details>
+
+        <MyCode />
+
+        <div className="league-actions">
+          <LogoutButton name={me.nickname} />
+        </div>
+      </div>
+    </div>
+  );
+}
