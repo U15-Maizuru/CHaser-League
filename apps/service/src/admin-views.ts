@@ -1,0 +1,61 @@
+// 管理の画面 (PC の管理アプリと、スマホの管理画面) に見せる、状況と設定の形。両方の API で同じものを返す。
+
+import type { AdminStatus, LeagueSettings } from '@league/invite';
+import type { AgentState } from './agent-state.js';
+import type { CodeAdmin } from './codes.js';
+import type { LeagueService } from './core.js';
+import type { JoinService } from './join.js';
+import type { TimedState } from './runtime-settings.js';
+import type { ServerLedger } from './server-ledger.js';
+
+/** 時間を決めて有効にしているものの期限 (ms)。環境変数で常時、または有効でなければ null */
+function expiry(state: TimedState): number | null {
+  return state.active && !state.always ? state.until : null;
+}
+
+export interface StatusDeps {
+  service: LeagueService;
+  join: JoinService;
+  ledger: ServerLedger;
+  codes: CodeAdmin;
+  /** 保守プログラムからの報告 (メモリ) */
+  agent: AgentState;
+}
+
+/** サーバーの状況。管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う */
+export function buildStatus({ service, join, ledger, codes, agent }: StatusDeps): AdminStatus {
+  const st = service.status();
+  return {
+    now: st.now,
+    diskBytes: st.diskBytes,
+    // 運営の人が見る必要のある人だけ (強い警告で止めた人・運営の人が戻した人)。一般参加で入って、自動 OK を待っている人は数えない
+    reviewCount: ledger.reviewEntries().filter((e) => e.review!.cause !== 'join').length,
+    joinWaitingCount: ledger.reviewEntries().filter((e) => e.review!.cause === 'join').length,
+    nameRequestCount: codes.nameRequestCount(),
+    issuedCount: codes.issuedCount(),
+    joinOpen: join.open,
+    joinPausedUntil: join.pausedUntilNow(),
+    runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },
+    agent: { lastSeenAt: agent.lastSeenAt(), agentId: agent.agentId() },
+    load: st.load,
+    languages: st.languages,
+    paused: st.paused,
+    empty: codes.issuedCount() === 0 && service.league.allEntries().every((e) => e.fixed),
+    expires: { publicRanking: expiry(service.publicRanking.state()), join: expiry(join.openState()) },
+  };
+}
+
+/** リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・参加の受付) */
+export function buildLeagueSettings(service: LeagueService, join: JoinService): LeagueSettings {
+  return {
+    activeWithinDays: service.league.config.activeWithinDays,
+    defaultActiveWithinDays: service.defaultActiveWithinDays,
+    paused: service.operations.isPaused(),
+    notice: service.operations.noticeNow(),
+    contact: service.operations.contact(),
+    anchors: service.anchorsState(),
+    publicRanking: service.publicRanking.state(),
+    join: join.openState(),
+    joinPausedUntil: join.pausedUntilNow(),
+  };
+}

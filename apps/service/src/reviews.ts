@@ -1,0 +1,93 @@
+// 確かめ待ち (組み込みの AI とだけ対戦している人) の、管理の操作。PC の管理アプリと、スマホの管理画面で共通。HTTP には依存しない。
+//
+//   一覧 (list) … 一般参加で入った人・強い警告で止めた人・運営の人が戻した人。プログラムと、AI との成績と、印を添える
+//   OK   (ok)   … ほかの参加者とも対戦し、順位表にのる
+//   戻す (hold) … 組み込みの AI とだけ対戦する状態に戻す (OK のあとで、気になったとき)
+//   自動 OK (autoApprove) … 一般参加で入った人 (join) が、条件を満たしたら、運営の人を待たずに OK にする。
+//                人が一人ずつ読んでも、安全はほとんど増えない (プログラムは、読む前に AI との試合で動いている。
+//                守りは、Docker と、試合を動かす PC を分けること)。運営の人が見るのは、強い警告で止めた人だけにする
+
+import { SELF_JOIN, userIdOf, type ReviewView } from '@league/invite';
+import type { LeagueService } from './core.js';
+import { UserError } from './errors.js';
+import type { ServerLedger } from './server-ledger.js';
+
+/** 一覧に添える印の数 */
+const FLAGS_IN_LIST = 10;
+
+const HOUR_MS = 60 * 60 * 1000;
+
+export class ReviewAdmin {
+  constructor(
+    private readonly ledger: ServerLedger,
+    private readonly service: LeagueService,
+    private readonly now: () => number,
+  ) {}
+
+  list(): ReviewView[] {
+    return this.ledger.reviewEntries().map((e) => {
+      const userId = userIdOf(e.serial);
+      const current = this.service.entriesOf(userId).find((x) => x.status !== 'retired') ?? this.service.entriesOf(userId)[0];
+      return {
+        serial: e.serial,
+        userId,
+        codename: this.service.codenameOf(userId),
+        nickname: e.provisional ? null : e.label,
+        groupName: this.ledger.groupById(e.group)?.name ?? '',
+        cause: e.review!.cause,
+        since: e.review!.since,
+        selfJoined: e.selfJoined === true,
+        entry: current ? { id: current.id, language: current.language, createdAt: current.createdAt, rating: current.rating, games: current.games, wins: current.wins, draws: current.draws, losses: current.losses } : null,
+        flags: this.service.flags.of(userId).slice(0, FLAGS_IN_LIST),
+      };
+    });
+  }
+
+  private serialOf(raw: unknown): number {
+    const serial = typeof raw === 'string' && /^[0-9]{1,12}$/.test(raw) ? Number(raw) : typeof raw === 'number' ? raw : Number.NaN;
+    if (!Number.isSafeInteger(serial) || !this.ledger.entry(serial)) throw new UserError('その参加者はいません', 404);
+    return serial;
+  }
+
+  /** いまのプログラムの中身 (OK を出す前に、運営の人が読む)。まだエントリーしていなければ null */
+  source(raw: unknown): { entryId: string; language: string; source: string } | null {
+    const userId = userIdOf(this.serialOf(raw));
+    const current = this.service.entriesOf(userId)[0];
+    const s = current ? this.service.sourceOf(userId, current.id) : null;
+    return s ? { entryId: s.entryId, language: s.language, source: s.source } : null;
+  }
+
+  /** OK を出す。もう確かめ待ちでなければ、何もしない */
+  ok(raw: unknown): void {
+    const serial = this.serialOf(raw);
+    if (this.ledger.setReview(serial, null, this.now())) console.log(`[league] 通し番号 ${serial} に OK を出しました (ほかの参加者とも対戦します)`);
+  }
+
+  /**
+   * 一般参加の確かめ待ち (join) の人のうち、条件 (入って SELF_JOIN.autoOkAfterHours 時間・いまのプログラムで SELF_JOIN.autoOkGames 試合) を満たした人に、OK を出す。
+   * 強い警告が出た人は、理由が warning に変わるので、ここには来ない。弱い警告 (印だけ) は、止めない。
+   * 運営の人が対戦から外した人には、出さない。OK にした数を返す
+   */
+  autoApprove(): number {
+    const now = this.now();
+    let approved = 0;
+    for (const e of this.ledger.reviewEntries()) {
+      if (e.review!.cause !== 'join' || now - e.review!.since < SELF_JOIN.autoOkAfterHours * HOUR_MS) continue;
+      const userId = userIdOf(e.serial);
+      if (this.service.profiles.isExcluded(userId)) continue;
+      const current = this.service.entriesOf(userId).find((x) => x.status === 'active');
+      if (!current || current.games < SELF_JOIN.autoOkGames) continue;
+      if (this.ledger.setReview(e.serial, null, now)) {
+        approved += 1;
+        console.log(`[league] 通し番号 ${e.serial} は、条件を満たしたので、自動で OK にしました (ほかの参加者とも対戦します)`);
+      }
+    }
+    return approved;
+  }
+
+  /** 確かめ待ちに戻す。もう確かめ待ちなら、何もしない */
+  hold(raw: unknown): void {
+    const serial = this.serialOf(raw);
+    if (this.ledger.setReview(serial, 'manual', this.now())) console.log(`[league] 通し番号 ${serial} を、確かめ待ちに戻しました`);
+  }
+}
