@@ -83,6 +83,8 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 - 提出は、「作る」で保存したブロックのファイル (.blch / .json / .xml) をそのまま選ぶ。画面の中で JavaScript にしてから送る。
 - Blockly CHaser の「作る」からも出せる (「リーグに出す」ボタン。`VITE_LEAGUE_URL` のあるビルドだけ。`apps/web/src/components/LeagueSubmitDialog.tsx`)。
   同じオリジンなので、リーグのログインのクッキーがそのまま使える (未ログインなら、ダイアログの中で招待コードを入れてログインする)。
+  招待コードを持っていない人には、公開申請を受け付けているとき (`/api/league/info`) は申し込みの手順と申請のページ (別のタブ) を、
+  受け付けていないときは、管理者からもらうことを出す。
   出すコードは `generateDisplayCode` で、リーグの画面で .blch を変換したコードと同じになる (`apps/web/src/blockly/leagueCode.test.ts`)。
   開いた時点で、いまのブロックを「前回実行したプログラム」に保存するので、コードをもらうまでのあいだに画面が失われても、「作る」を開き直せば戻る。
   .py と .js も選べる (受け付ける言語は `LEAGUE_LANGUAGES`)。

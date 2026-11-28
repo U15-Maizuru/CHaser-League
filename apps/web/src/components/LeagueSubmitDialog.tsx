@@ -2,7 +2,8 @@
 // リーグに組み込んだビルドだけで読み込む (routes/Create.tsx が、VITE_LEAGUE_URL のあるときだけ import する。デスクトップ版には入らない)。
 //
 // 流れ: 確かめる (ログイン済みか)
-//   → 未ログイン: 招待コードを入れてログイン (ここで済む)。コードがない人には、管理者からもらうことと、ブロックの保存を案内する
+//   → 未ログイン: 招待コードを入れてログイン (ここで済む)。コードがない人には、申し込みの案内 (受け付けているとき。リーグの画面へ、別のタブ)
+//                 か、管理者からもらうことと、ブロックの保存を案内する
 //   → ログイン済み: 「〇〇 さんとして出します」を見せて、出す。ログインしただけでは、出さない
 //
 // プログラムを失わないために、開いた時点で、いまのブロックを「前回実行したプログラム」の場所に保存する (自動保存が入っているとき)。
@@ -14,7 +15,7 @@ import { downloadBlob, exportBlch } from '../blockly/files';
 import { generateDisplayCode } from '../blockly/setup';
 import { t, tf } from '../i18n';
 import { LEAGUE_URL } from '../lib/league';
-import { checkReady, latestEntry, league, LeagueError, type LeagueMe } from '../lib/leagueSubmit';
+import { checkReady, latestEntry, league, LeagueError, type LeagueInfo, type LeagueMe } from '../lib/leagueSubmit';
 import { readLastRun, writeLastRun } from '../lib/settings';
 import { Modal } from './Modal';
 import './LeagueSubmitDialog.css';
@@ -46,6 +47,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
   const [failures, setFailures] = useState(0);
   /** ログインの画面で、招待コードを持っているか (ask: まだ聞いていない)。持っていない人に、入力欄を見せないため */
   const [hasCode, setHasCode] = useState<'ask' | 'yes' | 'no'>('ask');
+  const [info, setInfo] = useState<LeagueInfo | null>(null);
   /** ブロックを、このブラウザに保存できたか (開き直したときに戻せるか) */
   const [draftSaved, setDraftSaved] = useState(false);
   // 開いているあいだ、ブロックは動かせない (ダイアログが前にある)。開いた時点の JavaScript とブロックの数を使う
@@ -64,6 +66,8 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       const me = await league.me();
       if (me) return enter(me);
       setStage({ k: 'login' });
+      // 申請の案内を出し分けるために、受付中かを聞く (わからなくても、先には進める)
+      league.info().then(setInfo, () => setInfo(null));
     } catch (e) {
       setStage({ k: 'failed', message: e instanceof Error ? e.message : String(e) });
     }
@@ -217,7 +221,24 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
           ) : null}
           {hasCode === 'no' ? (
             <>
-              <p>{t('招待コードは、管理者からもらいます。持っていないときは、管理者に聞いてください。')}</p>
+              {info?.applyOpen ? (
+                <>
+                  <p>{t('招待コードを持っていない人は、次の順番で進めます。')}</p>
+                  <ol>
+                    <li>{t('下のボタンで、申し込みのページを開いて、ニックネームを申し込む')}</li>
+                    <li>{t('出てきた「受付キー」を、控えておく (なくすと、申し込みからやり直し)')}</li>
+                    <li>{t('しばらくしてから、申し込みのページの「受付キーで状態を見る」に、受付キーを入れる。「承認されました」と出たら、招待コードが見られる (まだのときは、また、しばらくしてから)')}</li>
+                    <li>{t('招待コードでログインして、ここにもどる')}</li>
+                  </ol>
+                  <p className="league-dialog__sub">{t('管理者が確認してから決まるので、時間がかかることがあります。知らせは出ないので、自分で見にいってください。承認されたら、早めにコードを見てください。見られる期間があります。')}</p>
+                  <a className="btn btn--primary" href={`${leagueUrl}/apply`} target="_blank" rel="noopener noreferrer">
+                    {t('申し込みのページを開く')}
+                  </a>
+                  <p className="league-dialog__sub">{t('新しいタブで開きます。この画面は、そのまま残ります。')}</p>
+                </>
+              ) : (
+                <p>{t('招待コードは、管理者からもらいます。持っていないときは、管理者に聞いてください。')}</p>
+              )}
               {saveBlock}
               <p>
                 <button className="btn" onClick={() => setHasCode('yes')}>
