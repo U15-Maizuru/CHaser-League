@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { t } from '../i18n';
+import { LEAGUE_URL } from '../lib/league';
 
 const TILES = [
   { to: '/learn', icon: '📘', title: t("学ぶ"), desc: t("ステージをクリアしながらプログラミングを学ぼう") },
@@ -25,6 +26,16 @@ export function Home() {
               <span className="menu-tile__desc">{t.desc}</span>
             </Link>
           ))}
+          {LEAGUE_URL ? (
+            // リーグの画面は別のページなので、画面の中の移動 (Link) ではなく、ふつうのリンクで開く
+            <a href={LEAGUE_URL} className="card menu-tile">
+              <span className="menu-tile__icon" aria-hidden="true">
+                🏆
+              </span>
+              <span className="menu-tile__title">{t("リーグ")}</span>
+              <span className="menu-tile__desc">{t("作ったプログラムを出して、みんなと自動で対戦しよう")}</span>
+            </a>
+          ) : null}
         </div>
       </div>
     </div>

@@ -67,6 +67,8 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `/` `/learn` `/create` … | Blockly CHaser の画面 (学ぶ・作る・戦う・マップ・設定) | `apps/web/dist` (Blockly CHaser のサーバーの部品が配信。`WEB_DIST` で変えられる) |
 | `/league/` | リーグの画面 (ログイン・マイページ・ランキング・対戦の記録) | `apps/league-web/dist` (`LEAGUE_WEB_DIST` で変えられる) |
 
+- Blockly CHaser のホームとメニューの「🏆 リーグ」の入口は、`pnpm build` が Blockly CHaser の画面に `VITE_LEAGUE_URL=/league` を付けてビルドしたときだけ出る
+  (`apps/web/src/lib/league.ts`)。デスクトップ版や、Blockly CHaser の画面だけのビルドには付かないので、そちらにはリーグが出てこない。
 - リーグの画面は、Blockly CHaser の画面の部品を読み込んで使う (`@blockly-chaser-web/*` = `apps/web/src/*`):
   デザイン (tokens.css など)、盤面 (`GameBoard`)、ブロックのファイルの変換 (`programFileToCode`、Blockly CHaser の主催者の画面と同じ)、
   言葉の設定 (日本語 / にほんご。保存先は Blockly CHaser と共通)。
