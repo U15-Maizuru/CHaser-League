@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import { startServer, type RunningServer } from './app.js';
+import http from 'node:http';
+import express from 'express';
+import { attachGameServer, listen, startServer, type RunningServer } from './app.js';
 import { Catalog, roomDefFromRaw } from './catalog.js';
 
 let server: RunningServer;
@@ -346,6 +348,35 @@ describe('HTTP', () => {
 });
 
 describe('起動', () => {
+  it('ポーリングでもつながる (Socket.io と express が同じ要求に 2 回応答しない)', async () => {
+    const s = connect(base, { transports: ['polling'], forceNew: true });
+    open.push(s);
+    await new Promise<void>((resolve, reject) => {
+      s.once('connect', () => resolve());
+      s.once('connect_error', reject);
+    });
+    // 行き (クライアント → サーバー) と帰り (サーバー → クライアント) の両方を、ポーリングで通す
+    const done = next(s, 'map_created');
+    s.emit('create_new_map', { key: 'U15_Procon', room_id: 'polling_room', name: 'polling', map: MAP_5X5(5) });
+    await done;
+  });
+
+  it('既存の http サーバーに取り付けると、組み込む側の API が先に応答し、残りを Blockly CHaser が受ける', async () => {
+    const app = express();
+    const httpServer = http.createServer(app);
+    const stack = attachGameServer(httpServer, { catalog: new Catalog() });
+    app.get('/api/extra', (_req, res) => void res.json({ extra: true }));
+    app.use(stack.handler);
+    const port = await listen(httpServer, 0);
+    try {
+      expect(await (await fetch(`http://localhost:${port}/api/extra`)).json()).toEqual({ extra: true });
+      expect(Array.isArray(await (await fetch(`http://localhost:${port}/api/rooms`)).json())).toBe(true);
+    } finally {
+      await stack.close();
+      httpServer.closeAllConnections();
+    }
+  });
+
   it('ポートが使用中なら、エラーで知らせる (デスクトップ版が別のポートを試せる)', async () => {
     const first = await startServer({ port: 0, catalog: new Catalog() });
     try {
