@@ -1,0 +1,28 @@
+[Unit]
+Description=CHaser League 保守プログラム (バックアップ・自動復元・状態の報告)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=chaser-watcher
+Group=chaser-watcher
+WorkingDirectory=/var/lib/chaser-watcher
+EnvironmentFile=/etc/chaser-watcher/watcher.env
+# HTTPS_PROXY などの環境変数を、Node の通信に使う (プロキシのある学校・会社のネットワーク用。なければ何も起きない)
+Environment=NODE_USE_ENV_PROXY=1
+ExecStart=@NODE@ /opt/chaser-watcher/watcher.mjs
+Restart=always
+RestartSec=10
+
+# 必要なところ以外には、書かせない・触らせない
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/chaser-watcher
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target
