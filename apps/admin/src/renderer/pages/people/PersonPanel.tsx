@@ -1,0 +1,194 @@
+// 参加者の一覧で、行を開いた中 (1 人の対応)。目的ごとに 3 つに分け、それぞれ「いまの状態 → できること」の順に並べる。
+//   名前: ニックネームの付け直しと、公開ランキングでの名前
+//   招待コード: 状態・期限と、コードの再表示
+//   プログラムと対戦: 対戦の状態と、代理の提出・許可待ち・対戦から外す
+
+import { CODE_STATUS_TEXT, NICKNAME_SCOPE_TEXT, RANKING_SCOPE_TEXT } from '@league/invite/client';
+import { useState } from 'react';
+import { dateTime, expiryText } from '../../format';
+import { battleText, hasProgramOf, type PersonRow } from '../peopleLogic';
+
+export function PersonPanel({
+  row: r,
+  busy,
+  shownCode,
+  onRename,
+  onShowCode,
+  onHideCode,
+  onToggleHidden,
+  onToggleReview,
+  onToggleExcluded,
+  onProxy,
+}: {
+  row: PersonRow;
+  /** この人への操作の途中 (ボタンを押せなくする) */
+  busy: boolean;
+  /** 「コードを見る」で出したコード (出していなければ null) */
+  shownCode: string | null;
+  /** ニックネームを付け直す (終わったら、入力を閉じる) */
+  onRename: (nickname: string) => Promise<unknown>;
+  onShowCode: () => void;
+  onHideCode: () => void;
+  onToggleHidden: () => void;
+  onToggleReview: () => void;
+  onToggleExcluded: () => void;
+  onProxy: () => void;
+}) {
+  const p = r.participant;
+  const c = r.code;
+  const has = hasProgramOf(r);
+  /** 直している途中のニックネーム (直していなければ null) */
+  const [editing, setEditing] = useState<string | null>(null);
+  const canExclude = p !== null && (p.excluded || p.status !== 'retired');
+  const canProxy = c !== null && c.status !== 'revoked' && !(p?.excluded ?? false);
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      /* コピーできなくても、画面のコードを写せばよい */
+    }
+  };
+
+  return (
+    <div className="person">
+      <section className="person__part" aria-label="名前">
+        <h4>名前</h4>
+        {editing !== null ? (
+          <div className="inline">
+            <input className="input" value={editing} maxLength={16} autoFocus onChange={(e) => setEditing(e.target.value)} aria-label="新しいニックネーム" />
+            <button type="button" className="btn btn--primary" disabled={busy || editing.trim() === '' || editing.trim() === r.nickname} onClick={() => void onRename(editing).then(() => setEditing(null))}>
+              保存
+            </button>
+            <button type="button" className="btn" onClick={() => setEditing(null)}>
+              やめる
+            </button>
+          </div>
+        ) : (
+          <>
+            <dl className="facts">
+              <dt>ニックネーム</dt>
+              <dd>{r.nickname}</dd>
+              <dt>順位表</dt>
+              <dd>{p ? RANKING_SCOPE_TEXT[p.rankingScope] : '—'}</dd>
+              <dt>ニックネームを見せる人</dt>
+              <dd>{p ? NICKNAME_SCOPE_TEXT[p.nicknameScope] : '—'}</dd>
+              <dt>公開での名前</dt>
+              <dd>{p ? `${p.publicName}${p.hidden ? ' (管理者がニックネームを止めている)' : ''}` : '—'}</dd>
+            </dl>
+            <div className="inline">
+              {c ? (
+                <button type="button" className="btn" disabled={busy} onClick={() => setEditing(r.nickname)}>
+                  名前を直す
+                </button>
+              ) : null}
+              {p ? (
+                <button type="button" className={p.hidden ? 'btn' : 'btn btn--warn'} disabled={busy} onClick={onToggleHidden}>
+                  {p.hidden ? '公開ランキングに名前を出す' : '公開ランキングに名前を出さない'}
+                </button>
+              ) : null}
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="person__part" aria-label="招待コード">
+        <h4>招待コード</h4>
+        {c ? (
+          <>
+            <dl className="facts">
+              <dt>状態</dt>
+              <dd>
+                <span className={`status status--${c.status}`}>{CODE_STATUS_TEXT[c.status]}</span>
+              </dd>
+              {c.provisionalExpiresAt !== undefined ? (
+                <>
+                  <dt>仮IDの期限</dt>
+                  <dd>{expiryText(c.provisionalExpiresAt)} (名前が決まると、なくなります)</dd>
+                  <dt>コードの期限</dt>
+                  <dd>{expiryText(c.expiresAt)}</dd>
+                </>
+              ) : (
+                <>
+                  <dt>有効期限</dt>
+                  <dd>{expiryText(c.expiresAt)}</dd>
+                </>
+              )}
+              <dt>通し番号</dt>
+              <dd>
+                {c.serial} (発行: {dateTime(c.issuedAt)})
+              </dd>
+            </dl>
+            {shownCode !== null ? (
+              <div className="inline">
+                <span className="code code--big">{shownCode}</span>
+                <button type="button" className="btn" onClick={() => void copy(shownCode)}>
+                  コピー
+                </button>
+                <button type="button" className="btn" onClick={onHideCode}>
+                  隠す
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="btn" disabled={busy} onClick={onShowCode}>
+                コードを見る
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="muted">このサーバーの台帳に、コードの記録がありません。</p>
+        )}
+      </section>
+
+      <section className="person__part" aria-label="プログラムと対戦">
+        <h4>プログラムと対戦</h4>
+        <dl className="facts">
+          <dt>対戦</dt>
+          <dd>{battleText(p)}</dd>
+          {p?.excluded && (p.excludedNote || p.excludedMessage) ? (
+            <>
+              <dt>外したわけ</dt>
+              <dd>
+                {p.excludedNote ? <div>メモ: {p.excludedNote}</div> : null}
+                <div className="muted small">本人に見せる文: {p.excludedMessage ?? '運営の人が、対戦をお休みにしています (決まった文)'}</div>
+              </dd>
+            </>
+          ) : null}
+          <dt>プログラム</dt>
+          <dd>{has === undefined ? '—' : has ? 'あり' : 'なし'}</dd>
+          {p ? (
+            <>
+              <dt>レーティング</dt>
+              <dd>
+                {p.rating} ({p.games} 試合)
+              </dd>
+            </>
+          ) : null}
+        </dl>
+        <div className="inline">
+          {canProxy ? (
+            <button type="button" className="btn" disabled={busy} title="本人の許可を得て預かったプログラムを、代わりに提出する" onClick={onProxy}>
+              代理で提出
+            </button>
+          ) : null}
+          {p !== null && !p.excluded && p.status !== 'retired' ? (
+            <button
+              type="button"
+              className={p.underReview ? 'btn btn--primary' : 'btn'}
+              disabled={busy}
+              title={p.underReview ? 'ほかの参加者とも対戦し、順位表にのる' : '組み込みの AI とだけ対戦し、順位表から外れる'}
+              onClick={onToggleReview}
+            >
+              {p.underReview ? '対戦を許可' : '対戦の許可を取り消す'}
+            </button>
+          ) : null}
+          {canExclude ? (
+            <button type="button" className={p.excluded ? 'btn' : 'btn btn--warn'} disabled={busy} onClick={onToggleExcluded}>
+              {p.excluded ? '対戦に戻す' : '対戦から外す'}
+            </button>
+          ) : null}
+        </div>
+      </section>
+    </div>
+  );
+}
