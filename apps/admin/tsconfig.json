@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // 出力はしない (型検査だけ)。@league/invite の中が ./label.ts のように .ts の拡張子で読み込むので、許可する
+  "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": true, "lib": ["ES2023"], "types": ["node"] },
+  "include": ["src/main", "src/preload", "src/shared", "vitest.config.ts"]
+}
