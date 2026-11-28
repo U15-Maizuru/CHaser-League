@@ -1,0 +1,105 @@
+// Web サービスのリーグの API (apps/service/src/routes-league.ts)。
+
+import type { MatchRecord, MatchResult } from '@league/referee';
+
+export type Language = 'javascript' | 'python';
+
+export interface MyEntry {
+  id: string;
+  name: string;
+  rating: number;
+  rd: number;
+  status: 'active' | 'suspended' | 'retired';
+  suspendedReason?: string;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  createdAt: number;
+  language: Language | null;
+}
+
+export interface Me {
+  userId: string;
+  /** 管理者が招待コードの発行のときに決めたニックネーム。ランキングに出る名前になる (提出のとき名前は入力しない) */
+  nickname: string;
+  languages: Language[];
+  entries: MyEntry[];
+}
+
+export interface RankingRow {
+  rank: number;
+  id: string;
+  name: string;
+  rating: number;
+  rd: number;
+  score: number;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+}
+
+export interface Ranking {
+  ranked: RankingRow[];
+  provisional: RankingRow[];
+}
+
+export interface PairSummary {
+  id: string;
+  at: number;
+  a: { id: string; name: string };
+  b: { id: string; name: string };
+  scoreA: number;
+  games: { cool: string; hot: string; winner: 'cool' | 'hot' | 'draw'; reason: string }[];
+}
+
+export interface PairDetail {
+  id: string;
+  at: number;
+  a: string;
+  b: string;
+  names: Record<string, string>;
+  seed: number;
+  games: { cool: string; hot: string; result: MatchResult; record: MatchRecord; durationMs: number }[];
+  logs: Record<string, [string, string]>;
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  let json: { ok?: boolean; error?: string } & Record<string, unknown> = {};
+  try {
+    json = (await res.json()) as typeof json;
+  } catch {
+    /* 本文が JSON でないとき */
+  }
+  if (!res.ok) throw new ApiError(json.error ?? `エラー (${res.status})`, res.status);
+  return json as T;
+}
+
+export const api = {
+  login: (code: string) => call<{ userId: string }>('POST', '/api/league/login', { code }),
+  logout: () => call('POST', '/api/league/logout', {}),
+  me: () => call<Me>('GET', '/api/league/me'),
+  source: (entryId: string) =>
+    call<{ source: string; language: Language; name: string }>('GET', `/api/league/me/entries/${encodeURIComponent(entryId)}/source`),
+  /** 表示名は、サーバーが、ニックネームから決める。名前は送らない */
+  submit: (input: { language: Language; source: string }) => call<{ entry: MyEntry }>('POST', '/api/league/submissions', input),
+  ranking: () => call<Ranking>('GET', '/api/league/ranking'),
+  myPairs: () => call<{ pairs: PairSummary[] }>('GET', '/api/league/pairs?mine=1&limit=30'),
+  pair: (id: string) => call<{ pair: PairDetail }>('GET', `/api/league/pairs/${encodeURIComponent(id)}`),
+};

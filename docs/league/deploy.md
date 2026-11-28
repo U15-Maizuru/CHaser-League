@@ -1,0 +1,159 @@
+# デプロイの手順（Render + 試合の実行プログラム）
+
+> **この手順は、まだ実際にデプロイして確かめていない。** 書いてあるのは、(1) このリポジトリのコードから読み取れる要件と、
+> (2) Render の公式文書で確かめた範囲（無料枠・永続ディスク・自動デプロイ）だけ。Render の画面の項目名・コマンドの細部は、
+> 初回のデプロイで確かめて、このファイルを直すこと。確かめていない点には **【未確認】** と付けてある。
+
+```
+Render (Web サービス + 永続ディスク)                  Docker の使えるマシン (実行プログラム)
+  apps/service  ← Blockly CHaser・リーグの API・画面 ──────────▶  apps/runner (試合を問い合わせる)
+                                                       Bot は Docker の中でだけ動かす
+管理者の PC: invite remote ── 管理 API ──▶ Render
+```
+
+詳しい仕組みは [service.md](service.md)、招待コードは [invite.md](invite.md)。
+
+## 0. 先に決めること
+
+| | 内容 |
+|---|---|
+| Render のプラン | **Starter の Web サービス + 永続ディスク**を使う。無料の Web サービスには永続ディスクがなく、スピンダウン・再デプロイのたびに、提出・ランキング・棋譜・台帳が**消える**（[Render: Deploy for Free](https://render.com/docs/free)）。料金は [Render: Persistent Disks](https://render.com/docs/disks) と料金表で、契約前に確かめること |
+| 台数 | **1 台だけ**。永続ディスクのあるサービスは、台数を増やせない（[Persistent Disks](https://render.com/docs/disks)）。Blockly CHaser の部屋もメモリ上にあり、1 プロセス前提 |
+| 実行プログラム | Render ではなく、**Docker の使える別のマシン**（管理者の PC・VM など）。他人のプログラムを動かすので、Render の上では動かさない |
+| 再デプロイ | 永続ディスク付きは、再デプロイの間、短い停止が出る【未確認】。進行中の Blockly CHaser の対戦は中断される。**GitHub に push するたびに、自動で再デプロイされる**（[自動デプロイ](#自動デプロイ)） |
+
+## 1. 事前に作るもの（自分の PC で）
+
+```bash
+# 招待コードの秘密鍵 (失くすと、発行済みのコードは全部使えなくなる。安全な場所に保存する)
+pnpm --filter @league/invite invite secret
+# 合言葉 (実行プログラム用・管理 API 用。32 文字以上) を 2 つ。別々の値にする
+node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+# Blockly CHaser の COMMON_KEY (ルームデータの認証キー。既定値は公開リポジトリに含まれるので、必ず変える)
+node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"
+```
+
+これらは、リポジトリ・ログ・チャットに貼らない。
+
+## 2. Render に Web サービスを作る
+
+Render の画面で「New → Web Service」、このリポジトリ（GitHub）を接続する。【項目名は Render の画面で確認】
+
+| 項目 | 値 |
+|---|---|
+| Language / Runtime | Node（**22 以上**。`package.json` の `engines`） |
+| Branch | **`main`**（このブランチへの push で自動デプロイされる） |
+| Auto-Deploy | **After CI Checks Pass**（このリポジトリには CI がある。[自動デプロイ](#自動デプロイ)）【効き方は未確認】 |
+| Instance Type | Starter（有料） |
+| Build Command | `pnpm install --frozen-lockfile --prod=false && pnpm build` 【未確認】 |
+| Start Command | `pnpm start` （= `pnpm --filter @league/service start`、`tsx` で起動） |
+| Health Check Path | `/healthz` （`{"ok":true}` を返す） |
+| Disk | 名前は任意、容量 1GB 程度から。**Mount Path** は後で `LEAGUE_DATA_DIR` に設定する（例 `/var/data`） |
+
+### ビルドの注意【いずれも未確認】
+
+- **pnpm**: `package.json` の `packageManager` は `pnpm@11.8.0`。Render の Node 環境で pnpm が使えるか（`corepack enable` が要るか）は、
+  初回のビルドのログで確かめる。使えなければ、Build Command の先頭に `corepack enable &&` を足す。
+- **devDependencies**: ビルド（`vite` など）には devDependencies が要る。`NODE_ENV=production` がビルドのときにも効くと、pnpm が
+  devDependencies を入れない可能性がある。そのため Build Command に `--prod=false` を付けてある。
+- **Electron**: ワークスペースにはデスクトップ版（`apps/desktop`）があり、`pnpm install` が Electron の本体（約 100MB）も取りに行く。
+  Render のビルドでは不要。環境変数 `ELECTRON_SKIP_BINARY_DOWNLOAD=1`（Electron の公式の変数）で省けるはず。
+- **ビルドの内容**: `pnpm build` は、Blockly CHaser の画面（`apps/web/dist`）とリーグの画面（`apps/league-web/dist`）を作る（`scripts/build-web.mjs`）。
+
+## 自動デプロイ
+
+Render は GitHub のリポジトリに接続していて、**設定したブランチに push（マージ）されると、自動でビルドして再デプロイする**
+（[Render: Deploying on Render](https://render.com/docs/deploys)）。
+
+| 気をつけること | 内容 |
+|---|---|
+| **デプロイするブランチ** | `main`。作業用のブランチは、デプロイされない。**`main` にマージした時点で、本番に出る** |
+| **再起動の影響** | 再デプロイのたびにプロセスが入れ替わる。進行中の Blockly CHaser の対戦は中断される。実行プログラムが持っていた試合は、再起動後に結果を返しても「もう受け付けていません」(409) で断られ、レーティングには入らない。提出・レーティング・台帳は永続ディスクに残る |
+| **対戦の少ない時間に** | 講習会・大会の最中は、`main` にマージしない（または、Render の Auto-Deploy を一時的に Off にする） |
+| **CI** | `.github/workflows/ci.yml` が、push のたびに型検査・テスト (E2E を含む)・Blockly CHaser の画面のビルドを回す。「After CI Checks Pass」にすると、通らない版はデプロイされない（[Render の更新情報](https://render.com/changelog/skip-auto-deploying-if-ci-checks-fail)。CI のチェックが 1 つも検出されないと、デプロイしない） |
+| **関係ない変更でも再デプロイされる** | 文書（`docs/`）・デスクトップ版（`apps/desktop/`）・実行プログラム（`apps/runner/`）を変えても、サービスは再デプロイされる。Render の **Build Filters**（Settings → Build & Deploy）で、「このパスが変わったときだけ」に絞れる（[Render: Monorepo Support](https://render.com/docs/monorepo-support)） |
+
+Build Filters の案【未確認。パスの書き方・包含と除外の併用は、Render の画面と文書で確かめる】:
+
+- Included Paths: `apps/service/**`, `apps/server/**`, `apps/web/**`, `apps/league-web/**`, `packages/**`, `data/**`, `scripts/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`
+- Ignored Paths: `docs/**`, `apps/desktop/**`, `apps/runner/**`, `e2e/**`
+
+サービスが依存するパッケージ（`packages/driver`・`referee`・`league`・`invite`・`runner-protocol`）は、実行プログラムとも共有しているので、
+`packages/**` は含めたままにする。
+
+## 3. 環境変数（Render の Environment）
+
+| 環境変数 | 値 |
+|---|---|
+| `LEAGUE_INVITE_SECRET` | **必須**。手順 1 の秘密鍵 |
+| `LEAGUE_DATA_DIR` | **必須（永続ディスクを使うため）**。ディスクの Mount Path（例 `/var/data`）。未設定だと、消えるディレクトリに保存される |
+| `COMMON_KEY` | 推奨。手順 1 の値。未設定だと、起動ログに警告が出る |
+| `LEAGUE_RUNNER_TOKEN` | 実行プログラムを使うなら必須。32 文字以上。**ないと試合が行われない** |
+| `LEAGUE_ADMIN_TOKEN` | 招待コードを発行するなら必須。32 文字以上。実行プログラムの合言葉とは別の値 |
+| `LEAGUE_LANGUAGES` | 既定 `javascript`。Python も受けるなら `javascript,python` |
+| `LEAGUE_ACTIVE_DAYS` | ログインも提出もない人を対戦から外すまでの日数（既定 30）。登録は残る |
+| `LEAGUE_CODE_DAYS` | 新しいグループに一括発行するコードの、既定の有効日数（既定 30） |
+| `NODE_ENV` | `production`（クッキーを https だけで送る）。Render が既定で入れる場合がある【未確認】 |
+| `ELECTRON_SKIP_BINARY_DOWNLOAD` | `1`（上の注意） |
+| `PORT` | Render が決めるので設定しない（コードは `PORT` を読む） |
+
+## 4. 初回の確認
+
+1. デプロイのログに、`listening on http://localhost:... (league data: /var/data, ...)` が出る。
+   `[設定] ...` が出て落ちるときは、メッセージのとおり環境変数を直す（`LEAGUE_INVITE_SECRET` が短い、など）。
+2. `https://<サービス名>.onrender.com/healthz` が `{"ok":true}` を返す。
+3. `/league/` でリーグの画面（ログイン）が出る。`/` は Blockly CHaser の画面。
+4. 管理者の PC から、試しに一括発行して、そのコードで `/league/` にログインできることを確かめる:
+   ```bash
+   # names.txt は 1 行 1 人のニックネーム (本名は入れない)
+   LEAGUE_URL=https://<サービス名>.onrender.com LEAGUE_ADMIN_TOKEN=... \
+     pnpm --filter @league/invite invite remote issue --labels names.txt --group 試し --out codes.csv
+   ```
+5. **再デプロイしても、発行済みのコードが残る**ことを確かめる（永続ディスクが効いているか。`invite remote list`）。
+   データの置き場の使用量（`diskBytes`）と、実行プログラムとの通信は、ログインして `/api/league/status` で見られる。
+
+## 5. 試合を動かすマシン
+
+試合を動かす「実行プログラム」は、**Docker の使えるマシンなら、どこでもよい**（管理者の PC、学校の PC、クラウドの VM など）。
+Render には、実行プログラムのほうから取りに行く（外からの接続は受けない）。つなぐ先は、設定の 3 つだけ（`apps/runner/.env.example`）。
+動かす場所を変えるときは、**マシンを移して、同じ設定で起動するだけ**（コードや Render 側の変更は要らない）。
+
+| 設定 | 内容 |
+|---|---|
+| `LEAGUE_SERVICE_URL` | Render の URL（**https** だけ。localhost を除く。合言葉を送るため） |
+| `LEAGUE_RUNNER_TOKEN` | Render の `LEAGUE_RUNNER_TOKEN` と同じ合言葉 |
+| `LEAGUE_RUNNER_ID` | 省略可。ログに出る名前（既定はマシンの名前） |
+
+Node 22 以上・pnpm・Docker・git を入れて、リポジトリを取ってくる。
+
+```bash
+pnpm install --frozen-lockfile
+cp apps/runner/.env.example apps/runner/.env    # 開いて、URL と合言葉を書く (.env は git に入らない)
+pnpm --filter @league/runner build-images       # Bot のイメージを作る (初回と、Dockerfile・py/ を変えたとき)
+pnpm --filter @league/runner start              # 起動 (Docker が動いていないと、起動しない)
+```
+
+- イメージは、Python と JavaScript の両方を作る（受け付ける言語を変えたとき、作り直さなくてよいように）。
+- Windows では、Docker Desktop を入れて、**起動しておく**。実行プログラムを止めている間（PC の電源を切る・スリープする・コンソールを閉じる）は、試合が進まない。
+- 試合は、同時に 1 つだけ渡される。結果は、Web サービスの審判で再生し直して確かめてから、レーティングに入れる。
+- 隔離の内容（ネットなし・読み取り専用・メモリ/プロセス数/CPU の上限）は [rules.md](rules.md)。
+
+## 6. 運用
+
+- **データが消えたとき・コードが使えなくなったとき**: 参加者が「招待コードが違います」と言ってきたら、入力の間違いのほかに、サーバーのデータが消えていることを疑う。
+  `invite remote list` が空なら、データが消えている。いまはバックアップの仕組みがないので、一括発行で発行し直して配る（提出・ランキングは失われる）。
+  消えていないのに通らないときは、**`LEAGUE_INVITE_SECRET` が、以前と同じか**を確かめる（違うと、コードが通らない）。
+- **ディスク**: 提出・棋譜（既定 14 日で消える）・台帳が増える。使用量を見て、足りなくなる前に増やす
+  （最小サイズ・拡張・縮小の条件は、Render の文書で確かめる【未確認】）。
+- **更新**: `main` に push（マージ）すると、自動で再デプロイされる（[自動デプロイ](#自動デプロイ)）。
+- **秘密鍵**: `LEAGUE_INVITE_SECRET` を変えると、発行済みのコードが全部使えなくなる。漏れたとき以外は変えない。別に控えておく。
+- **失効**: `invite remote revoke --serial N`（通し番号は `invite remote list` で見る）。すぐに効く。
+
+## 7. 確かめていないこと・足りないもの
+
+- Render でのビルドが通るか（pnpm、`--prod=false`、Electron の取得、ビルドの所要時間）。
+- `render.yaml`（Blueprint）はない。設定は、上の表を画面で入れる。
+- 「After CI Checks Pass」が、このリポジトリの CI で期待どおりに効くか。
+- 永続ディスクの最小サイズ・拡張の条件。再デプロイ時の停止時間。
+- データのバックアップと復元の仕組み。
+- 試合を動かすマシンの性能。負荷の見積もりは [scheduling.md](scheduling.md)。

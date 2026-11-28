@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest';
+import { DAY_MS, League, type Entry, type GameOutcome, type PairPlan } from './index.js';
+
+/** 日本時間 2026-11-16 (月曜) 12:00 */
+const NOW = Date.UTC(2026, 10, 16, 3, 0);
+const MIN = 60_000;
+
+/** a が先手の試合と、b が先手の試合。winner: a が勝つ / b が勝つ / 引き分け (2試合とも同じ結果) */
+function games(plan: PairPlan, winner: 'a' | 'b' | 'draw', reason = 'score', durationMs = 8000): [GameOutcome, GameOutcome] {
+  const w1 = winner === 'draw' ? 'draw' : winner === 'a' ? 'cool' : 'hot';
+  const w2 = winner === 'draw' ? 'draw' : winner === 'a' ? 'hot' : 'cool';
+  return [
+    { cool: plan.a, hot: plan.b, winner: w1, reason, durationMs },
+    { cool: plan.b, hot: plan.a, winner: w2, reason, durationMs },
+  ];
+}
+
+function setup(names: string[], config = {}, now = NOW): League {
+  const league = new League({ ...config }, () => 0.5);
+  for (const n of names) league.submit({ id: n, userId: `u-${n}`, name: n, now });
+  return league;
+}
+
+/** テスト用: 収束済み (試合数が多く、RD が小さい) にする */
+function converge(league: League, id: string, now: number, rd = 60): void {
+  const e = league.entry(id) as Entry;
+  e.games = 60;
+  e.rd = rd;
+  e.ratedAt = now;
+}
+
+function nextPlan(league: League, now: number): PairPlan {
+  const r = league.plan(now);
+  if (r.kind !== 'pair') throw new Error(`pair を期待したが idle (${r.reason})`);
+  return r.plan;
+}
+
+describe('参加者', () => {
+  it('2人未満なら、対戦しない', () => {
+    const league = setup(['a']);
+    expect(league.plan(NOW)).toMatchObject({ kind: 'idle', reason: 'no-entries' });
+  });
+
+  it('提出し直すと、古い提出は退役し、レーティングを引き継ぐ (RD は大きめに戻る)', () => {
+    const league = setup(['a1', 'b']);
+    const old = league.entry('a1') as Entry;
+    old.rating = 1700;
+    old.rd = 60;
+    old.ratedAt = NOW;
+    const next = league.submit({ id: 'a2', userId: 'u-a1', name: 'a2', now: NOW });
+    expect(league.entry('a1')?.status).toBe('retired');
+    expect(next.rating).toBe(1700);
+    expect(next.rd).toBeGreaterThanOrEqual(league.config.newVersionRd);
+    expect(league.plan(NOW)).toMatchObject({ kind: 'pair' }); // a2 と b
+  });
+
+  it('一定期間、接続も提出もない人は、対戦の対象から外れる', () => {
+    const league = setup(['a', 'b']);
+    const later = NOW + (league.config.activeWithinDays + 1) * DAY_MS;
+    expect(league.plan(later)).toMatchObject({ kind: 'idle', reason: 'no-entries' });
+    league.touch('a', later);
+    league.touch('b', later);
+    expect(league.plan(later)).toMatchObject({ kind: 'pair' });
+  });
+
+  it('外れるまでの日数は設定できる (activeWithinDays)', () => {
+    const league = setup(['a', 'b'], { activeWithinDays: 90 });
+    expect(league.plan(NOW + 89 * DAY_MS)).toMatchObject({ kind: 'pair' });
+    expect(league.plan(NOW + 91 * DAY_MS)).toMatchObject({ kind: 'idle', reason: 'no-entries' });
+    expect(() => new League({ activeWithinDays: 0 })).toThrow();
+  });
+});
+
+describe('対戦の選び方', () => {
+  it('新人 (試合数が少ない) を優先する', () => {
+    const league = setup(['old1', 'old2', 'old3', 'old4', 'newbie']);
+    for (const id of ['old1', 'old2', 'old3', 'old4']) converge(league, id, NOW);
+    for (let i = 0; i < 3; i++) {
+      const plan = nextPlan(league, NOW);
+      expect([plan.a, plan.b]).toContain('newbie');
+      league.applyPairResult(plan, games(plan, 'draw', 'score', 100), NOW + i * MIN);
+    }
+  });
+
+  it('全員が収束していれば、何も実行しない (負荷ゼロ)', () => {
+    const league = setup(['a', 'b', 'c']);
+    for (const id of ['a', 'b', 'c']) converge(league, id, NOW);
+    expect(league.plan(NOW)).toMatchObject({ kind: 'idle', reason: 'satisfied' });
+  });
+
+  it('同じユーザーの提出同士は対戦させない', () => {
+    const league = setup(['a', 'b']);
+    league.submit({ id: 'a2', userId: 'u-a', name: 'a2', now: NOW }); // a は退役、a2 が有効
+    const plan = nextPlan(league, NOW);
+    expect(new Set([plan.a, plan.b])).toEqual(new Set(['a2', 'b']));
+  });
+});
+
+describe('結果の反映', () => {
+  it('勝った方が上がり、負けた方が下がる。2試合とも記録され、同じマップのシードが使われる', () => {
+    const league = setup(['a', 'b']);
+    const plan = nextPlan(league, NOW);
+    const rec = league.applyPairResult(plan, games(plan, 'a'), NOW + MIN);
+    expect(rec.scoreA).toBe(2);
+    expect(league.entry(plan.a)!.rating).toBeGreaterThan(1500);
+    expect(league.entry(plan.b)!.rating).toBeLessThan(1500);
+    expect(league.entry(plan.a)).toMatchObject({ games: 2, wins: 2 });
+    expect(league.entry(plan.b)).toMatchObject({ games: 2, losses: 2 });
+    expect(rec.games[0].cool).toBe(plan.a);
+    expect(rec.games[1].cool).toBe(plan.b);
+    expect(rec.seed).toBe(plan.seed);
+  });
+
+  it('先手・後手が plan と合わない結果は受け付けない', () => {
+    const league = setup(['a', 'b']);
+    const plan = nextPlan(league, NOW);
+    const bad = games(plan, 'a');
+    bad[0] = { ...bad[0], cool: plan.b, hot: plan.a };
+    expect(() => league.applyPairResult(plan, bad, NOW)).toThrow('先手・後手');
+  });
+
+  it('プログラムの異常 (時間切れ・異常終了・反則) で負け続けると、対戦から外れる', () => {
+    const league = setup(['bad', 'ok1', 'ok2']);
+    for (let i = 0; i < 12 && league.entry('bad')?.status === 'active'; i++) {
+      const r = league.plan(NOW + i * 10 * MIN);
+      if (r.kind !== 'pair') break;
+      const badIsA = r.plan.a === 'bad';
+      if (r.plan.a !== 'bad' && r.plan.b !== 'bad') {
+        league.applyPairResult(r.plan, games(r.plan, 'draw'), NOW + i * 10 * MIN);
+        continue;
+      }
+      league.applyPairResult(r.plan, games(r.plan, badIsA ? 'b' : 'a', 'crash'), NOW + i * 10 * MIN);
+    }
+    expect(league.entry('bad')?.status).toBe('suspended');
+    expect(league.entry('bad')?.suspendedReason).toContain('連続');
+    const plan = nextPlan(league, NOW + 200 * MIN);
+    expect([plan.a, plan.b]).not.toContain('bad');
+  });
+
+  it('スコアで負けただけなら (プログラムの異常でなければ)、何度負けても外れない', () => {
+    const league = setup(['weak', 'strong'], { maxPairsPerPairPerDay: 100, dutyCycle: 1, burstSeconds: 100_000 });
+    for (let i = 0; i < 10; i++) {
+      const plan = nextPlan(league, NOW + i * 10 * MIN);
+      league.applyPairResult(plan, games(plan, plan.a === 'weak' ? 'b' : 'a'), NOW + i * 10 * MIN);
+    }
+    expect(league.entry('weak')?.status).toBe('active');
+  });
+});
+
+describe('負荷の制御', () => {
+  it('稼働率の予算: 使い切ると待たされ、時間が経つと再開する', () => {
+    // 稼働率 10%、貯められるのは 20 秒ぶんまで。1ペアは 16 秒 (8 秒 × 2試合)
+    const league = setup(['a', 'b'], { dutyCycle: 0.1, burstSeconds: 20, initialGameSeconds: 8, maxPairsPerPairPerDay: 100 });
+    const plan = nextPlan(league, NOW);
+    league.applyPairResult(plan, games(plan, 'draw'), NOW);
+    const wait = league.plan(NOW);
+    expect(wait).toMatchObject({ kind: 'idle', reason: 'budget' });
+    // 残り 4 秒ぶん → あと 12 秒ぶん必要 → 稼働率 10% なので約 120 秒待つ
+    if (wait.kind === 'idle') expect(wait.retryAfterMs).toBeGreaterThanOrEqual(100_000);
+    expect(league.plan(NOW + 60_000)).toMatchObject({ kind: 'idle', reason: 'budget' });
+    expect(league.plan(NOW + 130_000)).toMatchObject({ kind: 'pair' });
+  });
+
+  it('予算を使いすぎた (試合が見積もりより長かった) ぶんは、次の対戦が遅れることで返す', () => {
+    const league = setup(['a', 'b'], { dutyCycle: 0.1, burstSeconds: 20, initialGameSeconds: 5, maxPairsPerPairPerDay: 100 });
+    const plan = nextPlan(league, NOW);
+    league.applyPairResult(plan, games(plan, 'draw', 'score', 60_000), NOW); // 120 秒かかった
+    expect(league.loadStatus(NOW).tokensSeconds).toBeLessThan(0);
+    expect(league.plan(NOW + 600_000)).toMatchObject({ kind: 'idle', reason: 'budget' });
+  });
+
+  it('1日の試合数の上限に達すると、翌日の0時 (日本時間) まで待つ', () => {
+    const league = setup(['a', 'b', 'c'], { maxGamesPerDay: 4, dutyCycle: 1, burstSeconds: 10_000, maxPairsPerPairPerDay: 100 });
+    for (let i = 0; i < 2; i++) {
+      const plan = nextPlan(league, NOW + i * MIN);
+      league.applyPairResult(plan, games(plan, 'draw', 'score', 100), NOW + i * MIN);
+    }
+    const r = league.plan(NOW + 3 * MIN);
+    expect(r).toMatchObject({ kind: 'idle', reason: 'daily-cap' });
+    // 翌日 0:00 JST (= 15:00 UTC) まで。12:00 JST なら約12時間
+    if (r.kind === 'idle') expect(r.retryAfterMs).toBeGreaterThan(11 * 60 * MIN);
+    expect(league.plan(NOW + 13 * 60 * MIN)).toMatchObject({ kind: 'pair' });
+  });
+
+  it('1人あたりの1日の試合数の上限: 超える人は選ばれない', () => {
+    const league = setup(['a', 'b'], { maxGamesPerPlayerPerDay: 2, dutyCycle: 1, burstSeconds: 10_000 });
+    const plan = nextPlan(league, NOW);
+    league.applyPairResult(plan, games(plan, 'draw', 'score', 100), NOW);
+    expect(league.plan(NOW + MIN)).toMatchObject({ kind: 'idle', reason: 'satisfied' });
+    expect(league.plan(NOW + 13 * 60 * MIN)).toMatchObject({ kind: 'pair' }); // 翌日は再開
+  });
+
+  it('同じ2人の対戦は、1日あたり maxPairsPerPairPerDay ペアまで', () => {
+    const league = setup(['a', 'b'], { maxPairsPerPairPerDay: 2, dutyCycle: 1, burstSeconds: 10_000 });
+    for (let i = 0; i < 2; i++) {
+      const plan = nextPlan(league, NOW + i * MIN);
+      league.applyPairResult(plan, games(plan, 'draw', 'score', 100), NOW + i * MIN);
+    }
+    expect(league.plan(NOW + 3 * MIN)).toMatchObject({ kind: 'idle' });
+  });
+
+  it('1人の遅いプログラムが、実行環境を占有できない (1日に使える実行時間の上限)', () => {
+    const league = setup(['slow', 'x', 'y'], { maxSecondsPerPlayerPerDay: 100, dutyCycle: 1, burstSeconds: 10_000, maxPairsPerPairPerDay: 100 });
+    let slowGames = 0;
+    for (let i = 0; i < 20; i++) {
+      const r = league.plan(NOW + i * MIN);
+      if (r.kind !== 'pair') break;
+      const involvesSlow = r.plan.a === 'slow' || r.plan.b === 'slow';
+      league.applyPairResult(r.plan, games(r.plan, 'draw', 'score', involvesSlow ? 60_000 : 100), NOW + i * MIN);
+      if (involvesSlow) slowGames += 2;
+    }
+    // 1ペアで 120 秒使うので、上限 (100 秒) を超えた時点で、それ以上は選ばれない
+    expect(slowGames).toBe(2);
+  });
+
+  it('実行環境の不具合は、レーティングを動かさず、待ち時間が指数的に伸びる。成功すると戻る', () => {
+    const league = setup(['a', 'b']);
+    const d1 = league.recordInfraError(NOW);
+    const d2 = league.recordInfraError(NOW + d1);
+    expect(d2).toBe(d1 * 2);
+    expect(league.plan(NOW + d1)).toMatchObject({ kind: 'idle', reason: 'backoff' });
+    const plan = nextPlan(league, NOW + d1 + d2 + 1);
+    league.applyPairResult(plan, games(plan, 'draw', 'score', 100), NOW + d1 + d2 + 1);
+    expect(league.recordInfraError(NOW + 10 * MIN)).toBe(d1); // 成功したので、最初に戻った
+  });
+});
+
+describe('ランキング', () => {
+  function played(): League {
+    const league = setup(['a', 'b', 'c'], { dutyCycle: 1, burstSeconds: 100_000, maxPairsPerPairPerDay: 100 });
+    // a と b が 2ペア (各4試合)、c は a と1ペア (2試合)
+    const pairs: [string, string, 'a' | 'b'][] = [['a', 'b', 'a'], ['a', 'b', 'a'], ['a', 'c', 'a']];
+    pairs.forEach(([x, y, w], i) => {
+      const plan: PairPlan = { pairId: `p${i + 1}`, a: x, b: y, seed: i, estimatedSeconds: 10 };
+      league.applyPairResult(plan, games(plan, w, 'score', 100), NOW + i * MIN);
+    });
+    return league;
+  }
+
+  it('通算: 配置試合数 (10) に達するまでは暫定。順位は rating − 2×RD で決まる', () => {
+    const r = played().ranking(NOW + 10 * MIN);
+    expect(r.ranked).toEqual([]);
+    expect(r.provisional.map((x) => x.id)).toContain('a');
+    const a = r.provisional.find((x) => x.id === 'a')!;
+    expect(a.score).toBeCloseTo(a.rating - 2 * a.rd, 6);
+  });
+
+  it('退役・停止した提出は、順位に載らない', () => {
+    const league = played();
+    league.suspend('b', 'test');
+    const ids = [...league.ranking(NOW + 10 * MIN).ranked, ...league.ranking(NOW + 10 * MIN).provisional].map((x) => x.id);
+    expect(ids).not.toContain('b');
+  });
+});
+
+describe('保存と復元', () => {
+  it('toJSON → fromJSON で、同じ状態から同じ次の対戦を選ぶ', () => {
+    const league = setup(['a', 'b', 'c', 'd']);
+    for (let i = 0; i < 3; i++) {
+      const plan = nextPlan(league, NOW + i * 10 * MIN);
+      league.applyPairResult(plan, games(plan, 'a'), NOW + i * 10 * MIN);
+    }
+    const restored = League.fromJSON(JSON.parse(JSON.stringify(league.toJSON())), {}, () => 0.5);
+    const t = NOW + 60 * MIN;
+    expect(restored.plan(t)).toEqual(league.plan(t));
+    expect(restored.ranking(t)).toEqual(league.ranking(t));
+    expect(restored.loadStatus(t)).toEqual(league.loadStatus(t));
+  });
+
+  it('古い対戦記録は、保存期間を過ぎると消える (メモリを使い続けない)', () => {
+    const league = setup(['a', 'b'], { retentionDays: 2, dutyCycle: 1, burstSeconds: 100_000, maxPairsPerPairPerDay: 100 });
+    for (let day = 0; day < 5; day++) {
+      const t = NOW + day * DAY_MS;
+      league.touch('a', t);
+      league.touch('b', t);
+      const plan = nextPlan(league, t);
+      league.applyPairResult(plan, games(plan, 'draw', 'score', 100), t);
+    }
+    expect(league.allPairs().length).toBeLessThanOrEqual(3);
+  });
+});

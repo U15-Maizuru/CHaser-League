@@ -16,6 +16,12 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 ## 構成 (リーグ)
 - `packages/referee` — 1 試合の審判 (手番・反則・時間切れ・記録と再現)。ルール本体は `packages/engine` だけ
 - `packages/driver` — 提出された Bot を書き換えずに動かし、審判とつないで 1 試合を進める
+- `packages/league` — 対戦スケジュール (負荷の制御) と Glicko のランキング。保存先にも実行環境にも依存しない
+- `packages/invite` — 招待コード (秘密鍵と通し番号から作る 10 文字) と、発行の台帳・CLI
+- `packages/runner-protocol` — Web サービスと試合の実行プログラムのあいだの約束 (試合の受け渡しと結果の形)
+- `apps/service` — Web サービス。Blockly CHaser を同じ http サーバーに取り付け、リーグの API (`/api/league`)・実行プログラムへの試合の受け渡し (`/api/runner`)・管理 API (`/api/admin`) を足す
+- `apps/league-web` — リーグの画面 (`/league`。ログイン・提出・ランキング・対戦の記録の再生)。Blockly CHaser の画面の部品 (`apps/web`) を読み込んで使う
+- `apps/runner` — 試合の実行プログラム。Docker の使えるマシンで動き、Web サービスから試合を取りに行って、結果を返す
 - `docs/league` — リーグの仕様と運用
 
 ## ルール

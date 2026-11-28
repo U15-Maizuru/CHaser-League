@@ -1,0 +1,205 @@
+// リーグの中心の処理。HTTP には依存しない (routes-*.ts が HTTP とつなぐ)。
+//
+// LeagueService は、リーグの状態 (League) と、保存先 (FileStore) を持ち、次の部品をつなぐ窓口:
+//   RunnerQueue     試合の実行プログラムとのやりとり (試合を渡す・結果を確かめて反映する)        runner-queue.ts
+// ここには、提出の受け付け・順位表・対戦の記録と状況を置く。
+
+import { checkBotSource, type BotLanguage } from '@league/driver';
+import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
+import type { ClaimResponse } from '@league/runner-protocol';
+import type { ServiceConfig } from './config.js';
+import { UserError } from './errors.js';
+import { RunnerQueue } from './runner-queue.js';
+import type { FileStore, Submission } from './store.js';
+
+/** 提出の間隔と、1日の回数の上限 (1人あたり) */
+const SUBMIT_INTERVAL_MS = 30_000;
+const SUBMIT_PER_DAY = 30;
+
+export type PublicEntry = Pick<Entry, 'id' | 'name' | 'rating' | 'rd' | 'status' | 'games' | 'wins' | 'draws' | 'losses' | 'createdAt'> & {
+  language: BotLanguage | null;
+  suspendedReason?: string;
+};
+
+/** 画面に出す順位表。userId は出さない */
+type PublicRow = Omit<RankingResult['ranked'][number], 'userId'>;
+export interface ServiceRanking {
+  ranked: PublicRow[];
+  provisional: PublicRow[];
+}
+
+export class LeagueService {
+  readonly league: League;
+  private readonly runner: RunnerQueue;
+  private submits = new Map<string, number[]>();
+  private usage = 0;
+  private usageAt = -Infinity;
+
+  constructor(
+    private readonly store: FileStore,
+    private readonly config: ServiceConfig,
+    private readonly now: () => number = Date.now,
+  ) {
+    const snapshot = store.loadLeague();
+    this.league = snapshot ? League.fromJSON(snapshot, config.league) : new League(config.league);
+    this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save() });
+  }
+
+  private save(): void {
+    this.store.saveLeague(this.league.toJSON());
+  }
+
+  // ---------------------------------------------------------------- 参加者・提出
+
+  /** ログインや画面を開いたとき。しばらくログインしない人を対戦から外す仕組み (activeWithinDays) のため */
+  touchUser(userId: string): void {
+    const now = this.now();
+    let changed = false;
+    for (const e of this.league.allEntries()) {
+      if (e.userId === userId && e.status === 'active') {
+        this.league.touch(e.id, now);
+        changed = true;
+      }
+    }
+    if (changed) this.save();
+  }
+
+  entriesOf(userId: string): PublicEntry[] {
+    return this.league
+      .allEntries()
+      .filter((e) => e.userId === userId)
+      .map((e) => this.publicEntry(e))
+      .sort((x, y) => y.createdAt - x.createdAt);
+  }
+
+  private publicEntry(e: Readonly<Entry>): PublicEntry {
+    return {
+      id: e.id,
+      name: e.name,
+      rating: e.rating,
+      rd: e.rd,
+      status: e.status,
+      games: e.games,
+      wins: e.wins,
+      draws: e.draws,
+      losses: e.losses,
+      createdAt: e.createdAt,
+      language: this.store.submission(e.id)?.language ?? null,
+      ...(e.suspendedReason ? { suspendedReason: e.suspendedReason } : {}),
+    };
+  }
+
+  /** 自分の提出だけ、プログラムを返す */
+  sourceOf(userId: string, entryId: string): Submission | null {
+    const s = this.store.submission(entryId);
+    return s && s.userId === userId ? s : null;
+  }
+
+  /**
+   * 提出する。nickname: 招待コードの発行のときに決まったニックネーム。これが表示名になる。
+   * 参加者は名前を付けないので、input に name が入っていても使わない。
+   */
+  submit(userId: string, input: { language?: unknown; source?: unknown }, nickname: string): PublicEntry {
+    const now = this.now();
+    if (typeof input.language !== 'string' || !this.config.languages.includes(input.language as BotLanguage)) {
+      throw new UserError(`この言語は、いまは受け付けていません (受け付けている言語: ${this.config.languages.join(', ')})`);
+    }
+    const language = input.language as BotLanguage;
+    if (typeof input.source !== 'string') throw new UserError('プログラムがありません');
+    const problem = checkBotSource({ language, source: input.source });
+    if (problem) throw new UserError(problem);
+    const recent = this.recentSubmits(userId, now);
+
+    const version = this.league.allEntries().filter((e) => e.userId === userId).length + 1;
+    const entryId = `${userId}.${version}`;
+    // 先にプログラムを保存する (League に登録してから保存に失敗すると、プログラムのない参加者が残るため)
+    this.store.saveSubmission({ entryId, userId, name: nickname, language, source: input.source, createdAt: now });
+    const entry = this.league.submit({ id: entryId, userId, name: nickname, now });
+    this.save();
+    recent.push(now);
+    this.submits.set(userId, recent);
+    return this.publicEntry(entry);
+  }
+
+  /** 直近 1 日の提出の時刻。続けて提出しすぎ・1 日の回数の上限なら、断る */
+  private recentSubmits(userId: string, now: number): number[] {
+    const recent = (this.submits.get(userId) ?? []).filter((t) => now - t < DAY_MS);
+    const last = recent[recent.length - 1];
+    if (last !== undefined && now - last < SUBMIT_INTERVAL_MS) {
+      throw new UserError(`続けて提出するときは、${Math.ceil((SUBMIT_INTERVAL_MS - (now - last)) / 1000)} 秒待ってください`, 429);
+    }
+    if (recent.length >= SUBMIT_PER_DAY) throw new UserError(`提出は1日 ${SUBMIT_PER_DAY} 回までです`, 429);
+    return recent;
+  }
+
+  // ---------------------------------------------------------------- 実行プログラム (RunnerQueue に任せる)
+
+  expireLease(): void {
+    this.runner.expireLease();
+  }
+
+  claim(protocol: unknown, runnerId: string): ClaimResponse {
+    return this.runner.claim(protocol, runnerId);
+  }
+
+  /** 実行プログラムからの結果。受け付けられないときは UserError */
+  report(jobId: string, body: unknown): void {
+    this.runner.report(jobId, body);
+  }
+
+  // ---------------------------------------------------------------- 見る
+
+  /** 順位表。userId は返さない */
+  ranking(): ServiceRanking {
+    const r = this.league.ranking(this.now());
+    const strip = ({ userId: _userId, ...rest }: RankingResult['ranked'][number]): PublicRow => rest;
+    return { ranked: r.ranked.map(strip), provisional: r.provisional.map(strip) };
+  }
+
+  // ---------------------------------------------------------------- 対戦の記録・状況
+
+  /** 最近のペア (新しい順)。entryIds を渡すと、その参加者のものだけ */
+  recentPairs(options: { entryIds?: ReadonlySet<string>; limit?: number } = {}) {
+    const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+    const ids = options.entryIds;
+    const name = (id: string) => this.league.entry(id)?.name ?? id;
+    return this.league
+      .allPairs()
+      .filter((p) => !ids || ids.has(p.a) || ids.has(p.b))
+      .slice(-limit)
+      .reverse()
+      .map((p) => ({
+        id: p.id,
+        at: p.at,
+        a: { id: p.a, name: name(p.a) },
+        b: { id: p.b, name: name(p.b) },
+        scoreA: p.scoreA,
+        games: p.games.map((g) => ({ cool: g.cool, hot: g.hot, winner: g.winner, reason: g.reason })),
+      }));
+  }
+
+  /** ペアの記録 (棋譜)。ログは、見ている人の参加者のぶんだけ入れる */
+  pairDetail(id: string, viewerUserId: string) {
+    const p = this.store.pair(id);
+    if (!p) return null;
+    const own = Object.fromEntries(Object.entries(p.logs).filter(([entryId]) => this.league.entry(entryId)?.userId === viewerUserId));
+    return { ...p, logs: own };
+  }
+
+  /** 状況: 対戦の負荷・実行プログラム・ディスクの使用量 */
+  status() {
+    const now = this.now();
+    // ディスクの使用量 (目安)。全ファイルを数えるので、1分は前の値を使う
+    if (now - this.usageAt >= 60_000) {
+      this.usageAt = now;
+      this.usage = this.store.usageBytes();
+    }
+    return {
+      now,
+      diskBytes: this.usage,
+      load: this.league.loadStatus(now),
+      ...this.runner.state(),
+      languages: this.config.languages,
+    };
+  }
+}

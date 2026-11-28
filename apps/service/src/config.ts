@@ -1,0 +1,79 @@
+// Web サービスの設定。すべて環境変数から読む (Render の Environment に設定する)。
+
+import path from 'node:path';
+import { BOT_LANGUAGES, DEFAULT_THINK_BUDGET_MS, DEFAULT_TURN_MS, type BotLanguage } from '@league/driver';
+import { DEFAULT_CONFIG, type LeagueConfig } from '@league/league';
+
+export interface ServiceConfig {
+  port: number;
+  /** リーグのデータ (提出・レーティング・棋譜・台帳) の保存先。Render では永続ディスクの場所にする */
+  dataDir: string;
+  /** 招待コードの秘密鍵 (base64)。`pnpm --filter @league/invite invite secret` で作ったもの */
+  inviteSecret: string;
+  /** 実行プログラムの合言葉。なければ、実行プログラムの API を開かない */
+  runnerToken: string | null;
+  /** 管理 API (/api/admin) の合言葉。招待コードの一括発行・失効・一覧に使う。なければ管理 API を開かない */
+  adminToken: string | null;
+  /** 新しいグループに一括発行するコードの、既定の有効日数 */
+  codeDays: number;
+  /** 提出を受け付ける言語 */
+  languages: BotLanguage[];
+  /** https のときだけ送るクッキーにする (本番) */
+  secureCookies: boolean;
+  /** ログインしたままでいられる日数 */
+  sessionDays: number;
+  /** 実行プログラムが試合を持っていられる時間。過ぎたら、実行プログラムが止まったとみなす */
+  leaseMs: number;
+  /** 1手の制限時間と、1試合の持ち時間 (driver の既定と同じ) */
+  turnTimeoutMs: number;
+  thinkBudgetMs: number;
+  /** リーグの画面 (apps/league-web) のビルドの場所。Blockly CHaser の画面の場所は Blockly CHaser の設定 (WEB_DIST) */
+  leagueWebDist: string;
+  /** Blockly CHaser の Socket.io の CORS (通常は不要) */
+  corsOrigin: string | undefined;
+  league: Partial<LeagueConfig>;
+}
+
+export class ConfigError extends Error {}
+
+function parseLanguages(text: string | undefined): BotLanguage[] {
+  const list = (text ?? 'javascript').split(',').map((s) => s.trim()).filter(Boolean);
+  for (const l of list) {
+    if (!(BOT_LANGUAGES as readonly string[]).includes(l)) throw new ConfigError(`LEAGUE_LANGUAGES に知らない言語があります: ${l}`);
+  }
+  if (list.length === 0) throw new ConfigError('LEAGUE_LANGUAGES が空です');
+  return [...new Set(list)] as BotLanguage[];
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig {
+  const inviteSecret = env.LEAGUE_INVITE_SECRET;
+  if (!inviteSecret) throw new ConfigError('LEAGUE_INVITE_SECRET (招待コードの秘密鍵) を設定してください');
+  if (Buffer.from(inviteSecret, 'base64').length < 32) throw new ConfigError('LEAGUE_INVITE_SECRET が短すぎます (32バイト以上の base64)');
+  const runnerToken = env.LEAGUE_RUNNER_TOKEN || null;
+  if (runnerToken !== null && runnerToken.length < 32) throw new ConfigError('LEAGUE_RUNNER_TOKEN は 32 文字以上にしてください');
+  const adminToken = env.LEAGUE_ADMIN_TOKEN || null;
+  if (adminToken !== null && adminToken.length < 32) throw new ConfigError('LEAGUE_ADMIN_TOKEN は 32 文字以上にしてください');
+  const positive = (name: string, fallback: number, max: number): number => {
+    const v = env[name] === undefined ? fallback : Number(env[name]);
+    if (!Number.isInteger(v) || v < 1 || v > max) throw new ConfigError(`${name} は 1〜${max} の整数にしてください`);
+    return v;
+  };
+  return {
+    port: Number(env.PORT ?? 3000),
+    dataDir: path.resolve(env.LEAGUE_DATA_DIR ?? 'league-data'),
+    inviteSecret,
+    runnerToken,
+    adminToken,
+    codeDays: positive('LEAGUE_CODE_DAYS', 30, 3000),
+    languages: parseLanguages(env.LEAGUE_LANGUAGES),
+    secureCookies: env.NODE_ENV === 'production',
+    sessionDays: 7,
+    leaseMs: 20 * 60_000,
+    turnTimeoutMs: DEFAULT_TURN_MS,
+    thinkBudgetMs: DEFAULT_THINK_BUDGET_MS,
+    leagueWebDist: env.LEAGUE_WEB_DIST ? path.resolve(env.LEAGUE_WEB_DIST) : path.resolve(import.meta.dirname, '../../league-web/dist'),
+    corsOrigin: env.CORS_ORIGIN,
+    // 登録は残したまま、この日数 (ログインも提出もない) 過ぎたら対戦から外す。ログインか再提出で戻る
+    league: { activeWithinDays: positive('LEAGUE_ACTIVE_DAYS', DEFAULT_CONFIG.activeWithinDays, 3650) },
+  };
+}

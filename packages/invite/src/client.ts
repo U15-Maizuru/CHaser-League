@@ -1,0 +1,98 @@
+// 管理 API (/api/admin) のクライアント。CLI (`invite remote`) から使う。
+// fetch だけを使うので、Node でもブラウザでも動く (ファイルや node: の部品は使わない)。
+// 型は client-types.ts、日時の表示と CSV は client-format.ts にある (ここから、まとめて出す)。
+
+import type { BatchIssueOptions, IssuedView, IssueResult } from './client-types.ts';
+
+export type * from './client-types.ts';
+export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime } from './client-format.ts';
+
+// ニックネームの検査の警告の文言 (label.ts は、Node の部品を使わないので、画面でも読み込める)
+export { WARNING_TEXT, normalizeForMatch } from './label.ts';
+
+export class AdminError extends Error {
+  /** HTTP の状態コード。サーバーにつながらなかったときは 0 */
+  readonly status: number;
+
+  // 引数プロパティ (readonly status など) は、Node の型除去だけの実行 (CLI) では使えないので、ふつうに書く
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export interface AdminClientOptions {
+  /** サーバーの URL (例 https://example.onrender.com)。末尾の / は除く */
+  baseUrl: string;
+  /** 管理 API の合言葉 (LEAGUE_ADMIN_TOKEN) */
+  token: string;
+  /** テスト用: fetch の差し替え */
+  fetch?: typeof fetch;
+  /** 応答を待つ時間 (ms)。既定 30 秒 */
+  timeoutMs?: number;
+}
+
+export class AdminClient {
+  private readonly base: string;
+  private readonly token: string;
+  private readonly doFetch: typeof fetch;
+  private readonly timeoutMs: number;
+
+  constructor(options: AdminClientOptions) {
+    this.base = options.baseUrl.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/[^/\s]+/.test(this.base)) throw new AdminError('サーバーの URL を入れてください (例 https://example.onrender.com)', 0);
+    this.token = options.token.trim();
+    if (!this.token) throw new AdminError('管理 API の合言葉がありません', 0);
+    this.doFetch = options.fetch ?? fetch;
+    this.timeoutMs = options.timeoutMs ?? 30_000;
+  }
+
+  private async call<T>(method: 'GET' | 'POST', pathname: string, body?: unknown): Promise<T> {
+    let res: Response;
+    try {
+      res = await this.doFetch(`${this.base}/api/admin${pathname}`, {
+        method,
+        headers: { Authorization: `Bearer ${this.token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (e) {
+      const timeout = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
+      throw new AdminError(timeout ? 'サーバーの応答がありません (時間切れ)' : `サーバーにつながりません (${this.base})`, 0);
+    }
+    let json: { ok?: boolean; error?: string } & Record<string, unknown> = {};
+    try {
+      json = (await res.json()) as typeof json;
+    } catch {
+      /* 本文が JSON でないとき */
+    }
+    if (res.status === 401) throw new AdminError('合言葉が違います。サーバーの LEAGUE_ADMIN_TOKEN と合わせてください', 401);
+    if (res.status === 404 && json.error === undefined) {
+      throw new AdminError('管理 API がありません。サーバーに LEAGUE_ADMIN_TOKEN が設定されているか確かめてください', 404);
+    }
+    if (!res.ok) throw new AdminError(json.error ?? `サーバーのエラー (${res.status})`, res.status);
+    return json as T;
+  }
+
+  /** 一括発行。全部の検査に通らなければ、1つも発行しない (理由は行ごとに、エラーの本文に入る) */
+  async issue(labels: string[], options: BatchIssueOptions): Promise<IssueResult> {
+    const body = {
+      labels,
+      groupName: options.groupName,
+      ...(options.days !== undefined ? { days: options.days } : {}),
+      ...(options.noExpiry ? { noExpiry: true } : {}),
+    };
+    const r = await this.call<IssueResult>('POST', '/issue', body);
+    return { entries: r.entries, warnings: r.warnings };
+  }
+
+  /** 発行したコードを失効させる (そのコードのセッションも、すぐに使えなくなる) */
+  async revoke(serial: number): Promise<void> {
+    await this.call('POST', '/revoke', { serial });
+  }
+
+  /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */
+  async issued(): Promise<IssuedView[]> {
+    return (await this.call<{ issued: IssuedView[] }>('GET', '/issued')).issued;
+  }
+}

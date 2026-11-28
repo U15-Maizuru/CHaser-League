@@ -1,0 +1,252 @@
+/* リーグの画面だけの部品。色・余白は Blockly CHaser のデザイントークン (tokens.css) を使う。 */
+
+.league-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.league-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.league-card {
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  max-width: 960px;
+}
+
+.league-login {
+  max-width: 480px;
+}
+
+.league-h2 {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+
+.league-sub {
+  color: var(--c-text-sub);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.league-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.league-ok {
+  border-color: var(--c-ok);
+  background: color-mix(in srgb, var(--c-ok) 12%, var(--c-surface));
+  color: var(--c-text);
+}
+
+.league-table-wrap {
+  overflow-x: auto;
+}
+
+.league-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 520px;
+}
+
+.league-table th,
+.league-table td {
+  text-align: left;
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--c-border);
+  vertical-align: top;
+}
+
+.league-table th {
+  color: var(--c-text-sub);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.league-rank {
+  font-weight: 700;
+  font-size: var(--fs-lg);
+}
+
+.league-row--mine,
+.league-row--active {
+  background: var(--c-surface-2);
+}
+
+.league-pairs {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.league-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-1);
+  color: inherit;
+  text-decoration: none;
+}
+
+.league-pair__when {
+  color: var(--c-text-sub);
+}
+
+.league-pair__score {
+  font-weight: 700;
+}
+
+.league-pair__score--win {
+  color: var(--c-ok);
+}
+
+.league-pair__score--lose {
+  color: var(--c-hot);
+}
+
+.league-replay {
+  max-width: 720px;
+}
+
+.league-board {
+  /* 盤面の部品は、空いている場所いっぱいに収まる。棋譜では高さを決めておく */
+  height: min(70vh, 640px);
+  display: flex;
+}
+
+.league-result {
+  font-weight: 700;
+  margin: 0;
+}
+
+.league-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.league-slider {
+  width: 100%;
+  min-height: var(--tap);
+}
+
+.league-logs pre {
+  max-height: 240px;
+  overflow: auto;
+  background: var(--c-surface-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-1);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.league-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* マイページ: いまのプログラム */
+.league-who {
+  margin: 0;
+  color: var(--c-text-sub);
+  font-weight: 600;
+}
+
+.league-current__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.league-current__name {
+  font-size: var(--fs-xl, 1.5rem);
+  font-weight: 700;
+  margin: 0;
+  word-break: break-all;
+}
+
+.league-badge {
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.league-badge--active {
+  border-color: var(--c-ok);
+  color: var(--c-ok);
+}
+
+/* 数字のタイル。狭い画面では折り返す */
+.league-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+}
+.league-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: var(--sp-3);
+  background: var(--c-surface-2);
+  border-radius: var(--r-1);
+}
+.league-stat__value {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.league-stat__label {
+  color: var(--c-text-sub);
+  font-size: 0.85rem;
+}
+
+/* たたんでおく欄 (これまでのプログラム・公開での名前) */
+.league-details > summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: var(--fs-lg);
+}
+.league-details[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+.league-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.league-history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--c-border);
+}
