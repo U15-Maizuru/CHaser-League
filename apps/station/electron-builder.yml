@@ -1,0 +1,26 @@
+appId: League.Station
+productName: CHaser League Station
+# ネイティブモジュールは使わない (全部 1 つのファイルにまとめてある)。再ビルドの工程は、ワークスペース全体を走査して、
+# 関係のないフォルダ (package.json のない packages/engine の残骸など) で失敗することがあるので、飛ばす
+npmRebuild: false
+directories:
+  output: release
+  buildResources: build
+# メインとプリロードは、依存ごと 1 つのファイルにまとめてある (build.mjs)。node_modules は同梱しない。
+# engine/ (子プロセスのスクリプトと、Bot のイメージの素材) は、docker build が読むので、asar の外 (resources/engine) に置く
+files:
+  - dist/**
+  - '!dist/engine/**'
+  - package.json
+extraResources:
+  - from: dist/engine
+    to: engine
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false

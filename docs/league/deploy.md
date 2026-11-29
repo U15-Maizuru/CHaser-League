@@ -141,8 +141,9 @@ pnpm --filter @league/runner start              # 起動 (Docker が動いてい
 - 試合は、同時に 1 つだけ渡される。結果は、Web サービスの審判で再生し直して確かめてから、レーティングに入れる。
 - 隔離の内容（ネットなし・読み取り専用・メモリ/プロセス数/CPU の上限）は [rules.md](rules.md)。
 
-### 常時動かす（Linux の常設マシン・クラウドの VM など）
+### 常時動かす（常設の PC・クラウドの VM など）
 
+- **Windows の常設 PC**: 保守プログラムと実行プログラムを 1 つにした、トレイ常駐のアプリがある（[station.md](station.md)）。Docker Desktop が要る。
 - **まとめて入れる（おすすめ）**: 保守プログラム（[watcher.md](watcher.md)）と実行プログラムを、1 つの tar.gz にして、`sudo sh install.sh` 1 回で入れられる。
   Docker と Node.js 22 以上がなければ、確認してから入れる（Debian / Ubuntu。Node.js は nodejs.org から `/opt/chaser-node` へ。ほかの Node.js には触れない）。
   URL と 2 つの合言葉は、その場で聞く（伏せ字）。`--only=watcher` / `--only=runner` で片方だけも可。

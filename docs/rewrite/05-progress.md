@@ -1,5 +1,25 @@
 # 進捗 (2026-10-25 更新 その4)
 
+> **この文書は Blockly CHaser の再構築 (2026-10-25 時点) の進捗。** 2026-11-28 に CHaser League としてフォークしたあとの
+> 変更 (リーグ・管理アプリ・常設の PC など) は、下の「リーグの進捗」と [docs/league/](../league/) を見る。
+> 下の「完了」「確認できていないこと」は、フォーク時点の記録のまま、更新していない。
+
+## リーグの進捗 (2026-11-28〜11-29。git の履歴から整理。2026-11-30 追記)
+
+| 領域 | 内容 | 文書 |
+|---|---|---|
+| `packages/referee`・`driver` | 1 試合の審判と、Bot (Python / Blockly の JavaScript) の Docker での隔離実行 | [rules.md](../league/rules.md) |
+| `packages/league` | 負荷を抑えた対戦スケジュールと Glicko のランキング | [scheduling.md](../league/scheduling.md) |
+| `packages/invite` | 招待コード (1 人 1 コード) と発行の台帳・CLI | [invite.md](../league/invite.md) |
+| `apps/service`・`runner`・`runner-protocol` | Web サービス・試合の実行プログラム・その約束 | [service.md](../league/service.md)・[runner.md](../league/runner.md) |
+| `apps/league-web` | ログイン・提出・ランキング・対戦の再生・公開申請 | [service.md](../league/service.md) |
+| `apps/admin`・`packages/ops` | 管理アプリ (コード発行・参加者・グループ・ランキング・公開と受付・一時停止) | [admin.md](../league/admin.md) |
+| `packages/anchors` | 組み込みの AI (基準 Bot) 5 体 | [anchors.md](../league/anchors.md) |
+| `apps/watcher`・`station` | 常設の PC の保守プログラム (バックアップ・自動復元)・Windows のトレイ常駐アプリ・Linux パッケージ | [watcher.md](../league/watcher.md)・[station.md](../league/station.md)・[deploy.md](../league/deploy.md) |
+
+リーグ側で、実環境で確かめていないこと・足りないことは、[deploy.md](../league/deploy.md) の「確かめていないこと・足りないもの」と、
+[runner.md](../league/runner.md) の最後の節にまとめている。この表の「完了」は、実装したことを指し、実機・実運用での確認が済んだという意味ではない。
+
 計画 (plan.md) の機能は、すべて実装した。残っているのは「実機・実環境での確認」と、判断が要る項目 (下記)。
 
 ## 完了
