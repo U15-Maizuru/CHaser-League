@@ -10,6 +10,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "node scripts/build-web.mjs",
-    "start": "pnpm --filter @league/service start"
+    "start": "pnpm --filter @league/service start",
+    "package:linux": "node scripts/package-linux.mjs"
   }
 }

@@ -1,1 +1,6 @@
-* text=auto eol=lf
+# Linux に入れるパッケージの中身 (シェルスクリプト・systemd の設定・設定の雛形) は、どの PC で取り出しても LF にする
+# (CRLF のまま tar.gz に入ると、Linux で動かない)
+*.sh text eol=lf
+*.service text eol=lf
+apps/*/packaging/** text eol=lf
+scripts/linux/** text eol=lf

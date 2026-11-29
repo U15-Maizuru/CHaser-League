@@ -1,0 +1,29 @@
+[Unit]
+Description=CHaser League 実行プログラム (試合を受け取って、Docker の中で動かす)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=chaser-runner
+Group=chaser-runner
+SupplementaryGroups=docker
+WorkingDirectory=/var/lib/chaser-runner
+EnvironmentFile=/etc/chaser-runner/runner.env
+# HTTPS_PROXY などの環境変数を、Node の通信に使う (プロキシのある学校・会社のネットワーク用。なければ何も起きない)
+Environment=NODE_USE_ENV_PROXY=1
+# 提出されたプログラムの一時置き場。Docker (別のプロセス) が読むので、PrivateTmp は使えない
+Environment=TMPDIR=/var/lib/chaser-runner/tmp
+ExecStart=@NODE@ /opt/chaser-runner/lib/runner.mjs
+Restart=always
+RestartSec=10
+
+# 守りは、Docker の隔離 (ネットなし・読み取り専用・上限) が主。ここでは、書ける場所を絞る
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/chaser-runner
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

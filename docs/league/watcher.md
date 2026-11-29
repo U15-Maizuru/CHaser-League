@@ -66,7 +66,33 @@ pnpm --filter @league/watcher start
 **この仕組みでは、Render が止まっているとき（503 など）は、管理アプリから「戻す」を頼めない。** その場合は、常設の PC で、バックアップのファイルを使って戻す手段が要る【未整備】。
 サーバーが空のときの自動復元は、保守プログラムが、Render に依らず、自分で行う。
 
+## Linux に入れる（パッケージ）
+
+Node.js 22 以上と systemd のある Linux 向けに、1 つのファイル（tar.gz）にまとめられる。リポジトリの取得や `pnpm install` は、常設の PC では要らない。
+
+```bash
+# 作る側（開発 PC。Windows でも可）
+pnpm --filter @league/watcher package        # → apps/watcher/dist/chaser-watcher-<版>-linux.tar.gz
+
+# 入れる側（常設の Linux）
+tar xzf chaser-watcher-<版>-linux.tar.gz && cd chaser-watcher-<版>
+sudo sh install.sh                            # 更新も同じ。設定ファイルは上書きしない
+sudoedit /etc/chaser-watcher/watcher.env      # URL と合言葉
+sudo systemctl restart chaser-watcher
+journalctl -u chaser-watcher -f
+```
+
+| 置き場 | |
+|---|---|
+| `/opt/chaser-watcher/watcher.mjs` | プログラム（依存をすべて 1 つにまとめたもの） |
+| `/etc/chaser-watcher/watcher.env` | 設定（合言葉入り。root と専用利用者だけが読める） |
+| `/var/lib/chaser-watcher/<サーバー名>/backups/` | バックアップ |
+
+専用の利用者 `chaser-watcher`（ログイン不可）で、systemd のサービスとして動く。再起動後も自動で立ち上がり、落ちたら 10 秒後に起こし直す。
+`uninstall.sh` で外せる（バックアップと設定は残る。`--purge` で全部消す）。
+
 ## まだないもの
+- Linux での実機の確認（パッケージは、Windows で作って、中身の一覧と、まとめた watcher.mjs が起動することだけ確かめた。`install.sh` と systemd の設定は、実機では動かしていない）。
 - 管理アプリの、この PC の定期バックアップと自動復元の取り外し（保守プログラムを使うことが決まってから）。
 
 Windows の PC で、ローカルのサービスにつないで、バックアップを取ることと、報告が管理アプリに出ることを、通しで確かめた。

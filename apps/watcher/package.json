@@ -8,6 +8,7 @@
   "types": "./src/cycle.ts",
   "scripts": {
     "start": "node --use-env-proxy --env-file-if-exists=.env --import tsx src/index.ts",
+    "package": "node scripts/build-package.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
@@ -18,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "esbuild": "^0.21.5",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"
   }
