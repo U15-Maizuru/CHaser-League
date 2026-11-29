@@ -27,8 +27,10 @@ function setup(over: { configured?: boolean; respond?: (c: Call) => { status?: n
   const store = new SettingsStore({ file: path.join(dir, 'settings.json'), crypto });
   if (over.configured !== false) store.update({ serverUrl: 'https://league.example', token: 'tok', pollMinutes: 1, notify: true });
   const calls: Call[] = [];
+  const saved: { defaultName: string; content: string; filter: { name: string; extension: string } }[] = [];
   let changed = 0;
   let checked = 0;
+  let cancelSave = false;
   const respond: (c: Call) => { status?: number; json: unknown } = over.respond ?? (() => ({ json: { ok: true } }));
   const fakeFetch = (async (url: string, init: RequestInit = {}) => {
     const headers = init.headers as Record<string, string>;
@@ -40,12 +42,17 @@ function setup(over: { configured?: boolean; respond?: (c: Call) => { status?: n
   const deps: HandlerDeps = {
     store,
     fetch: fakeFetch,
+    now: () => Date.UTC(2026, 10, 20, 3, 0), // 日本時間 2026-11-20 12:00
+    saveFile: async (o) => {
+      saved.push(o);
+      return cancelSave ? null : { path: `C:\\out\\${o.defaultName}` };
+    },
     onSettingsChanged: () => void changed++,
     checkNow: async () => void checked++,
     getPending: () => 4,
   };
   const handlers: Handlers = createHandlers(deps);
-  return { handlers, store, calls, changes: () => changed, checks: () => checked };
+  return { handlers, store, calls, saved, changes: () => changed, checks: () => checked, cancel: () => void (cancelSave = true) };
 }
 
 describe('設定', () => {
@@ -100,8 +107,72 @@ describe('操作', () => {
   });
 
   it('サーバーのエラーは、状態コードつきで返す (例外にしない)', async () => {
-    const t = setup({ respond: () => ({ status: 401, json: { ok: false } }) });
+    const t = setup({ respond: (c) => (c.url.endsWith('/status') ? { status: 401, json: { ok: false } } : { status: 404, json: { ok: false, error: 'その申請はありません' } }) });
     expect(await t.handlers.status()).toMatchObject({ ok: false, status: 401, error: expect.stringContaining('合言葉が違います') });
+    expect(await t.handlers.approve('NOTEXIST')).toEqual({ ok: false, error: 'その申請はありません', status: 404 });
+  });
+
+  it('申請の一覧・承認・却下: 保存済みの URL・合言葉でサーバーを呼ぶ', async () => {
+    const app = { id: 'ABCD1234', nickname: 'はやぶさ', state: 'pending', createdAt: 1, warnings: [] };
+    const t = setup({ respond: () => ({ json: { ok: true, applications: [app], application: app } }) });
+    expect(await t.handlers.applications('pending')).toMatchObject({ ok: true, value: [{ id: 'ABCD1234' }] });
+    expect(t.calls[0]).toMatchObject({ url: 'https://league.example/api/admin/applications?state=pending', auth: 'Bearer tok' });
+    await t.handlers.approve('ABCD1234', 'はやぶさ2');
+    expect(t.calls[1]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/applications/ABCD1234/approve', body: { nickname: 'はやぶさ2' } });
+    await t.handlers.reject('ABCD1234', '別の名前に');
+    expect(t.calls[2]).toMatchObject({ url: 'https://league.example/api/admin/applications/ABCD1234/reject', body: { reason: '別の名前に' } });
+    await t.handlers.approve('ABCD1234');
+    expect(t.calls[3]!.body).toEqual({});
+  });
+
+  it('issue: 指定したものだけを送る。グループは ID か名前。検査で断られたときは、理由 (行ごと) をそのまま返す', async () => {
+    const t = setup({
+      respond: (c) =>
+        (c.body as { labels: string[] }).labels.includes('うざい')
+          ? { status: 400, json: { ok: false, error: 'ニックネームに問題があります\n  1 人目「うざい」: そのニックネームは使えません' } }
+          : { status: 201, json: { ok: true, entries: [{ serial: 1, nickname: 'たろう', code: 'AAAAA-BBBBB', expiresAt: null }], warnings: [] } },
+    });
+    expect(await t.handlers.issue(['たろう'], { days: 14, group: 3 })).toMatchObject({ ok: true, value: { entries: [{ nickname: 'たろう' }] } });
+    await t.handlers.issue(['たろう'], { noExpiry: true, groupName: '講習会' });
+    await t.handlers.issue(['たろう'], { groupName: 5 as never });
+    expect(t.calls.map((c) => c.body)).toEqual([
+      { labels: ['たろう'], days: 14, group: 3 },
+      { labels: ['たろう'], noExpiry: true, groupName: '講習会' },
+      { labels: ['たろう'] }, // 文字でないものは、送らない
+    ]);
+    const ng = await t.handlers.issue(['うざい']);
+    expect(ng).toMatchObject({ ok: false, status: 400, error: expect.stringContaining('1 人目「うざい」') });
+  });
+
+  it('groups: グループの一覧を見る', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, groups: [{ id: 0, name: '公開申請' }] } }) });
+    expect(await t.handlers.groups()).toMatchObject({ ok: true, value: [{ id: 0 }] });
+    expect(t.calls[0]!.url).toBe('https://league.example/api/admin/groups');
+  });
+
+  it('画面から来た値の型を確かめる (サーバーには送らない)', async () => {
+    const t = setup();
+    expect(await t.handlers.applications('x' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.approve(5 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.approve('A', 5 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.issue('たろう' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.issue([1] as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.saveCsv([])).toMatchObject({ ok: false });
+    expect(await t.handlers.saveCsv([{ serial: 1, nickname: 5, code: 'x', expiresAt: null }] as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(0);
+  });
+
+  it('saveCsv: BOM つきの CSV を、日付 (日本時間) つきの名前で保存する。取り消したら null', async () => {
+    const t = setup();
+    const entries = [{ serial: 1, nickname: 'たろう', code: 'AAAAA-BBBBB', expiresAt: Date.UTC(2026, 11, 20, 15, 0) }];
+    const r = await t.handlers.saveCsv(entries);
+    expect(r).toEqual({ ok: true, value: { path: 'C:\\out\\codes-20261120.csv' } });
+    expect(t.saved[0]!.filter).toEqual({ name: 'CSV', extension: 'csv' });
+    expect(t.saved[0]!.content.startsWith('﻿nickname,code,expires\r\n')).toBe(true);
+    expect(t.saved[0]!.content).toContain('たろう,AAAAA-BBBBB,2026-12-20');
+
+    t.cancel();
+    expect(await t.handlers.saveCsv(entries)).toEqual({ ok: true, value: null });
   });
 
   it('checkNow は、見張りに頼む', async () => {

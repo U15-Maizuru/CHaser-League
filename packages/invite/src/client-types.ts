@@ -30,9 +30,27 @@ export interface BatchIssueOptions {
    * ないときは、公開申請のグループ
    */
   groupName?: string;
+  /** 入れるグループの ID (既存)。groupName とは、どちらか一方 */
+  group?: number;
   /** 有効日数。ないときは、グループの既定 (新しいグループ・公開申請のグループは、サーバーの既定) */
   days?: number;
   noExpiry?: boolean;
+}
+
+/** グループ (講習会・大会などの単位)。ID は画面には出さない */
+export interface GroupView {
+  id: number;
+  name: string;
+  /** 既定の有効日数。null は、期限なし。公開申請のグループは、サーバーの設定 (LEAGUE_CODE_DAYS) の値 */
+  validityDays: number | null;
+  /** 作った時刻 (ms)。公開申請のグループは 0 */
+  createdAt: number;
+  /** 発行した数 (失効を含む) */
+  total: number;
+  /** いま有効な (失効していない) 数 */
+  active: number;
+  /** 公開申請のグループ。名前・有効日数の変更、削除、ここへ移すことは、できない */
+  fixed: boolean;
 }
 
 export type IssuedStatus = 'active' | 'revoked' | 'expired';

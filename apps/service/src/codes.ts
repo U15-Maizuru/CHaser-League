@@ -11,6 +11,7 @@ import {
   normalizeForMatch,
   userIdOf,
   type CodeView,
+  type GroupView,
   type IssueResult,
   type IssuedView,
 } from '@league/invite';
@@ -48,15 +49,25 @@ export class CodeAdmin {
 
   /**
    * 一括発行 (講習会で配る、など)。1 人でも検査に通らなければ、1 人も発行しない (問題は行ごとに返す)。
-   * groupName: 同じ名前 (表記ゆれを同じとみなす) のグループがあれば、それに入れ、なければ作る。省略すると、公開申請のグループ。
+   * group: 入れるグループの ID (既存)。groupName: 同じ名前 (表記ゆれを同じとみなす) のグループがあれば、それに入れ、なければ作る。
+   * どちらか一方。どちらもなければ、公開申請のグループ。
    * days: 有効日数。省略すると、入れるグループの既定 (新しいグループ・公開申請のグループは、サーバーの既定 LEAGUE_CODE_DAYS)。noExpiry: 期限なし
    */
-  issueBatch(rawLabels: unknown, options: { groupName?: unknown; days?: unknown; noExpiry?: unknown } = {}): IssueResult {
+  issueBatch(rawLabels: unknown, options: { group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown } = {}): IssueResult {
     if (!Array.isArray(rawLabels) || rawLabels.length === 0) throw new UserError('ニックネームの一覧を指定してください');
     if (rawLabels.length > MAX_BATCH) throw new UserError(`一度に発行できるのは ${MAX_BATCH} 人までです`);
 
-    const groupName = options.groupName === undefined ? null : this.vetGroupName(options.groupName);
-    const group = groupName === null ? PUBLIC_APPLY_GROUP : this.ledger.groupIdByName(groupName);
+    if (options.group !== undefined && options.groupName !== undefined) throw new UserError('グループは、ID か名前の、どちらか一方で指定してください');
+    let groupName: string | null = null;
+    let group: number | undefined = PUBLIC_APPLY_GROUP;
+    if (options.group !== undefined) {
+      if (typeof options.group !== 'number' || !Number.isInteger(options.group) || !this.ledger.groupById(options.group)) throw new UserError('そのグループはありません', 404);
+      group = options.group;
+      groupName = this.ledger.groupById(group)!.name;
+    } else if (options.groupName !== undefined) {
+      groupName = this.vetGroupName(options.groupName);
+      group = this.ledger.groupIdByName(groupName);
+    }
 
     // 有効日数: 指定があればそれ。なければ、入れるグループの既定 (新しいグループは、サーバーの既定)
     let days: number | null;
@@ -65,7 +76,7 @@ export class CodeAdmin {
       const d = options.days;
       if (typeof d !== 'number' || !Number.isInteger(d) || d < 1 || d > CODE_DAYS_MAX) throw new UserError(`有効日数は 1〜${CODE_DAYS_MAX} の整数にしてください`);
       days = d;
-    } else days = group === undefined || group === PUBLIC_APPLY_GROUP ? this.config.codeDays : (this.ledger.groupById(group)?.validityDays ?? null);
+    } else days = group === undefined ? this.config.codeDays : this.ledger.defaultDaysOf(group, this.config.codeDays);
 
     // 検査: 1人ずつ。この一覧の中での重複も止める
     const problems: string[] = [];
@@ -123,6 +134,11 @@ export class CodeAdmin {
     const e = typeof n === 'number' && Number.isInteger(n) ? this.ledger.entry(n) : undefined;
     if (!e) throw new UserError('発行したコードではありません', 404);
     return { serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e), status: this.ledger.status(e) };
+  }
+
+  /** グループの一覧 (公開申請のグループが先頭) */
+  groups(): GroupView[] {
+    return this.ledger.groupList(this.config.codeDays);
   }
 
   issuedCount(): number {

@@ -2,7 +2,7 @@
 // fetch だけを使うので、Node でもブラウザでも動く (ファイルや node: の部品は使わない)。
 // 型は client-types.ts、日時の表示と CSV は client-format.ts にある (ここから、まとめて出す)。
 
-import type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, CodeView, ExportData, IssuedView, IssueResult } from './client-types.ts';
+import type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, CodeView, ExportData, GroupView, IssuedView, IssueResult } from './client-types.ts';
 
 export type * from './client-types.ts';
 export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime } from './client-format.ts';
@@ -79,6 +79,7 @@ export class AdminClient {
     const body = {
       labels,
       ...(options.groupName !== undefined ? { groupName: options.groupName } : {}),
+      ...(options.group !== undefined ? { group: options.group } : {}),
       ...(options.days !== undefined ? { days: options.days } : {}),
       ...(options.noExpiry ? { noExpiry: true } : {}),
     };
@@ -125,6 +126,11 @@ export class AdminClient {
   /** 却下する。理由は、申請した人に見える */
   async reject(id: string, reason?: string): Promise<ApplicationView> {
     return (await this.call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/reject`, reason ? { reason } : {})).application;
+  }
+
+  /** グループの一覧 (ID の順。公開申請のグループが先頭) */
+  async groups(): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('GET', '/groups')).groups;
   }
 
   /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */

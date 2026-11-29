@@ -3,9 +3,9 @@
 // 合言葉 (管理 API のトークン) はメインだけが持つ。画面には、あるかどうか (hasToken) しか渡さない。
 // サーバーへの通信も、メインが行う (画面は、サーバーに直接つながらない)。
 
-import type { AdminStatus } from '@league/invite/client';
+import type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, GroupView, IssueResult, IssuedEntry } from '@league/invite/client';
 
-export type { AdminStatus };
+export type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, GroupView, IssueResult, IssuedEntry };
 
 /** 操作の結果。IPC で例外を投げると、メッセージに余計な文字が付くので、成功か失敗かを値で返す */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
@@ -30,6 +30,9 @@ export interface SettingsInput {
   notify: boolean;
 }
 
+/** ファイルの保存の結果。null は、保存の画面で取り消したとき */
+export type SavedFile = { path: string } | null;
+
 export interface AdminBridge {
   getSettings(): Promise<SettingsView>;
   saveSettings(input: SettingsInput): Promise<Result<SettingsView>>;
@@ -37,6 +40,14 @@ export interface AdminBridge {
   testConnection(input: { serverUrl: string; token?: string }): Promise<Result<AdminStatus>>;
 
   status(): Promise<Result<AdminStatus>>;
+  applications(state: ApplicationState | 'all'): Promise<Result<ApplicationView[]>>;
+  approve(id: string, nickname?: string): Promise<Result<ApplicationView>>;
+  reject(id: string, reason?: string): Promise<Result<ApplicationView>>;
+  issue(labels: string[], options?: BatchIssueOptions): Promise<Result<IssueResult>>;
+  /** グループの一覧 (公開申請のグループが先頭) */
+  groups(): Promise<Result<GroupView[]>>;
+  /** 発行したコードの一覧を、CSV (Excel 用の BOM つき) で保存する */
+  saveCsv(entries: IssuedEntry[]): Promise<Result<SavedFile>>;
   /** 今すぐ、確認待ちの件数を見に行く */
   checkNow(): Promise<void>;
   /**
@@ -51,10 +62,23 @@ export interface AdminBridge {
   onNavigate(callback: (page: NavigatePage) => void): () => void;
 }
 
-export type NavigatePage = 'home' | 'settings';
+export type NavigatePage = 'home' | 'applications' | 'settings';
 
 /** メインに頼む操作の名前 (ipcMain.handle / ipcRenderer.invoke のチャンネルは 'admin:' + 名前) */
-export const METHODS = ['getSettings', 'saveSettings', 'testConnection', 'status', 'checkNow', 'getPending'] as const satisfies readonly (keyof AdminBridge)[];
+export const METHODS = [
+  'getSettings',
+  'saveSettings',
+  'testConnection',
+  'status',
+  'applications',
+  'approve',
+  'reject',
+  'issue',
+  'groups',
+  'saveCsv',
+  'checkNow',
+  'getPending',
+] as const satisfies readonly (keyof AdminBridge)[];
 
 export type Method = (typeof METHODS)[number];
 export type Handlers = Pick<AdminBridge, Method>;

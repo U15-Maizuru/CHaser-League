@@ -4,6 +4,7 @@
 // ログインのとき、入力されたコードを、ここで引いて確かめる (verifyCode)。
 
 import {
+  PUBLIC_APPLY_GROUP,
   deriveCode,
   expiryEndMs,
   formatCode,
@@ -13,6 +14,7 @@ import {
   revoke,
   userIdOf,
   type GroupRecord,
+  type GroupView,
   type IssuedStatus,
   type IssuedView,
   type Ledger,
@@ -105,6 +107,31 @@ export class ServerLedger {
   groupIdByName(name: string): number | undefined {
     const key = normalizeForMatch(name);
     return this.ledger.groups.find((g) => normalizeForMatch(g.name) === key)?.id;
+  }
+
+  /** このグループの既定の有効日数。公開申請のグループは、サーバーの設定 (publicDays) */
+  defaultDaysOf(id: number, publicDays: number): number | null {
+    if (id === PUBLIC_APPLY_GROUP) return publicDays;
+    return this.groupById(id)?.validityDays ?? null;
+  }
+
+  /** グループの一覧 (ID の順。公開申請のグループが先頭)。publicDays: 公開申請のグループの有効日数 (サーバーの設定) */
+  groupList(publicDays: number): GroupView[] {
+    return [...this.ledger.groups]
+      .sort((a, b) => a.id - b.id)
+      .map((g) => {
+        const mine = this.ledger.entries.filter((e) => e.group === g.id);
+        const fixed = g.id === PUBLIC_APPLY_GROUP;
+        return {
+          id: g.id,
+          name: g.name,
+          validityDays: fixed ? publicDays : g.validityDays,
+          createdAt: g.createdAt,
+          total: mine.length,
+          active: mine.filter((e) => e.revokedAt === undefined).length,
+          fixed,
+        };
+      });
   }
 
   private addGroup(name: string, validityDays: number | null, now: number): GroupRecord {

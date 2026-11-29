@@ -134,6 +134,22 @@ describe('招待コードの一括発行', () => {
     expect((await issued()).find((v) => v.nickname === 'あか')!.groupName).toBe('公開申請');
   });
 
+  it('グループの一覧 (公開申請のグループが先頭、人数つき)。グループは ID でも選べる (ID と名前の両方は断る)', async () => {
+    await start({ codeDays: 20 });
+    await issue({ labels: ['あか', 'あお'], groupName: '講習会E', days: 5 });
+    const groups = (await admin().req('GET', '/api/admin/groups')).json.groups as { id: number; name: string; validityDays: number | null; total: number; active: number; fixed: boolean }[];
+    expect(groups[0]).toMatchObject({ id: 0, name: '公開申請', validityDays: 20, fixed: true });
+    const e = groups.find((g) => g.name === '講習会E')!;
+    expect(e).toMatchObject({ validityDays: 5, total: 2, active: 2, fixed: false });
+
+    const byId = await issue({ labels: ['きいろ'], group: e.id });
+    expect(byId.status, JSON.stringify(byId.json)).toBe(201);
+    expect(byId.json.entries[0].expiresAt - now()).toBeLessThan(6 * DAY_MS); // グループの既定 (5 日)
+    expect((await issued()).find((v) => v.nickname === 'きいろ')!.groupName).toBe('講習会E');
+    expect((await issue({ labels: ['みどり'], group: 999 })).status).toBe(404);
+    expect((await issue({ labels: ['みどり'], group: e.id, groupName: '講習会E' })).status).toBe(400);
+  });
+
   it('管理者の CLI (invite remote) で、発行・一覧・失効ができる', async () => {
     await start();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'league-remote-'));

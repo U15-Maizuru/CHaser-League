@@ -2,23 +2,27 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SettingsView } from '../shared/ipc';
 import { bridge } from './bridge';
 import { TABS, type Dest, type Page } from './nav';
+import { CodeIssuePage, type CodeIssueTab } from './pages/CodeIssuePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ServerPage } from './pages/ServerPage';
 
 export function App() {
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [page, setPage] = useState<Page>('home');
+  // 移った先の、メニューの中の区切り (指定がなければ、画面が自分で決める)
+  const [issueTab, setIssueTab] = useState<CodeIssueTab | null>(null);
   // 確認待ちの件数 (メインが定期的に見に行く)。null: 取れない (設定がない・つながらない)
   const [pending, setPending] = useState<number | null>(null);
-  // 件数が変わったら、ホームを読み直す
+  // 件数が変わったら、申請の一覧とホームを読み直す
   const [refreshKey, setRefreshKey] = useState(0);
   const lastPending = useRef<number | null>(null);
 
   const configured = settings !== null && settings.serverUrl !== '' && settings.hasToken;
 
-  /** 画面を移る。メニューの中の区切りを指す行き先 (接続) は、区切りも選ぶ */
+  /** 画面を移る。メニューの中の区切りを指す行き先 (申請の承認・接続) は、区切りも選ぶ */
   const go = useCallback((dest: Dest) => {
-    setPage(dest === 'connection' ? 'server' : dest);
+    setIssueTab(dest === 'applications' ? 'applications' : null);
+    setPage(dest === 'applications' ? 'issue' : dest === 'connection' ? 'server' : dest);
   }, []);
 
   useEffect(() => {
@@ -47,8 +51,11 @@ export function App() {
       }),
     [],
   );
-  // メインから (通知・トレイ) の移動。メインの名前 (settings) を、画面の行き先に直す
-  useEffect(() => bridge.onNavigate((p) => go(p === 'settings' ? 'connection' : 'home')), [go]);
+  // メインから (通知・トレイ) の移動。メインの名前 (applications / settings) を、画面の行き先に直す
+  useEffect(() => bridge.onNavigate((p) => go(p === 'settings' ? 'connection' : p === 'applications' ? 'applications' : 'home')), [go]);
+
+  // 承認・却下のあと、件数をすぐ更新する (次の定期確認を待たない)
+  const refreshPending = useCallback(() => void bridge.checkNow(), []);
 
   if (settings === null) return null;
   // 接続の設定がまだのあいだは、「サーバー」(接続) だけが使える
@@ -67,12 +74,14 @@ export function App() {
             onClick={() => go(t.page)}
           >
             {t.label}
+            {t.page === 'issue' && pending !== null && pending > 0 ? <span className="badge">{pending}</span> : null}
           </button>
         ))}
         <p className="nav__foot">{pending === null ? (configured ? '確認待ち: 取得できません' : '') : `確認待ち: ${pending} 件`}</p>
       </nav>
       <main className="main">
         {current === 'home' ? <DashboardPage refreshKey={refreshKey} go={go} /> : null}
+        {current === 'issue' ? <CodeIssuePage serverUrl={settings.serverUrl} initialTab={issueTab} pending={pending} refreshKey={refreshKey} onChanged={refreshPending} /> : null}
         {current === 'server' ? (
           <ServerPage
             settings={settings}

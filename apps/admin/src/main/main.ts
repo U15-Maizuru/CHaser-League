@@ -6,13 +6,13 @@
 //     変わったら通知を出す (通知には件数だけを入れる。ニックネームは外の人が自由に書いたものなので、通知には出さない)
 //   - 起動引数 --smoke: 設定を一時フォルダにして、画面が立ち上がるかだけ確かめて終了する (動作確認用)
 
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, safeStorage, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AdminClient } from '@league/invite/client';
-import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage } from '../shared/ipc.js';
+import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage, type SavedFile } from '../shared/ipc.js';
 import { RunnerAlert } from './alerts.js';
 import { createHandlers } from './handlers.js';
 import { SettingsStore, type TokenCrypto } from './settings.js';
@@ -83,7 +83,7 @@ async function boot(): Promise<void> {
       refreshIndicators();
       win?.webContents.send(EVENT_PENDING, count);
     },
-    onNotify: (count) => notify(`新しい申請があります (確認待ち ${count} 件)`, () => showWindow('home')),
+    onNotify: (count) => notify(`新しい申請があります (確認待ち ${count} 件)`, () => showWindow('applications')),
     onError: (message) => {
       lastError = message;
       refreshIndicators();
@@ -93,6 +93,7 @@ async function boot(): Promise<void> {
 
   const handlers = createHandlers({
     store,
+    saveFile,
     onSettingsChanged: () => {
       runnerAlert.reset();
       watcher.start(store.poll.minutes, store.poll.notify);
@@ -121,6 +122,17 @@ function assertTrusted(event: IpcMainInvokeEvent): void {
   if (!win || event.sender !== win.webContents || !url.startsWith(pathToFileURL(rendererDir).href)) {
     throw new Error('許可されていない呼び出しです');
   }
+}
+
+async function saveFile(options: { defaultName: string; content: string; filter: { name: string; extension: string } }): Promise<SavedFile> {
+  const dialogOptions = {
+    defaultPath: path.join(app.getPath('documents'), options.defaultName),
+    filters: [{ name: options.filter.name, extensions: [options.filter.extension] }],
+  };
+  const r = win ? await dialog.showSaveDialog(win, dialogOptions) : await dialog.showSaveDialog(dialogOptions);
+  if (r.canceled || !r.filePath) return null;
+  fs.writeFileSync(r.filePath, options.content, 'utf8');
+  return { path: r.filePath };
 }
 
 function notify(body: string, onClick?: () => void): void {
@@ -271,7 +283,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   /** 画面の中の区切り (SubTabs の下線のタブ) と、どちらにするかの切り替え (.seg) */
   const TAB = '.tabs__item, .seg__item';
   // [メニュー, 区切り] の順。区切りがないものは、メニューだけ
-  const shotsList: [string, string?][] = [['ホーム'], ['サーバー', '接続']];
+  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['サーバー', '接続']];
   for (const [i, [label, sub]] of shotsList.entries()) {
     let clicked = await click('.nav__item', label);
     if (clicked && sub) {
@@ -294,6 +306,10 @@ async function runSmokeServer(w: BrowserWindow, server: string, token: string): 
     const out = {};
     out.save = await b.saveSettings({ serverUrl: ${JSON.stringify(server)}, token: ${JSON.stringify(token)}, pollMinutes: 1, notify: false });
     out.status = await b.status();
+    out.issue = await b.issue(['スモークA', 'スモークB'], { days: 3, groupName: 'スモーク' });
+    out.dup = await b.issue(['スモークa']);
+    out.bad = await b.issue(['うざい']);
+    out.groups = await b.groups();
     out.wrong = await b.testConnection({ serverUrl: ${JSON.stringify(server)}, token: 'x'.repeat(40) });
     out.settings = await b.getSettings();
     return out;
@@ -307,6 +323,10 @@ async function runSmokeServer(w: BrowserWindow, server: string, token: string): 
       ['合言葉が、ファイルに平文で残らない', !settingsFile.includes(token) && settingsFile.includes('tokenEnc')],
       ['合言葉が、画面に渡らない', !JSON.stringify(r.settings).includes(token)],
       ['状況を取れる', r.status.ok === true && typeof r.status.value.diskBytes === 'number'],
+      ['一括発行できる', r.issue.ok === true && r.issue.value.entries.length === 2 && /^[0-9A-Z]{5}-[0-9A-Z]{5}$/.test(r.issue.value.entries[0].code)],
+      ['重複を断る', r.dup.ok === false && r.dup.error.includes('もう使われている')],
+      ['NG ワードを断る', r.bad.ok === false && r.bad.error.includes('うざい')],
+      ['グループの一覧に出る', r.groups.ok === true && r.groups.value.some((g: { name: string; active: number }) => g.name === 'スモーク' && g.active === 2)],
       ['違う合言葉は断る', r.wrong.ok === false && r.wrong.status === 401],
     ];
     for (const [name, pass] of checks) console.log(`[smoke-server] ${pass ? 'OK' : 'NG'} ${name}`);

@@ -44,12 +44,19 @@ function Stat({ label, value, sub, tone, onOpen }: { label: string; value: strin
 }
 
 /** 画面の上に出す、いま気をつけることの一覧 */
-function Alerts({ status }: { status: AdminStatus }) {
+function Alerts({ status, go }: { status: AdminStatus; go: (p: Dest) => void }) {
   const runner = runnerState(status);
   return (
     <>
       {runner.tone === 'stale' ? <Banner tone="warn">試合の実行プログラム (試合をするマシン) との{runner.text}。試合が進んでいないかもしれません。</Banner> : null}
-      {status.pendingCount > 0 ? <Banner>確認待ちの申請が {status.pendingCount} 件あります。</Banner> : null}
+      {status.pendingCount > 0 ? (
+        <Banner>
+          確認待ちの申請が {status.pendingCount} 件あります{' '}
+          <button type="button" className="btn" onClick={() => go('applications')}>
+            申請を見る
+          </button>
+        </Banner>
+      ) : null}
     </>
   );
 }
@@ -70,7 +77,16 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
       {status.error ? <Banner tone="error">{status.error}</Banner> : null}
       {s ? (
         <>
-          <Alerts status={s} />
+          <Alerts status={s} go={go} />
+          <div className="quick" aria-label="よく使う操作">
+            <span className="muted small">よく使う操作:</span>
+            <button type="button" className="btn" onClick={() => go('applications')}>
+              申請を確認する{s.pendingCount > 0 ? ` (${s.pendingCount})` : ''}
+            </button>
+            <button type="button" className="btn" onClick={() => go('issue')}>
+              コードを発行する
+            </button>
+          </div>
           <div className="stats">
             {/* 値は短く (数字のカードと並ぶので)。くわしいことは、下の小さい文字に出す */}
             <Stat
@@ -81,7 +97,7 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
             />
             <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
             <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" />
-            <Stat label="確認待ちの申請" value={`${s.pendingCount} 件`} sub={s.applyOpen ? '申請を受け付けています' : '申請は受け付けていません'} tone={s.pendingCount > 0 ? 'warn' : undefined} />
+            <Stat label="確認待ちの申請" value={`${s.pendingCount} 件`} sub={s.applyOpen ? '申請を受け付けています' : '申請は受け付けていません'} tone={s.pendingCount > 0 ? 'warn' : undefined} onOpen={() => go('applications')} />
             <Stat label="発行済みのコード" value={`${s.issuedCount} 件`} />
             <Stat label="データの使用量" value={bytesText(s.diskBytes)} sub="提出・棋譜・申請・台帳の合計" onOpen={() => go('server')} />
           </div>

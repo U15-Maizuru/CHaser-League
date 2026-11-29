@@ -1,12 +1,14 @@
 // 画面から頼まれる操作の中身。Electron に依存しない (ファイルの保存・タイマーは、受け取った部品を使う) ので、テストできる。
 // 本サーバーとの通信は、@league/invite の AdminClient (CLI の `invite remote` と同じもの) を使う。
 
-import { AdminClient, AdminError, type AdminStatus } from '@league/invite/client';
-import type { Handlers, Result } from '../shared/ipc.js';
+import { AdminClient, AdminError, entriesToCsv, type AdminStatus } from '@league/invite/client';
+import type { Handlers, Result, SavedFile } from '../shared/ipc.js';
 import { SettingsStore, normalizeServerUrl } from './settings.js';
 
 export interface HandlerDeps {
   store: SettingsStore;
+  /** ファイルを保存する。保存の画面で取り消したら null */
+  saveFile: (options: { defaultName: string; content: string; filter: { name: string; extension: string } }) => Promise<SavedFile>;
   /** 設定が変わったとき (確認の間隔・通知・つなぎ先が変わる) */
   onSettingsChanged: () => void;
   /** 今すぐ確認する */
@@ -15,6 +17,8 @@ export interface HandlerDeps {
   getPending: () => number | null;
   /** テスト用: AdminClient の差し替え (fetch を渡す) */
   fetch?: typeof fetch;
+  /** テスト用: 今の時刻 */
+  now?: () => number;
 }
 
 function failure(e: unknown): { ok: false; error: string; status?: number } {
@@ -32,8 +36,14 @@ export function optStr(v: unknown, name: string): string | undefined {
   return v === undefined || v === null ? undefined : str(v, name);
 }
 
+/** ファイル名に付ける日付 (日本時間の YYYYMMDD) */
+function stamp(now: number): string {
+  return new Date(now + 9 * 3_600_000).toISOString().slice(0, 10).replace(/-/g, '');
+}
+
 export function createHandlers(deps: HandlerDeps): Handlers {
   const { store } = deps;
+  const now = deps.now ?? Date.now;
 
   const clientFor = (baseUrl: string, token: string): AdminClient =>
     new AdminClient({ baseUrl, token, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
@@ -79,6 +89,46 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       }),
 
     status: () => wrap(() => client().status()),
+
+    applications: (state) =>
+      wrap(async () => {
+        if (state !== 'pending' && state !== 'approved' && state !== 'rejected' && state !== 'all') throw new Error('状態の指定が正しくありません');
+        return await client().applications(state);
+      }),
+
+    approve: (id, nickname) => wrap(() => client().approve(str(id, 'ID'), optStr(nickname, 'ニックネーム'))),
+
+    reject: (id, reason) => wrap(() => client().reject(str(id, 'ID'), optStr(reason, '理由'))),
+
+    issue: (labels, options) =>
+      wrap(async () => {
+        if (!Array.isArray(labels) || labels.some((l) => typeof l !== 'string')) throw new Error('ニックネームの一覧が正しくありません');
+        const o = options ?? {};
+        return await client().issue(labels, {
+          ...(o.noExpiry ? { noExpiry: true } : {}),
+          ...(typeof o.days === 'number' ? { days: o.days } : {}),
+          ...(typeof o.group === 'number' ? { group: o.group } : {}),
+          ...(typeof o.groupName === 'string' ? { groupName: o.groupName } : {}),
+        });
+      }),
+
+    groups: () => wrap(() => client().groups()),
+
+    saveCsv: (entries) =>
+      wrap(async () => {
+        if (!Array.isArray(entries) || entries.length === 0) throw new Error('保存するコードがありません');
+        const rows = entries.map((e) => ({
+          serial: Number(e.serial),
+          nickname: str(e.nickname, 'ニックネーム'),
+          code: str(e.code, 'コード'),
+          expiresAt: e.expiresAt === null ? null : Number(e.expiresAt),
+        }));
+        return await deps.saveFile({
+          defaultName: `codes-${stamp(now())}.csv`,
+          content: entriesToCsv(rows),
+          filter: { name: 'CSV', extension: 'csv' },
+        });
+      }),
 
     checkNow: () => deps.checkNow(),
 

@@ -48,10 +48,15 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/issue',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { labels?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown };
-      res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { groupName: body.groupName, days: body.days, noExpiry: body.noExpiry }) });
+      const body = (req.body ?? {}) as { labels?: unknown; group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown };
+      res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { group: body.group, groupName: body.groupName, days: body.days, noExpiry: body.noExpiry }) });
     }),
   );
+
+  // グループの一覧 (公開申請のグループが先頭。発行した数・有効な数つき)
+  router.get('/groups', (_req, res) => {
+    res.json({ ok: true, groups: codes.groups() });
+  });
 
   // 発行済みのコードの一覧 (コードそのものは入らない)
   router.get('/issued', (_req, res) => {
