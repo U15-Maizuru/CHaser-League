@@ -24,6 +24,8 @@ export interface Submission {
   language: BotLanguage;
   source: string;
   createdAt: number;
+  /** 管理者が、本人の許可を得て、代わりに提出したもの */
+  proxy?: true;
 }
 
 export interface StoredGame {

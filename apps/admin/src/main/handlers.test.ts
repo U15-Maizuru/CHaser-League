@@ -273,6 +273,16 @@ describe('操作', () => {
     expect(t.saved[0]!.content).toContain('(暫定),はな');
   });
 
+  it('代理提出: 参加者・言語・プログラムをサーバーに送る。プログラムが空・だれかが選ばれていなければ、送らない', async () => {
+    const t = setup({ respond: () => ({ status: 201, json: { ok: true, participants: [] } }) });
+    expect(await t.handlers.submitForParticipant('u1', 'python', 'print(1)')).toEqual({ ok: true, value: [] });
+    expect(t.calls[0]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/participants/u1/submission', body: { language: 'python', source: 'print(1)' } });
+    expect(await t.handlers.submitForParticipant('u1', 'python', '  ')).toMatchObject({ ok: false });
+    expect(await t.handlers.submitForParticipant('', 'python', 'x')).toMatchObject({ ok: false });
+    expect(await t.handlers.submitForParticipant('u1', 5 as never, 'x')).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(1);
+  });
+
   it('画面から来た値の型を確かめる (サーバーには送らない)', async () => {
     const t = setup();
     expect(await t.handlers.applications('x' as never)).toMatchObject({ ok: false });

@@ -1,10 +1,10 @@
-// 管理者による、参加者の操作: ニックネームの付け直し・公開で名前を出さない・対戦とランキングから外す、と、参加者の一覧。HTTP には依存しない。
+// 管理者による、参加者の操作: ニックネームの付け直し・公開で名前を出さない・対戦とランキングから外す・代理提出、と、参加者の一覧。HTTP には依存しない。
 //
 // ニックネームは、台帳のラベル (発行のときに決まったもの)。付け直すと、台帳・リーグの表示名・提出・棋譜の名前を、まとめて新しい名前にする。
 
 import { serialOfUserId, type ParticipantView } from '@league/invite';
 import type { Entry } from '@league/league';
-import type { LeagueService } from './core.js';
+import type { LeagueService, PublicEntry } from './core.js';
 import { UserError } from './errors.js';
 import type { NicknameRules } from './nicknames.js';
 import type { ServerLedger } from './server-ledger.js';
@@ -80,6 +80,19 @@ export class ParticipantAdmin {
       this.store.renamePairNames(names);
     }
     console.log(`[league] 管理 API で、${userId} のニックネームを付け直しました`);
+  }
+
+  /**
+   * 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する (ブラウザを使えない人など)。
+   * 表示名は、その人のニックネーム。検査・頻度の制限・対戦から外している間は出せないことは、本人の提出と同じ。
+   * 対象は、コードが発行されている人 (まだ提出していない人も)。失効したコードの人には、出せない
+   */
+  submitFor(userId: string, input: { language?: unknown; source?: unknown }): PublicEntry {
+    const serial = this.serialOf(userId);
+    if (this.ledger.isRevoked(serial)) throw new UserError('その人の招待コードは、失効しています', 409);
+    const entry = this.service.submit(userId, input, this.ledger.labelOf(serial)!, true);
+    console.log(`[league] 管理 API で、${userId} のプログラムを、代わりに提出しました`);
+    return entry;
   }
 
   /** 公開ランキングで、ニックネームを出さない (hidden = true。本人が許可していても、呼び名になる) / 出せるようにする (false) */

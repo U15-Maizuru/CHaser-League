@@ -106,6 +106,8 @@ export interface AdminBridge {
   participants(): Promise<Result<ParticipantView[]>>;
   /** ニックネームを付け直す (検査に通ったものだけ) */
   renameParticipant(userId: string, nickname: string): Promise<Result<ParticipantView[]>>;
+  /** 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する (userId は、参加者の識別子) */
+  submitForParticipant(userId: string, language: string, source: string): Promise<Result<ParticipantView[]>>;
   /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false) */
   setParticipantHidden(userId: string, hidden: boolean): Promise<Result<ParticipantView[]>>;
   /** サーバーの、リーグの設定 (ランキングの公開・公開申請の受付) */
@@ -168,6 +170,7 @@ export const METHODS = [
   'renameParticipant',
   'setParticipantExcluded',
   'setParticipantHidden',
+  'submitForParticipant',
   'leagueSettings',
   'saveLeagueSettings',
   'setPaused',

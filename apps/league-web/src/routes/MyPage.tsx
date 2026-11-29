@@ -20,6 +20,7 @@ function Current({ entry }: { entry: MyEntry }) {
       <p className="league-current__name">{entry.name}</p>
       <p className="league-sub">
         {languageText(entry.language)} · {dateTime(entry.createdAt)}
+        {entry.proxy ? ` ${t('(管理者が代理で提出)')}` : ''}
       </p>
       {entry.suspendedReason ? (
         <p className="notice" role="status">

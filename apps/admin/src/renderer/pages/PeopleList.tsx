@@ -29,12 +29,15 @@ export function PeopleList({
   serverUrl,
   jumpGroup = null,
   onJumpHandled,
+  onProxy,
 }: {
   serverUrl: string;
   /** 「グループ」の画面から来たときの、最初の絞り込み先 */
   jumpGroup?: number | null;
   /** jumpGroup を使ったことを知らせる (次に、ふつうに開いたとき、絞り込んだままにならないように) */
   onJumpHandled?: () => void;
+  /** 「代理で提出」を押したとき (その人を選んだ状態で、代理提出を開く) */
+  onProxy: (userId: string) => void;
 }) {
   const confirm = useConfirm();
   const [issued, setIssued] = useState<IssuedView[] | null>(null);
@@ -262,7 +265,7 @@ export function PeopleList({
 
   /**
    * 1 人の対応 (行を開いた中)。目的ごとに 3 つに分け、それぞれ「いまの状態 → できること」の順に並べる。
-   * 名前: ニックネームの付け直しと、公開ランキングでの名前。招待コード: 状態・期限と、コードの再表示。プログラムと対戦: 対戦の状態と、対戦から外す
+   * 名前: ニックネームの付け直しと、公開ランキングでの名前。招待コード: 状態・期限と、コードの再表示。プログラムと対戦: 対戦の状態と、代理の提出・対戦から外す
    */
   const personPanel = (r: PersonRow) => {
     const p = r.participant;
@@ -270,6 +273,7 @@ export function PeopleList({
     const has = hasProgramOf(r);
     const edit = editing?.userId === r.userId ? editing : null;
     const canExclude = p !== null && (p.excluded || p.status !== 'retired');
+    const canProxy = c !== null && c.status !== 'revoked' && !(p?.excluded ?? false);
     const shownHere = shown?.userId === r.userId ? shown.view : null;
     return (
       <div className="person">
@@ -368,6 +372,11 @@ export function PeopleList({
             ) : null}
           </dl>
           <div className="inline">
+            {canProxy ? (
+              <button type="button" className="btn" disabled={busy === r.userId} title="本人の許可を得て預かったプログラムを、代わりに提出する" onClick={() => onProxy(r.userId)}>
+                代理で提出
+              </button>
+            ) : null}
             {canExclude ? (
               <button type="button" className={p!.excluded ? 'btn' : 'btn btn--warn'} disabled={busy === r.userId} onClick={() => void toggleExcluded(r, p!)}>
                 {p!.excluded ? '対戦に戻す' : '対戦から外す'}

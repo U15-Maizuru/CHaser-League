@@ -34,6 +34,18 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、招待コードが入る
     next();
   });
+  // 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する。
+  // プログラムは最大 100KB なので、ほかより大きな本文を受ける (リーグの画面からの提出と同じ上限)
+  router.post(
+    '/participants/:userId/submission',
+    express.json({ limit: '256kb' }),
+    requireJson,
+    handle((req, res) => {
+      const entry = participants.submitFor(String(req.params.userId), (req.body ?? {}) as { language?: unknown; source?: unknown });
+      res.status(201).json({ ok: true, entry, participants: participants.list() });
+    }),
+  );
+
   router.use(express.json({ limit: '64kb' })); // 一括発行は、最大 500 人ぶんのニックネームが入る
 
   // 管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う

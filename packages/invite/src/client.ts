@@ -203,6 +203,11 @@ export class AdminClient {
     return rest;
   }
 
+  /** 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する (userId は、参加者の識別子)。一覧を返す */
+  async submitForParticipant(userId: string, input: { language: string; source: string }): Promise<ParticipantView[]> {
+    return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/submission`, input)).participants;
+  }
+
   /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false)。一覧を返す */
   async setParticipantHidden(userId: string, hidden: boolean): Promise<ParticipantView[]> {
     return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/hidden`, { hidden })).participants;

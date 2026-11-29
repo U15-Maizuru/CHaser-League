@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { strToU8, zipSync } from 'fflate';
 import { AdminClient } from '@league/invite/client';
 import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage, type SavedFile } from '../shared/ipc.js';
 import { ExpiryAlert, RunnerAlert } from './alerts.js';
@@ -296,7 +297,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   /** 画面の中の区切り (SubTabs の下線のタブ) と、どちらにするかの切り替え (.seg) */
   const TAB = '.tabs__item, .seg__item';
   // [メニュー, 区切り] の順。区切りがないものは、メニューだけ
-  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者'], ['グループ'], ['ランキング'], ['サーバー', '公開と受付'], ['サーバー', '試合'], ['サーバー', 'お知らせ'], ['サーバー', '接続']];
+  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者', '一覧'], ['参加者', '代理提出'], ['グループ'], ['ランキング'], ['サーバー', '公開と受付'], ['サーバー', '試合'], ['サーバー', 'お知らせ'], ['サーバー', '接続']];
   for (const [i, [label, sub]] of shotsList.entries()) {
     let clicked = await click('.nav__item', label);
     if (clicked && sub) {
@@ -321,6 +322,8 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   /** 参加者の一覧を開く */
   const openPeople = async (): Promise<void> => {
     await click('.nav__item', '参加者');
+    await wait(300);
+    await click(TAB, '一覧');
     await wait(700);
   };
   /** 参加者の一覧で、表示中をすべて選ぶ (選べたか) */
@@ -364,6 +367,68 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
       await shot('93-参加者-招待カード');
       await click('.btn', '一覧にもどる');
     }
+  }
+
+  // 代理提出は、入力した状態も撮る (人を選ぶ → ブロックのファイル (.blch) を渡して変換 → 貼り付けに入れ直す → 許可に印をつける → 提出)
+  await click('.nav__item', '参加者');
+  await wait(300);
+  await click(TAB, '代理提出');
+  await wait(700);
+  const filled = (await w.webContents.executeJavaScript(`(() => {
+    const row = [...document.querySelectorAll('.pick__row')].find((x) => !x.disabled);
+    if (!row) return false;
+    row.click();
+    return true;
+  })()`)) as boolean;
+  await wait(200);
+  // ブロックのファイル (.blch) を、ファイル入力に渡して、JavaScript に変換されるかを確かめる (リーグの画面のテストと同じ、ずっと上に動く Bot)
+  const program = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [{ type: 'infinite_loop', x: 20, y: 20, inputs: { infinite_loop_content: { block: { type: 'get_ready', next: { block: { type: 'move_player', fields: { move: '"top"' } } } } } } }],
+    },
+  };
+  const blch = Buffer.from(zipSync({ 'program.json': strToU8(JSON.stringify(program)), 'info.json': strToU8('{"version":"3.0.0-alpha.0"}') })).toString('base64');
+  await w.webContents.executeJavaScript(`(() => {
+    const input = document.querySelector('input[type=file]');
+    const bytes = Uint8Array.from(atob(${JSON.stringify(blch)}), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], 'bot.blch'));
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  let converted = '';
+  for (let i = 0; i < 100 && !converted; i++) {
+    await wait(200); // 変換の部品 (Blockly) を読み込むので、少し待つ
+    converted = (await w.webContents.executeJavaScript(`(document.querySelector('.preview') || {}).textContent || (document.querySelector('.notice--error') || {}).textContent || ''`)) as string;
+  }
+  console.log(`[smoke-blch] ${JSON.stringify(converted.slice(0, 160))}`);
+  await wait(600); // 描き直しを待ってから撮る
+  await shot('96-参加者-代理提出-blch');
+  // 次の貼り付けの確認のために、入れ直す
+  await w.webContents.executeJavaScript(`(() => { const b = [...document.querySelectorAll('.btn')].find((x) => x.textContent === '入れ直す'); if (b) b.click(); })()`);
+  await wait(200);
+  await w.webContents.executeJavaScript(`(() => {
+    const area = document.querySelector('textarea');
+    if (!area) return;
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+    set.call(area, 'get_ready();\\nmove_player("top");\\n');
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await wait(200);
+  await w.webContents.executeJavaScript(`(() => { const c = document.querySelector('.step__permit input'); if (c) c.click(); })()`);
+  await wait(500);
+  const state = (await w.webContents.executeJavaScript(`(() => {
+    const c = document.querySelector('.step__permit input');
+    const b = [...document.querySelectorAll('.btn--primary')].find((x) => x.textContent.includes('の提出として登録する'));
+    return { checked: !!c && c.checked, buttonEnabled: !!b && !b.disabled, label: b ? b.textContent : null };
+  })()`)) as { checked: boolean; buttonEnabled: boolean; label: string | null };
+  console.log(`[smoke-proxy] 人を選んだ: ${filled} / 許可: ${state.checked} / ボタン: ${state.buttonEnabled} (${state.label})`);
+  await shot('97-参加者-代理提出-入力後');
+  if (state.buttonEnabled) {
+    await w.webContents.executeJavaScript(`(() => { [...document.querySelectorAll('.btn--primary')].find((x) => x.textContent.includes('の提出として登録する')).click(); })()`);
+    await wait(1500);
+    await shot('98-参加者-代理提出-提出後');
   }
 
   // 「注意」の確認の画面 (対戦から外す): 赤 (元に戻せない) ではなく、橙 (あとで戻せる) で出ること

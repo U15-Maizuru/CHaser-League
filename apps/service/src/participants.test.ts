@@ -99,6 +99,32 @@ describe('参加者の操作', () => {
     expect((await post('/codes/revoke', { serials: [] })).status).toBe(400);
   });
 
+  it('代理提出: その人のニックネームで、印つきで出る。まだ提出していない人にも出せる。失効・外している人・大きなプログラムの扱い', async () => {
+    await start();
+    const u303 = userIdOf(303);
+    const src = fixture('blockly_template.js');
+    const r = await post(`/participants/${u303}/submission`, { language: 'javascript', source: src });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    expect(r.json.entry).toMatchObject({ name: LABELS[303], proxy: true });
+    // 本人のマイページにも、印が出る
+    const player = new Client(url());
+    await player.login(303);
+    expect((await player.req('GET', '/api/league/me')).json.entries[0]).toMatchObject({ proxy: true });
+    // 本人の提出と同じ頻度の制限
+    expect((await post(`/participants/${u303}/submission`, { language: 'javascript', source: src })).status).toBe(429);
+    // 64KB を超えるプログラムも、上限 (100KB) までは受け付ける (本文の大きさで断らない)
+    const padded = src + '\n'.repeat(70_000);
+    clock.ms += 60_000;
+    expect((await post(`/participants/${u303}/submission`, { language: 'javascript', source: padded })).status).toBe(201);
+    // 失効した人・外している人・いない人には出せない
+    await post('/revoke', { serial: 202 });
+    expect((await post(`/participants/${userIdOf(202)}/submission`, { language: 'javascript', source: src })).status).toBe(409);
+    await post(`/participants/${u303}/excluded`, { excluded: true });
+    clock.ms += 60_000;
+    expect((await post(`/participants/${u303}/submission`, { language: 'javascript', source: src })).status).toBe(403);
+    expect((await post('/participants/u99999/submission', { language: 'javascript', source: src })).status).toBe(404);
+  });
+
   it('期限の延長: 日数・期限なし・グループの既定で延ばす。縮めない。失効したものは延ばさない。コードは変わらない', async () => {
     await start({ codeDays: 20 });
     const r = await post('/issue', { labels: ['あか', 'あお', 'きいろ'], groupName: '講習会', days: 3 });

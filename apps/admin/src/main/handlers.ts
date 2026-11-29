@@ -195,6 +195,13 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return await client().setParticipantExcluded(str(userId, '参加者'), excluded);
       }),
 
+    submitForParticipant: (userId, language, source) =>
+      wrap(async () => {
+        if (typeof source !== 'string' || source.trim() === '') throw new Error('プログラムが空です');
+        if (typeof userId !== 'string' || userId === '') throw new Error('だれの提出かを選んでください');
+        return await client().submitForParticipant(userId, { language: str(language, '言語'), source });
+      }),
+
     setParticipantHidden: (userId, hidden) =>
       wrap(async () => {
         if (typeof hidden !== 'boolean') throw new Error('非表示にするかどうかの指定が正しくありません');

@@ -24,6 +24,8 @@ const SUBMIT_PER_DAY = 30;
 export type PublicEntry = Pick<Entry, 'id' | 'name' | 'rating' | 'rd' | 'status' | 'games' | 'wins' | 'draws' | 'losses' | 'createdAt'> & {
   language: BotLanguage | null;
   suspendedReason?: string;
+  /** 管理者が、代わりに提出したもの */
+  proxy?: true;
 };
 
 /** 画面に出す順位表。userId は出さない */
@@ -94,6 +96,7 @@ export class LeagueService {
   }
 
   private publicEntry(e: Readonly<Entry>): PublicEntry {
+    const sub = this.store.submission(e.id);
     return {
       id: e.id,
       name: e.name,
@@ -105,8 +108,9 @@ export class LeagueService {
       draws: e.draws,
       losses: e.losses,
       createdAt: e.createdAt,
-      language: this.store.submission(e.id)?.language ?? null,
+      language: sub?.language ?? null,
       ...(e.suspendedReason ? { suspendedReason: e.suspendedReason } : {}),
+      ...(sub?.proxy ? { proxy: true as const } : {}),
     };
   }
 
@@ -119,8 +123,9 @@ export class LeagueService {
   /**
    * 提出する。nickname: 招待コードの発行のときに決まったニックネーム。これが表示名になる。
    * 参加者は名前を付けないので、input に name が入っていても使わない。
+   * proxy: 管理者が、本人の許可を得て、代わりに提出する (検査・頻度の制限は、本人の提出と同じ。本人のマイページに印が出る)
    */
-  submit(userId: string, input: { language?: unknown; source?: unknown }, nickname: string): PublicEntry {
+  submit(userId: string, input: { language?: unknown; source?: unknown }, nickname: string, proxy = false): PublicEntry {
     const now = this.now();
     if (typeof input.language !== 'string' || !this.config.languages.includes(input.language as BotLanguage)) {
       throw new UserError(`この言語は、いまは受け付けていません (受け付けている言語: ${this.config.languages.join(', ')})`);
@@ -135,7 +140,7 @@ export class LeagueService {
     const version = this.league.allEntries().filter((e) => e.userId === userId).length + 1;
     const entryId = `${userId}.${version}`;
     // 先にプログラムを保存する (League に登録してから保存に失敗すると、プログラムのない参加者が残るため)
-    this.store.saveSubmission({ entryId, userId, name: nickname, language, source: input.source, createdAt: now });
+    this.store.saveSubmission({ entryId, userId, name: nickname, language, source: input.source, createdAt: now, ...(proxy ? { proxy: true as const } : {}) });
     const entry = this.league.submit({ id: entryId, userId, name: nickname, now });
     this.save();
     recent.push(now);

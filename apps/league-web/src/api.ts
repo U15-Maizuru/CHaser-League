@@ -11,6 +11,8 @@ export interface MyEntry {
   rd: number;
   status: 'active' | 'suspended' | 'retired';
   suspendedReason?: string;
+  /** 管理者が、代わりに提出したもの */
+  proxy?: boolean;
   games: number;
   wins: number;
   draws: number;
