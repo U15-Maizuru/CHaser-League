@@ -81,9 +81,10 @@ describe('表示・CSV', () => {
     expect(csv.endsWith('\r\n')).toBe(true);
   });
 
-  it('順位表の CSV: BOM つき。順位のついた人、暫定の人の順。レーティングは整数にする', () => {
+  it('順位表の CSV: BOM つき。順位のついた人、暫定の人、AI の順。レーティングは整数にする', () => {
     const row = (rank: number, name: string, rating: number) => ({ rank, id: name, name, rating, rd: 50, score: 0, games: 3, wins: 2, draws: 0, losses: 1 });
-    const csv = rankingToCsv({ ranked: [row(1, 'たろう', 1612.4)], provisional: [row(0, 'は,な', 1500)] });
-    expect(csv.split('\r\n')).toEqual(['﻿順位,名前,レーティング,試合,勝ち,引き分け,負け', '1,たろう,1612,3,2,0,1', '(暫定),"は,な",1500,3,2,0,1', '']);
+    const ai = { ...row(0, 'スカウト', 1445), level: 2, style: '偵察', summary: '' };
+    const csv = rankingToCsv({ ranked: [row(1, 'たろう', 1612.4)], provisional: [row(0, 'は,な', 1500)], anchors: [ai] });
+    expect(csv.split('\r\n')).toEqual(['﻿順位,名前,レーティング,試合,勝ち,引き分け,負け', '1,たろう,1612,3,2,0,1', '(暫定),"は,な",1500,3,2,0,1', '(AI),スカウト,1445,3,2,0,1', '']);
   });
 });

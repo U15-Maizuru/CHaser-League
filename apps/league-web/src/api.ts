@@ -53,9 +53,19 @@ export interface RankingRow {
   losses: number;
 }
 
+/** 組み込みの AI (レーティングは試合で動く。順位はつかない) */
+export interface AnchorRow extends RankingRow {
+  /** 段階 (1 が入門) */
+  level: number;
+  /** 戦い方の一言 */
+  style: string;
+  summary: string;
+}
+
 export interface Ranking {
   ranked: RankingRow[];
   provisional: RankingRow[];
+  anchors: AnchorRow[];
 }
 
 export interface PairSummary {

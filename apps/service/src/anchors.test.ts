@@ -62,6 +62,17 @@ describe('基準 Bot (組み込みの AI)', () => {
     expect(s!.service.league.entry(id)).toMatchObject({ status: 'retired', rating: 1234 });
   });
 
+  it('ランキングには、別枠 (anchors) で、段階・戦い方・説明つきで並ぶ。公開ランキングでも名前はそのまま。参加者がいなくても出る', async () => {
+    await start();
+    const admin = new Client(url(), ADMIN);
+    await admin.req('POST', '/api/admin/settings', { publicRankingHours: 1 });
+    const r = (await new Client(url()).req('GET', '/api/league/ranking')).json;
+    expect(r.ranked).toEqual([]);
+    expect(r.anchors).toEqual([expect.objectContaining({ id: anchorEntryId('wallhug'), name: wallhug.name, rank: 0, level: 1, style: wallhug.style, summary: wallhug.summary })]);
+    expect(JSON.stringify(r)).not.toContain('userId');
+    expect((await admin.req('GET', '/api/admin/ranking')).json.anchors).toHaveLength(1);
+  });
+
   it('設定: 既定は 5 体とも使う。LEAGUE_ANCHORS=off で使わない', () => {
     const base = { LEAGUE_INVITE_SECRET: SECRET };
     expect(loadConfig(base)).toMatchObject({ anchorsEnabled: true });

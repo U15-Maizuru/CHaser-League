@@ -266,7 +266,7 @@ describe('操作', () => {
 
   it('順位表: 見る。CSV (BOM つき、順位・暫定) に、日付つきの名前で保存する', async () => {
     const row = (rank: number, name: string) => ({ rank, id: name, name, rating: 1600, rd: 50, score: 1500, games: 9, wins: 5, draws: 1, losses: 3 });
-    const t = setup({ respond: () => ({ json: { ok: true, ranked: [row(1, 'たろう')], provisional: [row(0, 'はな')] } }) });
+    const t = setup({ respond: () => ({ json: { ok: true, ranked: [row(1, 'たろう')], provisional: [row(0, 'はな')], anchors: [{ ...row(0, 'スカウト'), level: 2, style: '偵察', summary: '' }] } }) });
     expect(await t.handlers.ranking()).toMatchObject({ ok: true, value: { ranked: [{ name: 'たろう' }] } });
     expect(await t.handlers.saveRankingCsv()).toEqual({ ok: true, value: { path: 'C:\\out\\ranking-20261120.csv' } });
     expect(t.saved[0]!.content).toContain('1,たろう,1600,9,5,1,3');

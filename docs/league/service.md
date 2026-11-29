@@ -109,7 +109,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/league/me/profile` `{codename?, showNickname?}` | 公開用の呼び名 (候補の表のもの) と、ニックネームを公開ランキングに出してよいか |
 | `GET /api/league/me/entries/:id/source` | 自分が提出したプログラム |
 | `POST /api/league/submissions` `{language, source}` | 提出。30秒に1回・1日30回まで。**名前を送っても使わず、ニックネームが表示名になる** |
-| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`)。`userId` は返さない。管理アプリで公開している間は、ログインなしでも見られる (そのときの名前は、許可した人だけニックネーム、ほかは呼び名) |
+| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`、組み込みの AI は別枠の `anchors` に段階・戦い方つき)。`userId` は返さない。管理アプリで公開している間は、ログインなしでも見られる (そのときの名前は、許可した人だけニックネーム、ほかは呼び名) |
 | `GET /api/league/pairs?mine=1` | 最近の対戦 |
 | `GET /api/league/pairs/:id` | 2試合の記録 (棋譜)。Bot のログは本人のぶんだけ |
 | `GET /api/league/status` | 負荷の状況・実行プログラムの状態 (最後の問い合わせ・試合中か)・データの置き場の使用量 (`diskBytes`。永続ディスクが足りなくなる前に気づくための目安) |

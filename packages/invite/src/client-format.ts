@@ -39,11 +39,11 @@ export function entriesToCsv(entries: IssuedEntry[]): string {
   return '﻿' + rows.join('\r\n') + '\r\n';
 }
 
-/** 順位表を、CSV (Excel 用の BOM つき) にする。順位のついた人、暫定の人の順 */
+/** 順位表を、CSV (Excel 用の BOM つき) にする。順位のついた人、暫定の人、組み込みの AI の順 */
 export function rankingToCsv(r: RankingView): string {
   const header = ['順位', '名前', 'レーティング', '試合', '勝ち', '引き分け', '負け'];
   const row = (rank: string, x: RankingRowView): string =>
     [rank, x.name, String(Math.round(x.rating)), String(x.games), String(x.wins), String(x.draws), String(x.losses)].map(csvField).join(',');
-  const lines = [header.map(csvField).join(','), ...r.ranked.map((x) => row(String(x.rank), x)), ...r.provisional.map((x) => row('(暫定)', x))];
+  const lines = [header.map(csvField).join(','), ...r.ranked.map((x) => row(String(x.rank), x)), ...r.provisional.map((x) => row('(暫定)', x)), ...r.anchors.map((x) => row('(AI)', x))];
   return '﻿' + lines.join('\r\n') + '\r\n';
 }

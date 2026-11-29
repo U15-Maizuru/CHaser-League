@@ -34,6 +34,8 @@ type PublicRow = Omit<RankingResult['ranked'][number], 'userId'>;
 export interface ServiceRanking {
   ranked: PublicRow[];
   provisional: PublicRow[];
+  /** 組み込みの AI (順位はつけない。段階・戦い方・説明つき) */
+  anchors: (PublicRow & Pick<AnchorBot, 'level' | 'style' | 'summary'>)[];
 }
 
 export class LeagueService {
@@ -239,7 +241,7 @@ export class LeagueService {
 
   /**
    * 順位表。userId は返さない。publicView: ログインしていない人が見る (公開) とき、ニックネームを出してよいと言っていない人
-   * (と、管理者が非表示にした人) は、公開用の呼び名にする
+   * (と、管理者が非表示にした人) は、公開用の呼び名にする。組み込みの AI は、別枠 (anchors) で、名前はそのまま
    */
   ranking(options: { publicView?: boolean } = {}): ServiceRanking {
     const r = this.league.ranking(this.now());
@@ -247,7 +249,15 @@ export class LeagueService {
       const { userId, ...rest } = row;
       return options.publicView ? { ...rest, name: this.profiles.publicNameOf(userId, row.name) } : rest;
     };
-    return { ranked: r.ranked.map(strip), provisional: r.provisional.map(strip) };
+    return {
+      ranked: r.ranked.map(strip),
+      provisional: r.provisional.map(strip),
+      anchors: r.anchors.flatMap((row) => {
+        const a = this.anchors.get(row.id);
+        const { userId: _userId, ...rest } = row;
+        return a ? [{ ...rest, level: a.level, style: a.style, summary: a.summary }] : [];
+      }),
+    };
   }
 
   // ---------------------------------------------------------------- 対戦の記録・状況

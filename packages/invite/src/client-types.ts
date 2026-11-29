@@ -90,6 +90,8 @@ export interface RankingView {
   ranked: RankingRowView[];
   /** 試合が足りない人 (暫定) */
   provisional: RankingRowView[];
+  /** 組み込みの AI (順位はつけない) */
+  anchors: (RankingRowView & { level: number; style: string; summary: string })[];
 }
 
 /** 管理アプリの「参加者」の 1 行 (提出した人。ユーザーごとに、いちばん新しい提出) */

@@ -4,7 +4,7 @@ import { Banner } from '../components/Card';
 import { bridge, unwrap } from '../bridge';
 import { useAction, useRemote } from '../hooks';
 
-function Rows({ rows, ranked }: { rows: RankingRowView[]; ranked: boolean }) {
+function Rows({ rows, ranked, ai }: { rows: (RankingRowView & { level?: number; style?: string })[]; ranked: boolean; ai?: boolean }) {
   return (
     <div className="table-wrap">
       <table className="table">
@@ -21,7 +21,10 @@ function Rows({ rows, ranked }: { rows: RankingRowView[]; ranked: boolean }) {
           {rows.map((r) => (
             <tr key={r.id}>
               {ranked ? <td>{r.rank}</td> : null}
-              <td>{r.name}</td>
+              <td>
+                {r.name}
+                {ai ? <span className="muted small"> Lv.{r.level} {r.style}</span> : null}
+              </td>
               <td>{Math.round(r.rating)}</td>
               <td>{r.games}</td>
               <td>
@@ -73,6 +76,12 @@ export function RankingPage() {
             <>
               <h3>試合が足りない人（暫定）</h3>
               <Rows rows={value.provisional} ranked={false} />
+            </>
+          ) : null}
+          {value.anchors.length > 0 ? (
+            <>
+              <h3>組み込みの AI</h3>
+              <Rows rows={value.anchors} ranked={false} ai />
             </>
           ) : null}
         </>
