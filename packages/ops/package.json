@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "運営の決まり (停止や期限の知らせ)。管理アプリ (画面のある PC) と、保守プログラム (常設の PC) から使う。Electron に依存しない",
+  "description": "運営の決まり (バックアップ・自動復元・停止や期限の知らせ)。管理アプリ (画面のある PC) と、保守プログラム (常設の PC) から使う。Electron に依存しない",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -12,6 +12,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@league/invite": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

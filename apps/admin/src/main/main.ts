@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 import { AdminClient } from '@league/invite/client';
 import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage, type SavedFile } from '../shared/ipc.js';
-import { ExpiryAlert, RunnerAlert } from '@league/ops';
+import { autoRestoreIfEmpty, BackupManager, ExpiryAlert, fetchBackupUnlessEmpty, RunnerAlert, ServerEmptyAgainError } from '@league/ops';
 import { createHandlers } from './handlers.js';
 import { SettingsStore, type TokenCrypto } from './settings.js';
 import { PendingWatcher } from './watcher.js';
@@ -35,6 +35,8 @@ let quitting = false;
 let smokeStarted = false;
 let lastCount: number | null = null;
 let lastError: string | null = null;
+/** 直近の自動バックアップ・自動の復元の失敗 (うまくいったら null) */
+let backupError: string | null = null;
 
 const crypto: TokenCrypto = {
   available: () => safeStorage.isEncryptionAvailable(),
@@ -85,7 +87,9 @@ async function boot(): Promise<void> {
   watcher = new PendingWatcher({
     check: async () => {
       if (!store.configured) return null;
-      const status = await new AdminClient({ baseUrl: store.url, token: store.secret!, timeoutMs: 15_000 }).status();
+      const adminClient = new AdminClient({ baseUrl: store.url, token: store.secret!, timeoutMs: 15_000 });
+      const status = await adminClient.status();
+      void maintainBackups(adminClient, status.empty);
       runnerAlert.update(status.runner, status.now); // 実行プログラムの止まったことと、戻ったことを、1 回ずつ知らせる
       expiryAlert.update(status.expires, status.now); // 公開と受付の期限の 1 日前を、1 回ずつ知らせる
       return status.pendingCount;
@@ -114,6 +118,12 @@ async function boot(): Promise<void> {
     },
     checkNow: () => watcher.checkNow(),
     getPending: () => lastCount,
+    backups: currentBackups,
+    getBackupError: () => backupError,
+    openDir: (dir) => {
+      fs.mkdirSync(dir, { recursive: true });
+      void shell.openPath(dir);
+    },
   });
 
   for (const method of METHODS) {
@@ -128,6 +138,40 @@ async function boot(): Promise<void> {
   createWindow();
   app.on('activate', () => showWindow());
   watcher.start(store.poll.minutes, store.poll.notify);
+}
+
+/** 完全バックアップを残すフォルダ。サーバーごとに分ける (別のサーバーのバックアップを、取り違えて戻さないため) */
+function currentBackups(): BackupManager {
+  const host = store.url.replace(/^https?:\/\//, '').replace(/[^A-Za-z0-9.-]+/g, '_').slice(0, 80) || 'unconfigured';
+  return new BackupManager({ dir: path.join(app.getPath('userData'), 'backups', host) });
+}
+
+let maintaining = false;
+
+/** 確認のたびに呼ぶ。サーバーのデータが空なら、最新のバックアップから自動で戻す。そうでなければ、間隔が来ていれば、バックアップを取る */
+async function maintainBackups(client: AdminClient, empty: boolean): Promise<void> {
+  if (maintaining) return;
+  maintaining = true;
+  try {
+    const manager = currentBackups();
+    const settings = store.backup;
+    if (empty) {
+      if (!settings.autoRestore) return;
+      const name = await autoRestoreIfEmpty(client, manager);
+      if (name) notify(`サーバーのデータが空だったので、PC のバックアップ (${name}) から自動で戻しました`, () => showWindow('home'));
+    } else if (manager.due(settings.hours)) {
+      await manager.run(settings.keep, () => fetchBackupUnlessEmpty(client));
+    }
+    backupError = null;
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    // 「また空になっている」は、バックアップの失敗ではない。見出しの「失敗」を付けずに、そのまま知らせる
+    const text = e instanceof ServerEmptyAgainError ? message : `バックアップに失敗しました: ${message}`;
+    if (backupError === null) notify(text, () => showWindow('home'));
+    backupError = message;
+  } finally {
+    maintaining = false;
+  }
 }
 
 /** 自分の画面 (このアプリのファイル) からの呼び出しだけを受け付ける */
@@ -297,7 +341,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   /** 画面の中の区切り (SubTabs の下線のタブ) と、どちらにするかの切り替え (.seg) */
   const TAB = '.tabs__item, .seg__item';
   // [メニュー, 区切り] の順。区切りがないものは、メニューだけ
-  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者', '一覧'], ['参加者', '代理提出'], ['グループ'], ['ランキング', 'ランキング'], ['ランキング', '組み込みの AI'], ['サーバー', '公開と受付'], ['サーバー', '試合'], ['サーバー', 'お知らせ'], ['サーバー', '接続']];
+  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者', '一覧'], ['参加者', '代理提出'], ['グループ'], ['ランキング', 'ランキング'], ['ランキング', '組み込みの AI'], ['サーバー', '公開と受付'], ['サーバー', '試合'], ['サーバー', 'お知らせ'], ['サーバー', 'データ'], ['サーバー', '接続']];
   for (const [i, [label, sub]] of shotsList.entries()) {
     let clicked = await click('.nav__item', label);
     if (clicked && sub) {

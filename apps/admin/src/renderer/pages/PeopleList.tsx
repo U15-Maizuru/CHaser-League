@@ -642,6 +642,7 @@ export function PeopleList({
               <strong>元に戻せません。</strong>消したプログラムは、戻せません。
             </li>
             <li>レーティング・勝敗の数・ニックネームは、記録として残ります。</li>
+            <li>この PC に取ったバックアップに入っている分は、消えません。</li>
           </ul>
           {dialogLeftovers > 0 && !dialogOnlyLeftovers ? <p className="muted">このうち {dialogLeftovers} 件は、すでに失効済みで、残っているプログラムだけを消します。</p> : null}
         </ConfirmDialog>

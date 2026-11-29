@@ -44,6 +44,8 @@ export interface StartOptions {
   catalog?: Catalog;
   loginLimit?: number;
   applyLimit?: number;
+  /** 管理 API で復元したあとに呼ぶ (index.ts が、同じプロセスでサービスを作り直して、ファイルを読み直す) */
+  onRestored?: () => void;
 }
 
 export async function startService(config: ServiceConfig, options: StartOptions = {}): Promise<RunningService> {
@@ -70,7 +72,20 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   if (config.adminToken) {
     const codes = new CodeAdmin(ledger, nicknames, service, config, now);
     const participants = new ParticipantAdmin(service, ledger, nicknames, store);
-    app.use('/api/admin', adminRouter({ codes, apply, service, ledger, participants, token: config.adminToken }));
+    app.use(
+      '/api/admin',
+      adminRouter({
+        codes,
+        apply,
+        service,
+        ledger,
+        participants,
+        token: config.adminToken,
+        dataDir: config.dataDir,
+        now,
+        ...(options.onRestored ? { onRestored: options.onRestored } : {}),
+      }),
+    );
   }
   // リーグの画面 (apps/league-web のビルド)。Blockly CHaser の画面の「どのパスでも index.html を返す」より先に置く
   const leagueIndex = path.join(config.leagueWebDist, 'index.html');

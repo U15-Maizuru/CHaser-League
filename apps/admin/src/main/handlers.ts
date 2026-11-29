@@ -2,7 +2,8 @@
 // 本サーバーとの通信は、@league/invite の AdminClient (CLI の `invite remote` と同じもの) を使う。
 
 import { AdminClient, AdminError, entriesToCsv, rankingToCsv, type AdminStatus } from '@league/invite/client';
-import type { Handlers, Result, SavedFile } from '../shared/ipc.js';
+import { fetchBackupUnlessEmpty, hasContent, type BackupManager } from '@league/ops';
+import type { BackupStatus, Handlers, Result, SavedFile } from '../shared/ipc.js';
 import { SettingsStore, normalizeServerUrl } from './settings.js';
 
 export interface HandlerDeps {
@@ -15,6 +16,12 @@ export interface HandlerDeps {
   checkNow: () => Promise<void>;
   /** いま分かっている確認待ちの件数 */
   getPending: () => number | null;
+  /** 完全バックアップを残すところ (いまのサーバーのもの。サーバーの URL が変わると別のフォルダになる) */
+  backups: () => BackupManager;
+  /** 直近の自動バックアップの失敗 (うまくいったら null) */
+  getBackupError: () => string | null;
+  /** フォルダを開く (エクスプローラー)。テストでは省略 */
+  openDir?: (dir: string) => void;
   /** テスト用: AdminClient の差し替え (fetch を渡す) */
   fetch?: typeof fetch;
   /** テスト用: 今の時刻 */
@@ -66,6 +73,11 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   const client = (): AdminClient => {
     if (!store.configured) throw new Error('サーバーの URL と合言葉を、「サーバー」の「接続」の設定に入れてください');
     return clientFor(store.url, store.secret!);
+  };
+
+  const backupStatus = (): BackupStatus => {
+    const m = deps.backups();
+    return { dir: m.dir, files: m.list(), ...store.backup, lastError: deps.getBackupError() };
   };
 
   const wrap = async <T>(fn: () => Promise<T>): Promise<Result<T>> => {
@@ -263,6 +275,59 @@ export function createHandlers(deps: HandlerDeps): Handlers {
           content: entriesToCsv(rows),
           filter: { name: 'CSV', extension: 'csv' },
         });
+      }),
+
+    saveBackup: () =>
+      wrap(async () => {
+        const data = await client().backup();
+        return await deps.saveFile({
+          defaultName: `league-backup-${stamp(now())}.json`,
+          content: JSON.stringify(data) + '\n',
+          filter: { name: 'JSON', extension: 'json' },
+        });
+      }),
+
+    async backupStatus() {
+      return backupStatus();
+    },
+
+    setBackupSettings: (input) =>
+      wrap(async () => {
+        if (!input || typeof input !== 'object') throw new Error('設定が正しくありません');
+        store.updateBackup({ hours: Number(input.hours), keep: Number(input.keep), autoRestore: input.autoRestore === true });
+        deps.onSettingsChanged();
+        return backupStatus();
+      }),
+
+    backupNow: () =>
+      wrap(async () => {
+        const c = client();
+        const r = await deps.backups().run(store.backup.keep, () => fetchBackupUnlessEmpty(c));
+        if (r === null) throw new Error('サーバーのデータが空のため、バックアップを取りませんでした (空のバックアップが増えて、古いバックアップが消えてしまうのを防ぐため)');
+        return backupStatus();
+      }),
+
+    async openBackupDir() {
+      deps.openDir?.(deps.backups().dir);
+    },
+
+    previewRestore: (name) =>
+      wrap(async () => {
+        const backup = deps.backups().read(str(name, 'バックアップ'));
+        const r = await client().restore(backup, false);
+        return { name, summary: r.summary };
+      }),
+
+    restoreBackup: (name) =>
+      wrap(async () => {
+        const c = client();
+        const manager = deps.backups();
+        const backup = manager.read(str(name, 'バックアップ'));
+        if (!hasContent(backup)) throw new Error('このバックアップには、戻す中身 (参加者・申請・発行したコード) がありません');
+        // 戻す前に、いまの状態も PC にバックアップしておく (戻したあとで、やはり元に戻したいとき用)。サーバーが空なら、取らない
+        await manager.run(store.backup.keep, () => fetchBackupUnlessEmpty(c));
+        const r = await c.restore(backup, true);
+        return { name, summary: r.summary };
       }),
 
     checkNow: () => deps.checkNow(),

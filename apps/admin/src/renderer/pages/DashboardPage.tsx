@@ -109,6 +109,9 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
             <button type="button" className="btn" onClick={() => go('issue')}>
               コードを発行する
             </button>
+            <button type="button" className="btn" onClick={() => go('server')}>
+              バックアップを確認する
+            </button>
           </div>
           <div className="stats">
             {/* 値は短く (数字のカードと並ぶので)。くわしいことは、下の小さい文字に出す */}

@@ -6,6 +6,7 @@ import type {
   AdminStatus,
   ApplicationState,
   ApplicationView,
+  BackupSummary,
   BatchIssueOptions,
   CodeView,
   ExportData,
@@ -120,6 +121,17 @@ export class AdminClient {
   /** 発行済みのコードを、もう一度見る (配ったコードをなくした人向け) */
   async code(serial: number): Promise<CodeView> {
     return (await this.call<{ code: CodeView }>('GET', `/codes/${serial}`)).code;
+  }
+
+  /** 完全バックアップ (戻せる形式)。ニックネーム・プログラムが入る。includePairs で棋譜も入れる */
+  async backup(options: { includePairs?: boolean } = {}): Promise<Record<string, unknown>> {
+    return (await this.call<{ backup: Record<string, unknown> }>('GET', `/backup${options.includePairs ? '?pairs=1' : ''}`)).backup;
+  }
+
+  /** 完全バックアップから戻す。confirm が false なら、中身を確かめて要約を返すだけ (何も変えない) */
+  async restore(backup: unknown, confirm: boolean): Promise<{ restored: boolean; summary: BackupSummary }> {
+    const r = await this.call<{ restored: boolean; summary: BackupSummary }>('POST', '/restore', { backup, confirm });
+    return { restored: r.restored, summary: r.summary };
   }
 
   /** 台帳と申請の写し (バックアップ用。ニックネームが入る) */

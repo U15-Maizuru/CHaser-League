@@ -3,7 +3,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { SettingsInput, SettingsView } from '../shared/ipc.js';
+import type { BackupSettingsInput, SettingsInput, SettingsView } from '../shared/ipc.js';
+import { BACKUP_HOURS_DEFAULT, BACKUP_KEEP_DEFAULT, clampBackupHours, clampBackupKeep } from '@league/ops';
 
 /** 合言葉の暗号化 (本番は、Electron の safeStorage = OS の機能) */
 export interface TokenCrypto {
@@ -21,6 +22,9 @@ interface Stored {
   serverUrl: string;
   pollMinutes: number;
   notify: boolean;
+  backupHours?: number;
+  backupKeep?: number;
+  autoRestore?: boolean;
   /** 暗号化した合言葉 (base64) */
   tokenEnc?: string;
 }
@@ -57,6 +61,9 @@ export class SettingsStore {
   private token: string | null = null;
   private pollMinutes = DEFAULT_POLL_MINUTES;
   private notify = true;
+  private backupHours = BACKUP_HOURS_DEFAULT;
+  private backupKeep = BACKUP_KEEP_DEFAULT;
+  private autoRestore = true;
 
   private readonly file: string;
   private readonly crypto: TokenCrypto;
@@ -77,6 +84,9 @@ export class SettingsStore {
     if (typeof stored.serverUrl === 'string') this.serverUrl = stored.serverUrl;
     this.pollMinutes = clampPollMinutes(stored.pollMinutes);
     if (typeof stored.notify === 'boolean') this.notify = stored.notify;
+    if (stored.backupHours !== undefined) this.backupHours = clampBackupHours(stored.backupHours);
+    if (stored.backupKeep !== undefined) this.backupKeep = clampBackupKeep(stored.backupKeep);
+    if (typeof stored.autoRestore === 'boolean') this.autoRestore = stored.autoRestore;
     if (typeof stored.tokenEnc === 'string' && this.crypto.available()) {
       try {
         this.token = this.crypto.decrypt(Buffer.from(stored.tokenEnc, 'base64'));
@@ -113,6 +123,18 @@ export class SettingsStore {
     return { minutes: this.pollMinutes, notify: this.notify };
   }
 
+  /** 自動バックアップの設定 */
+  get backup(): BackupSettingsInput {
+    return { hours: this.backupHours, keep: this.backupKeep, autoRestore: this.autoRestore };
+  }
+
+  updateBackup(input: BackupSettingsInput): void {
+    this.backupHours = clampBackupHours(input.hours);
+    this.backupKeep = clampBackupKeep(input.keep);
+    this.autoRestore = input.autoRestore === true;
+    this.persist();
+  }
+
   /** 検査して、保存する。不正な入力のときは Error を投げて、何も変えない */
   update(input: SettingsInput): void {
     const serverUrl = normalizeServerUrl(input.serverUrl);
@@ -126,7 +148,7 @@ export class SettingsStore {
   }
 
   private persist(): void {
-    const stored: Stored = { version: 1, serverUrl: this.serverUrl, pollMinutes: this.pollMinutes, notify: this.notify };
+    const stored: Stored = { version: 1, serverUrl: this.serverUrl, pollMinutes: this.pollMinutes, notify: this.notify, backupHours: this.backupHours, backupKeep: this.backupKeep, autoRestore: this.autoRestore };
     // 暗号化できないときは、合言葉をディスクに書かない (アプリを閉じると忘れる)
     if (this.token !== null && this.crypto.available()) stored.tokenEnc = this.crypto.encrypt(this.token).toString('base64');
     fs.mkdirSync(path.dirname(this.file), { recursive: true });

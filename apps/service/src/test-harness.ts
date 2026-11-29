@@ -3,11 +3,11 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll } from 'vitest';
+import { afterAll, afterEach, expect } from 'vitest';
 import { deriveCode, formatCode } from '@league/invite';
 import type { RunnerOptions } from '@league/runner';
 import { RUNNER_PROTOCOL, type ClaimResponse } from '@league/runner-protocol';
-import type { RunningService } from './app.js';
+import { startService, type RunningService } from './app.js';
 import type { ServiceConfig } from './config.js';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../../packages/driver/fixtures');
@@ -151,4 +151,49 @@ export async function reportRaw(s: RunningService, jobId: string, body: unknown)
     body: JSON.stringify(body),
   });
   return { status: res.status, json: (await res.json()) as unknown };
+}
+
+/**
+ * 1 つの describe の中で、サービスを立てて使う共通の準備。テストが終わるたびに止める。
+ * start: 設定を作って起動する (applyLimit: 公開申請の回数の上限)。applyFor: 申請して、受付キーを返す。statusOf: 受付キーで状態を見る
+ */
+export function harness() {
+  let s: RunningService | null = null;
+  const url = (): string => `http://localhost:${s!.port}`;
+  const anon = (): Client => new Client(url());
+  const admin = (): Client => new Client(url(), ADMIN);
+  afterEach(async () => {
+    await s?.close();
+    s = null;
+  });
+
+  async function start(over: Partial<ServiceConfig> = {}, applyLimit = 100): Promise<ServiceConfig> {
+    const config = makeConfig(over);
+    s = await startService(config, { now, applyLimit });
+    return config;
+  }
+
+  async function applyFor(nickname: string, client = anon()): Promise<string> {
+    const r = await client.req('POST', '/api/league/apply', { nickname });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    return r.json.receiptKey as string;
+  }
+
+  const statusOf = (key: unknown, client = anon()) => client.req('POST', '/api/league/apply/status', { receiptKey: key });
+
+  return {
+    /** 起動中のサービス (再起動するテストは、ここへ代入する) */
+    get s(): RunningService | null {
+      return s;
+    },
+    set s(v: RunningService | null) {
+      s = v;
+    },
+    url,
+    anon,
+    admin,
+    start,
+    applyFor,
+    statusOf,
+  };
 }

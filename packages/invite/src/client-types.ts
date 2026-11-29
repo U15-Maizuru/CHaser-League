@@ -154,6 +154,8 @@ export interface AdminStatus {
   languages: string[];
   /** 試合を一時停止しているか */
   paused: boolean;
+  /** データが空か (発行したコード・申請・参加者が 1 つもない)。ディスクが消えて、新しく始まったサーバーを見分けるのに使う */
+  empty: boolean;
   /** 時間を決めて始めた、ランキングの公開と公開申請の受付の期限 (ms)。始めていないもの・環境変数で常時のものは null (期限の 1 日前の通知に使う) */
   expires: { publicRanking: number | null; apply: number | null };
 }
@@ -225,6 +227,16 @@ export interface LeagueSettingsInput {
   publicRankingHours?: number;
   /** 公開申請を受け付ける時間 (1〜720 時間。0 で、すぐに閉じる) */
   applyHours?: number;
+}
+
+/** 完全バックアップの中身の要約 (復元の確認に出す) */
+export interface BackupSummary {
+  createdAt: number;
+  includesPairs: boolean;
+  submissions: number;
+  applications: number;
+  pairs: number;
+  hasLeague: boolean;
 }
 
 /** 台帳と申請の写し (バックアップ用)。受付キーのハッシュは入らない */
