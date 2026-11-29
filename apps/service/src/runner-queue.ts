@@ -6,6 +6,7 @@
 //  - 実行プログラムが期限までに返さなかったら、実行環境の不具合として扱う (レーティングは動かさない)
 
 import { randomBytes } from 'node:crypto';
+import { anchorSource, type AnchorBot } from '@league/anchors';
 import { DAY_MS, type GameOutcome, type League, type PairPlan } from '@league/league';
 import { generateLeagueMap, replayMatch, toSerializableMap, type MatchRecord } from '@league/referee';
 import {
@@ -35,6 +36,8 @@ export interface RunnerQueueDeps {
   now: () => number;
   /** リーグの状態を保存する */
   save: () => void;
+  /** 基準 Bot (参加者の ID → 定義)。プログラムは、提出ではなく、同梱のソースを使う */
+  anchors: ReadonlyMap<string, AnchorBot>;
   /** 試合を一時停止しているか (管理アプリ)。止めている間は、新しい試合を渡さない */
   isPaused: () => boolean;
 }
@@ -115,6 +118,8 @@ export class RunnerQueue {
   }
 
   private jobBot(entryId: string): JobBot | null {
+    const anchor = this.d.anchors.get(entryId);
+    if (anchor) return { entryId, language: 'python', source: anchorSource(anchor.id), name: anchor.name };
     const s = this.d.store.submission(entryId);
     if (!s) return null;
     return { entryId, language: s.language, source: s.source, name: s.name };

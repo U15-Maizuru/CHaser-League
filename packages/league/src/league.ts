@@ -24,6 +24,9 @@ import type {
   RankingRow,
 } from './types.js';
 
+/** 組み込みの AI の、最初の不確かさ (参加者の初期値 350 より小さい。AI どうしの対戦で測った値から始めるため) */
+const ANCHOR_INITIAL_RD = 100;
+
 /** プログラム自身が原因で負けた理由 (実行環境のせいではない) */
 const FAULT_REASONS = new Set(['timeout', 'crash', 'violation']);
 
@@ -87,7 +90,7 @@ export class League {
     let rd = c.initialRd;
     let previous: Entry | undefined;
     for (const e of this.entries.values()) {
-      if (e.userId !== input.userId) continue;
+      if (e.userId !== input.userId || e.fixed) continue;
       if (!previous || e.createdAt >= previous.createdAt) previous = e;
     }
     if (previous) {
@@ -95,14 +98,44 @@ export class League {
       rd = Math.max(this.rdNow(previous, input.now), c.newVersionRd);
     }
     for (const e of this.entries.values()) {
-      if (e.userId === input.userId && e.status !== 'retired') e.status = 'retired';
+      if (e.userId === input.userId && !e.fixed && e.status !== 'retired') e.status = 'retired';
     }
-    const entry = this.blankEntry(input.id, input.userId, input.name, input.now, rating, Math.min(rd, RD_MAX));
+    const entry = this.blankEntry(input.id, input.userId, input.name, input.now, rating, Math.min(rd, RD_MAX), false);
     this.entries.set(entry.id, entry);
     return entry;
   }
 
-  private blankEntry(id: EntryId, userId: string, name: string, now: number, rating: number, rd: number): Entry {
+  /**
+   * 組み込みの Bot (AI)。参加者と同じように、試合でレーティングが動く (固定の物差しではない。AI どうしの相性もあるため)。
+   * rating・rd は、最初の値。参加者との違いは、登録の仕方 (定義から作る)・名前の付け直し・停止・対戦から外れることがない点だけ
+   */
+  addAnchor(input: { id: EntryId; name: string; rating: number; rd?: number; now: number }): Entry {
+    if (this.entries.has(input.id)) throw new Error(`entry ${input.id} は、すでにあります`);
+    const entry = this.blankEntry(input.id, `anchor:${input.id}`, input.name, input.now, input.rating, input.rd ?? ANCHOR_INITIAL_RD, true);
+    this.entries.set(entry.id, entry);
+    return entry;
+  }
+
+  /**
+   * 基準 Bot を、いまの定義に合わせて登録する (起動のたびに呼んでよい)。なければ、定義の値で作る。
+   * あれば、名前だけを定義に合わせて、有効に戻す (レーティング・不確かさは、試合で動いた値を残す。定義の値に戻さない)。
+   * 定義から消えた基準 Bot は、retireMissingAnchors で外す
+   */
+  ensureAnchor(input: { id: EntryId; name: string; rating: number; rd?: number; now: number }): Entry {
+    const existing = this.entries.get(input.id);
+    if (!existing) return this.addAnchor(input);
+    if (!existing.fixed) throw new Error(`entry ${input.id} は、基準 Bot ではありません`);
+    existing.name = input.name;
+    existing.status = 'active';
+    return existing;
+  }
+
+  /** 定義 (keep) にない基準 Bot を退役させる。成績は残る */
+  retireMissingAnchors(keep: ReadonlySet<EntryId>): void {
+    for (const e of this.entries.values()) if (e.fixed && !keep.has(e.id)) e.status = 'retired';
+  }
+
+  private blankEntry(id: EntryId, userId: string, name: string, now: number, rating: number, rd: number, fixed: boolean): Entry {
     return {
       id,
       userId,
@@ -110,6 +143,7 @@ export class League {
       rating,
       rd,
       ratedAt: now,
+      fixed,
       status: 'active',
       createdAt: now,
       lastActiveAt: now,
@@ -130,28 +164,22 @@ export class League {
 
   suspend(id: EntryId, reason: string): void {
     const e = this.entries.get(id);
-    if (e) {
+    if (e && !e.fixed) {
       e.status = 'suspended';
       e.suspendedReason = reason;
     }
   }
 
-  /** 対戦から外すまでの日数を変える (管理者の操作) */
-  setActiveWithinDays(days: number): void {
-    if (!Number.isInteger(days) || days < 1) throw new Error('activeWithinDays は 1 以上の整数にしてください');
-    this.config.activeWithinDays = days;
-  }
-
-  /** 表示名を変える (管理者の操作。ニックネームの付け直し) */
+  /** 表示名を変える (管理者の操作)。基準 Bot には使わない (定義の名前で決まる) */
   renameEntry(id: EntryId, name: string): void {
     const e = this.entries.get(id);
-    if (e) e.name = name;
+    if (e && !e.fixed) e.name = name;
   }
 
   /** 停止 (suspended) を解いて、対戦に戻す (管理者の操作)。連続の失敗の数も、ゼロに戻す */
   resume(id: EntryId): void {
     const e = this.entries.get(id);
-    if (e && e.status === 'suspended') {
+    if (e && !e.fixed && e.status === 'suspended') {
       e.status = 'active';
       delete e.suspendedReason;
       e.consecutiveFailures = 0;
@@ -177,13 +205,19 @@ export class League {
 
   // ---------------------------------------------------------------- 内部の計算
 
+  /** 対戦から外すまでの日数を変える (管理者の設定。保存は呼び出し側) */
+  setActiveWithinDays(days: number): void {
+    if (!Number.isInteger(days) || days < 1) throw new Error('activeWithinDays は 1 以上の整数にしてください');
+    this.config.activeWithinDays = days;
+  }
+
   private rdNow(e: Entry, now: number): number {
     return inflateRd(e.rd, (now - e.ratedAt) / DAY_MS, this.config.rdGrowthPerDay);
   }
 
   private isPoolMember(e: Entry, now: number): boolean {
     if (e.status !== 'active') return false;
-    return now - e.lastActiveAt <= this.config.activeWithinDays * DAY_MS;
+    return e.fixed || now - e.lastActiveAt <= this.config.activeWithinDays * DAY_MS;
   }
 
   private rollDay(now: number): void {
@@ -209,10 +243,15 @@ export class League {
     }
   }
 
+  private gameCap(e: Entry): number {
+    // 組み込みの AI は、新人の相手として何度も使われるので、上限を大きくする
+    return e.fixed ? this.config.maxGamesPerPlayerPerDay * 5 : this.config.maxGamesPerPlayerPerDay;
+  }
+
   private canPlay(e: Entry): boolean {
     const d = this.dailyOf(e.id);
-    if (d.games + 2 > this.config.maxGamesPerPlayerPerDay) return false;
-    return d.seconds < this.config.maxSecondsPerPlayerPerDay;
+    if (d.games + 2 > this.gameCap(e)) return false;
+    return e.fixed || d.seconds < this.config.maxSecondsPerPlayerPerDay;
   }
 
   /** この人に、あとどれくらい試合が必要か (0 なら足りている)。新人・不確か、の重み付きの合計 */
@@ -320,7 +359,7 @@ export class League {
     const rdB = this.rdNow(b, now);
     const before = { a: { rating: a.rating, rd: rdA }, b: { rating: b.rating, rd: rdB } };
 
-    // どちらも、試合の前の値を相手の値として使う
+    // 組み込みの AI も、参加者と同じように更新する (どちらも、試合の前の値を相手の値として使う)
     {
       const results: GameResult[] = [
         { rj: before.b.rating, rdj: rdB, s: sA1 },
@@ -393,6 +432,7 @@ export class League {
 
   /** 時間切れ・異常終了・反則で負け続けるプログラムは、対戦から外す (実行環境の無駄遣いを止める) */
   private trackFailures(e: Entry, games: GameOutcome[]): void {
+    if (e.fixed) return;
     for (const g of games) {
       const loserId = g.winner === 'draw' ? null : g.winner === 'cool' ? g.hot : g.cool;
       if (loserId === e.id && FAULT_REASONS.has(g.reason)) e.consecutiveFailures += 1;
@@ -424,7 +464,7 @@ export class League {
   ranking(now: number): RankingResult {
     const rows: { row: Omit<RankingRow, 'rank'>; eligible: boolean }[] = [];
     for (const e of this.entries.values()) {
-      if (e.status !== 'active' || e.games === 0) continue;
+      if (e.fixed || e.status !== 'active' || e.games === 0) continue;
       const rd = this.rdNow(e, now);
       rows.push({
         row: { id: e.id, userId: e.userId, name: e.name, rating: e.rating, rd, score: e.rating - 2 * rd, games: e.games, wins: e.wins, draws: e.draws, losses: e.losses },
@@ -434,7 +474,11 @@ export class League {
     const byScore = (x: { row: { score: number } }, y: { row: { score: number } }): number => y.row.score - x.row.score;
     const ranked = rows.filter((r) => r.eligible).sort(byScore).map((r, i) => ({ rank: i + 1, ...r.row }));
     const provisional = rows.filter((r) => !r.eligible).sort(byScore).map((r) => ({ rank: 0, ...r.row }));
-    return { ranked, provisional };
+    const anchors = [...this.entries.values()]
+      .filter((e) => e.fixed && e.status === 'active')
+      .map((e): RankingRow => ({ rank: 0, id: e.id, userId: e.userId, name: e.name, rating: e.rating, rd: e.rd, score: e.rating - 2 * e.rd, games: e.games, wins: e.wins, draws: e.draws, losses: e.losses }))
+      .sort((x, y) => y.score - x.score);
+    return { ranked, provisional, anchors };
   }
 
   // ---------------------------------------------------------------- 状態
@@ -449,7 +493,7 @@ export class League {
       busySecondsToday: busy,
       dutyToday: busy / elapsed,
       tokensSeconds: this.bucket.tokens,
-      activeEntries: [...this.entries.values()].filter((e) => this.isPoolMember(e, now)).length,
+      activeEntries: [...this.entries.values()].filter((e) => this.isPoolMember(e, now) && !e.fixed).length,
       avgGameSeconds: this.avgGameSeconds,
     };
   }

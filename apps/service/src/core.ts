@@ -4,6 +4,8 @@
 //   RunnerQueue     試合の実行プログラムとのやりとり (試合を渡す・結果を確かめて反映する)        runner-queue.ts
 // ここには、提出の受け付け・順位表・対戦の記録と状況を置く。
 
+import { anchorEntryId, type AnchorBot } from '@league/anchors';
+import type { AnchorsState } from '@league/invite';
 import { checkBotSource, type BotLanguage } from '@league/driver';
 import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
 import type { ClaimResponse } from '@league/runner-protocol';
@@ -33,10 +35,16 @@ type PublicRow = Omit<RankingResult['ranked'][number], 'userId'>;
 export interface ServiceRanking {
   ranked: PublicRow[];
   provisional: PublicRow[];
+  /** 組み込みの AI (順位はつけない。段階・戦い方・説明つき) */
+  anchors: (PublicRow & Pick<AnchorBot, 'level' | 'style' | 'summary'>)[];
 }
 
 export class LeagueService {
   readonly league: League;
+  /** 基準 Bot (参加者の ID → 定義) */
+  private readonly anchors = new Map<string, AnchorBot>();
+  /** 組み込みの AI を使うか (管理アプリで決めた値。なければ、環境変数の既定) */
+  private anchorsOn: boolean;
   /** 参加者ごとの設定 (公開用の呼び名・公開でニックネームを出すか・対戦から外すか) */
   readonly profiles: Profiles;
   /** ランキングを、ログインなしで見せる (管理アプリで決めた期限まで) */
@@ -64,7 +72,66 @@ export class LeagueService {
     // 管理アプリで決めた日数は、環境変数より優先する
     const savedDays = store.loadSettings().activeWithinDays;
     if (savedDays !== undefined) this.league.setActiveWithinDays(savedDays);
-    this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save(), isPaused: () => this.operations.isPaused() });
+    for (const a of config.anchors) this.anchors.set(anchorEntryId(a.id), a);
+    this.anchorsOn = store.loadSettings().anchorsEnabled ?? config.anchorsEnabled;
+    this.syncAnchors();
+    this.save();
+    this.runner = new RunnerQueue({
+      league: this.league,
+      store,
+      config,
+      now,
+      save: () => this.save(),
+      isPaused: () => this.operations.isPaused(),
+      anchors: this.anchors,
+    });
+  }
+
+  /**
+   * 基準 Bot の登録を、いまの設定 (使うか) と定義に合わせる (起動のたびに呼ぶ)。なければ定義のレーティングで作り、あれば名前だけ合わせる。
+   * 使わないとき・定義から消えたものは、退役させる (成績は残る)
+   */
+  private syncAnchors(): void {
+    if (this.anchorsOn) {
+      for (const [id, a] of this.anchors) this.league.ensureAnchor({ id, name: a.name, rating: a.rating, now: this.now() });
+      this.league.retireMissingAnchors(new Set(this.anchors.keys()));
+    } else {
+      this.league.retireMissingAnchors(new Set());
+    }
+  }
+
+  /** 組み込みの AI の、使うか・定義・成績 (管理アプリ) */
+  anchorsState(): AnchorsState {
+    return {
+      enabled: this.anchorsOn,
+      defaultEnabled: this.config.anchorsEnabled,
+      list: [...this.anchors].map(([id, a]) => {
+        const e = this.league.entry(id);
+        return {
+          id,
+          name: a.name,
+          level: a.level,
+          style: a.style,
+          summary: a.summary,
+          rating: Math.round(e?.rating ?? a.rating),
+          initialRating: a.rating,
+          games: e?.games ?? 0,
+          wins: e?.wins ?? 0,
+          draws: e?.draws ?? 0,
+          losses: e?.losses ?? 0,
+        };
+      }),
+    };
+  }
+
+  /** 組み込みの AI を使う・使わない (管理アプリ。環境変数より優先し、再起動しても残る)。使わないときは退役させる (成績は残る) */
+  setAnchorsEnabled(enabled: unknown): void {
+    if (typeof enabled !== 'boolean') throw new UserError('組み込みの AI を使うかどうかの指定が正しくありません');
+    this.anchorsOn = enabled;
+    this.store.saveSettings({ ...this.store.loadSettings(), anchorsEnabled: enabled });
+    this.syncAnchors();
+    this.save();
+    console.log(`[league] 管理アプリで、組み込みの AI を${enabled ? '使う' : '使わない'}ようにしました`);
   }
 
   /** リーグの状態を保存する (管理者の操作で、名前や状態を変えたあとにも呼ぶ) */
@@ -212,7 +279,7 @@ export class LeagueService {
 
   /**
    * 順位表。userId は返さない。publicView: ログインしていない人が見る (公開) とき、ニックネームを出してよいと言っていない人
-   * (と、管理者が非表示にした人) は、公開用の呼び名にする
+   * (と、管理者が非表示にした人) は、公開用の呼び名にする。組み込みの AI は、別枠 (anchors) で、名前はそのまま
    */
   ranking(options: { publicView?: boolean } = {}): ServiceRanking {
     const r = this.league.ranking(this.now());
@@ -220,7 +287,15 @@ export class LeagueService {
       const { userId, ...rest } = row;
       return options.publicView ? { ...rest, name: this.profiles.publicNameOf(userId, row.name) } : rest;
     };
-    return { ranked: r.ranked.map(strip), provisional: r.provisional.map(strip) };
+    return {
+      ranked: r.ranked.map(strip),
+      provisional: r.provisional.map(strip),
+      anchors: r.anchors.flatMap((row) => {
+        const a = this.anchors.get(row.id);
+        const { userId: _userId, ...rest } = row;
+        return a ? [{ ...rest, level: a.level, style: a.style, summary: a.summary }] : [];
+      }),
+    };
   }
 
   // ---------------------------------------------------------------- 対戦の記録・状況

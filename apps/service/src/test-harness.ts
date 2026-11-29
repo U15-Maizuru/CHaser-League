@@ -66,6 +66,9 @@ export function makeConfig(over: Partial<ServiceConfig> = {}): ServiceConfig {
     applyMode: 'manual',
     applyMaxPending: 200,
     applyRevealDays: 7,
+    // 基準 Bot は、使うテストだけで入れる (ほかのテストの対戦の組み方を変えないため)
+    anchors: [],
+    anchorsEnabled: false,
     languages: ['javascript'],
     secureCookies: false,
     sessionDays: 7,

@@ -297,7 +297,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   /** 画面の中の区切り (SubTabs の下線のタブ) と、どちらにするかの切り替え (.seg) */
   const TAB = '.tabs__item, .seg__item';
   // [メニュー, 区切り] の順。区切りがないものは、メニューだけ
-  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者', '一覧'], ['参加者', '代理提出'], ['グループ'], ['ランキング'], ['サーバー', '公開と受付'], ['サーバー', '試合'], ['サーバー', 'お知らせ'], ['サーバー', '接続']];
+  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者', '一覧'], ['参加者', '代理提出'], ['グループ'], ['ランキング', 'ランキング'], ['ランキング', '組み込みの AI'], ['サーバー', '公開と受付'], ['サーバー', '試合'], ['サーバー', 'お知らせ'], ['サーバー', '接続']];
   for (const [i, [label, sub]] of shotsList.entries()) {
     let clicked = await click('.nav__item', label);
     if (clicked && sub) {

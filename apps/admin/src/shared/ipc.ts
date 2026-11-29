@@ -116,6 +116,8 @@ export interface AdminBridge {
   saveLeagueSettings(activeWithinDays: number): Promise<Result<LeagueSettings>>;
   /** 試合を一時停止する (true) / 再開する (false)。一時停止中は、実行プログラムに新しい試合を渡さない */
   setPaused(paused: boolean): Promise<Result<LeagueSettings>>;
+  /** 組み込みの AI を使う (true) / 使わない (false) */
+  setAnchorsEnabled(enabled: boolean): Promise<Result<LeagueSettings>>;
   /** リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (1〜720)。省略は、消すまで */
   setNotice(text: string, hours?: number): Promise<Result<LeagueSettings>>;
   /** ランキングを、ログインなしで見せる時間 (1〜720 時間)。0 で、すぐにやめる */
@@ -175,6 +177,7 @@ export const METHODS = [
   'saveLeagueSettings',
   'setPaused',
   'setNotice',
+  'setAnchorsEnabled',
   'setPublicRanking',
   'setApplyOpen',
   'ranking',

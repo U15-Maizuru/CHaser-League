@@ -38,6 +38,7 @@ pnpm --filter @league/service test        # 統合テスト (実行プログラ�
 | `LEAGUE_APPLY_REVEAL_DAYS` | | 承認してから、受付キーでコードを見られる日数 (既定 7) |
 | `LEAGUE_ACTIVE_DAYS` | | ログインも提出もない人を、対戦から外すまでの日数 (既定 30、最大 3650)。登録は残り、ログインか再提出で戻る |
 | `LEAGUE_LANGUAGES` | | 提出を受け付ける言語 (`javascript`, `python`)。既定は `javascript` |
+| `LEAGUE_ANCHORS` | | `off` で、組み込みの AI (基準 Bot、[anchors.md](anchors.md)) を使わない。既定は使う (5 体が対戦相手になる。Python で動くので、実行プログラムに Python のイメージが要る) |
 | `LEAGUE_WEB_DIST` | | リーグの画面のビルドの場所。既定は `apps/league-web/dist` |
 | `PORT` | | 既定 3000 |
 | `NODE_ENV=production` | | クッキーを https だけで送る |
@@ -108,7 +109,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/league/me/profile` `{codename?, showNickname?}` | 公開用の呼び名 (候補の表のもの) と、ニックネームを公開ランキングに出してよいか |
 | `GET /api/league/me/entries/:id/source` | 自分が提出したプログラム |
 | `POST /api/league/submissions` `{language, source}` | 提出。30秒に1回・1日30回まで。**名前を送っても使わず、ニックネームが表示名になる** |
-| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`)。`userId` は返さない。管理アプリで公開している間は、ログインなしでも見られる (そのときの名前は、許可した人だけニックネーム、ほかは呼び名) |
+| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`、組み込みの AI は別枠の `anchors` に段階・戦い方つき)。`userId` は返さない。管理アプリで公開している間は、ログインなしでも見られる (そのときの名前は、許可した人だけニックネーム、ほかは呼び名) |
 | `GET /api/league/pairs?mine=1` | 最近の対戦 |
 | `GET /api/league/pairs/:id` | 2試合の記録 (棋譜)。Bot のログは本人のぶんだけ |
 | `GET /api/league/status` | 負荷の状況・実行プログラムの状態 (最後の問い合わせ・試合中か)・データの置き場の使用量 (`diskBytes`。永続ディスクが足りなくなる前に気づくための目安) |
@@ -130,7 +131,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/participants/:userId/nickname` `{nickname}` | ニックネームの付け直し (検査を通ったものだけ)。台帳・リーグの表示名・提出・棋譜の名前を、まとめて変える |
 | `POST /api/admin/participants/:userId/submission` `{language, source}` | 代理提出 (本人の許可を得て預かったプログラムを、その人の提出として登録する)。表示名・検査・頻度の制限は本人の提出と同じ。失効したコードの人は 409。本人のマイページに「管理者が代理で提出」と出る (`proxy`) |
 | `POST /api/admin/participants/:userId/hidden` `{hidden}` | 公開ランキングで、ニックネームを出さない (本人の許可より優先)・出せるようにする |
-| `GET /api/admin/settings` / `POST /api/admin/settings` `{activeWithinDays?, paused?, publicRankingHours?, applyHours?}` | 対戦から外すまでの日数 (環境変数より優先)・試合の一時停止 (実行プログラムに新しい試合を渡さない)・ランキングの公開と公開申請の受付 (時間を決めて始める。1〜720 時間。0 ですぐにやめる。時間が来ると自動で戻る)。どれかが正しくなければ、何も変えない。`settings.json` に残る |
+| `GET /api/admin/settings` / `POST /api/admin/settings` `{activeWithinDays?, paused?, anchorsEnabled?, publicRankingHours?, applyHours?}` | 対戦から外すまでの日数 (環境変数より優先)・試合の一時停止 (実行プログラムに新しい試合を渡さない)・組み込みの AI を使うか (環境変数より優先。設定の `anchors` に定義と成績)・ランキングの公開と公開申請の受付 (時間を決めて始める。1〜720 時間。0 ですぐにやめる。時間が来ると自動で戻る)。どれかが正しくなければ、何も変えない。`settings.json` に残る |
 | `GET /api/admin/ranking` | 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う |
 | `POST /api/admin/notice` `{text, hours?}` | リーグの画面の上に出すお知らせ (200 文字まで。空で消す。`hours` を省くと、消すまで出す) |
 | `POST /api/admin/participants/:userId/excluded` `{excluded}` | 対戦とランキングから外す・戻す。外している間は、提出し直しもできない (`profiles.json` に残る) |

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Me, type Ranking, type RankingRow } from '../api';
+import { api, type AnchorRow, type Me, type Ranking, type RankingRow } from '../api';
 import { ratingText } from '../format';
 import { t, tf } from '../i18n';
 
@@ -12,7 +12,16 @@ const clock = (ms: number): string => {
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 };
 
-function Rows({ rows, mine, ranked }: { rows: RankingRow[]; mine: Set<string>; ranked: boolean }) {
+/** 順位表の 1 行。AI (anchor) の行には、段階と戦い方がつく */
+type Row = RankingRow & { ai?: AnchorRow };
+
+/** 順位のついた人と AI を、順位を決める値 (score) の高い順に並べる。AI に順位の番号はつけない */
+function withAnchors(ranked: RankingRow[], anchors: AnchorRow[]): Row[] {
+  const rows: Row[] = [...ranked, ...anchors.map((a): Row => ({ ...a, ai: a }))];
+  return rows.sort((x, y) => y.score - x.score);
+}
+
+function Rows({ rows, mine, ranked }: { rows: Row[]; mine: Set<string>; ranked: boolean }) {
   return (
     <div className="league-table-wrap">
       <table className="league-table">
@@ -27,9 +36,17 @@ function Rows({ rows, mine, ranked }: { rows: RankingRow[]; mine: Set<string>; r
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className={mine.has(r.id) ? 'league-row--mine' : undefined}>
-              {ranked ? <td className="league-rank">{r.rank}</td> : null}
-              <td>{r.name}</td>
+            <tr key={r.id} className={r.ai ? 'league-row--ai' : mine.has(r.id) ? 'league-row--mine' : undefined}>
+              {ranked ? <td className="league-rank">{r.ai ? 'AI' : r.rank}</td> : null}
+              <td title={r.ai?.summary}>
+                {r.name}
+                {r.ai ? (
+                  <span className="league-ai-style">
+                    {' '}
+                    Lv.{r.ai.level} {r.ai.style}
+                  </span>
+                ) : null}
+              </td>
               <td>{ratingText(r.rating, r.rd)}</td>
               <td>{r.games}</td>
               <td>
@@ -83,8 +100,10 @@ export function RankingPage({ me }: { me: Me | null }) {
         {data ? (
           <>
             <section className="card league-card">
-              {data.ranked.length === 0 ? <p className="league-sub">{t('まだ順位が出ていません。')}</p> : <Rows rows={data.ranked} mine={mine} ranked />}
+              {data.ranked.length === 0 && data.provisional.length === 0 && data.anchors.length > 0 ? <p className="league-sub">{t('まだ、順位のついた参加者はいません。いまは、組み込みの AI だけを表示しています。')}</p> : null}
+              {data.ranked.length === 0 && data.anchors.length === 0 ? <p className="league-sub">{t('まだ順位が出ていません。')}</p> : <Rows rows={withAnchors(data.ranked, data.anchors)} mine={mine} ranked />}
               <p className="league-sub">{t('順位は、レーティング (強さの点数) から、不確かさ (試合が少ないほど大きい) を引いた値で決まります。試合が少ないうちは、順位がつきません。')}</p>
+              {data.anchors.length > 0 ? <p className="league-sub">{t('AI は、組み込みの対戦相手です。AI に順位はつきません。参加者と同じように、自動で対戦して、レーティングが変わります。強さの目安になります。')}</p> : null}
             </section>
             {data.provisional.length > 0 ? (
               <section className="card league-card">

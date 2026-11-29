@@ -89,6 +89,8 @@ export interface StoredSettings {
   notice?: Notice;
   /** 対戦から外すまでの日数 (環境変数 LEAGUE_ACTIVE_DAYS の代わりに使う) */
   activeWithinDays?: number;
+  /** 組み込みの AI を使うか (環境変数 LEAGUE_ANCHORS の代わりに使う) */
+  anchorsEnabled?: boolean;
 }
 
 export interface Notice {

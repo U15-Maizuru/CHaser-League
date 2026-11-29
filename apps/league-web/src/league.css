@@ -303,3 +303,14 @@
   white-space: pre-wrap;
   font-weight: 600;
 }
+
+/* ランキング: 組み込みの AI の行 */
+.league-row--ai {
+  background: var(--c-surface-2);
+  font-style: italic;
+}
+
+.league-ai-style {
+  color: var(--c-muted, inherit);
+  font-size: var(--fs-sm, 0.85em);
+}

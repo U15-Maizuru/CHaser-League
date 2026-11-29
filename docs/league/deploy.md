@@ -91,6 +91,7 @@ Build Filters の案【未確認。パスの書き方・包含と除外の併用
 | `LEAGUE_RUNNER_TOKEN` | 実行プログラムを使うなら必須。32 文字以上。**ないと試合が行われない** |
 | `LEAGUE_ADMIN_TOKEN` | 招待コードを発行するなら必須。32 文字以上。実行プログラムの合言葉とは別の値 |
 | `LEAGUE_LANGUAGES` | 既定 `javascript`。Python も受けるなら `javascript,python` |
+| `LEAGUE_ANCHORS` | 組み込みの AI を使わないなら `off`（既定は使う） |
 | `LEAGUE_ACTIVE_DAYS` | ログインも提出もない人を対戦から外すまでの日数（既定 30）。登録は残る |
 | `LEAGUE_CODE_DAYS` | 新しいグループと公開申請のグループに発行するコードの、既定の有効日数（既定 30） |
 | `LEAGUE_APPLY_MODE` | 公開申請を受け付けるなら `manual`（既定 `off`）。`LEAGUE_ADMIN_TOKEN` が要る。承認は `invite remote pending` / `approve` |
@@ -131,6 +132,7 @@ Node 22 以上・pnpm・Docker・git を入れて、リポジトリを取って�
 pnpm install --frozen-lockfile
 cp apps/runner/.env.example apps/runner/.env    # 開いて、URL と合言葉を書く (.env は git に入らない)
 pnpm --filter @league/runner build-images       # Bot のイメージを作る (初回と、Dockerfile・py/ を変えたとき)
+                                               # 組み込みの AI は Python で動くので、JavaScript だけを受け付けるときも、Python のイメージが要る
 pnpm --filter @league/runner start              # 起動 (Docker が動いていないと、起動しない)
 ```
 

@@ -216,7 +216,7 @@ export class AdminClient {
   /** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う */
   async ranking(): Promise<RankingView> {
     const r = await this.call<RankingView>('GET', '/ranking');
-    return { ranked: r.ranked, provisional: r.provisional };
+    return { ranked: r.ranked, provisional: r.provisional, anchors: r.anchors };
   }
 
   /** 参加者 (提出した人) の一覧 */

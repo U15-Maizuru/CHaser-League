@@ -1,0 +1,318 @@
+{
+  "ids": [
+    "bfs_scout",
+    "chaser_inv",
+    "fsm_ambush",
+    "lean_hunt",
+    "lean_wait",
+    "looker",
+    "ml40",
+    "siege_eh",
+    "straight",
+    "trap_escape",
+    "wallhug"
+  ],
+  "pairs": 60,
+  "seed0": 9000,
+  "matrix": {
+    "bfs_scout>chaser_inv": [
+      25.5,
+      120
+    ],
+    "bfs_scout>fsm_ambush": [
+      49.5,
+      120
+    ],
+    "bfs_scout>lean_hunt": [
+      45,
+      120
+    ],
+    "bfs_scout>lean_wait": [
+      42,
+      120
+    ],
+    "bfs_scout>looker": [
+      73,
+      120
+    ],
+    "bfs_scout>ml40": [
+      36,
+      120
+    ],
+    "bfs_scout>siege_eh": [
+      28.5,
+      120
+    ],
+    "bfs_scout>straight": [
+      71,
+      120
+    ],
+    "bfs_scout>trap_escape": [
+      57,
+      120
+    ],
+    "bfs_scout>wallhug": [
+      95.5,
+      120
+    ],
+    "chaser_inv>fsm_ambush": [
+      88.5,
+      120
+    ],
+    "chaser_inv>lean_hunt": [
+      77,
+      120
+    ],
+    "chaser_inv>lean_wait": [
+      76,
+      120
+    ],
+    "chaser_inv>looker": [
+      100,
+      120
+    ],
+    "chaser_inv>ml40": [
+      63,
+      120
+    ],
+    "chaser_inv>siege_eh": [
+      72.5,
+      120
+    ],
+    "chaser_inv>straight": [
+      117,
+      120
+    ],
+    "chaser_inv>trap_escape": [
+      97,
+      120
+    ],
+    "chaser_inv>wallhug": [
+      118,
+      120
+    ],
+    "fsm_ambush>lean_hunt": [
+      45,
+      120
+    ],
+    "fsm_ambush>lean_wait": [
+      45,
+      120
+    ],
+    "fsm_ambush>looker": [
+      75,
+      120
+    ],
+    "fsm_ambush>ml40": [
+      44,
+      120
+    ],
+    "fsm_ambush>siege_eh": [
+      42,
+      120
+    ],
+    "fsm_ambush>straight": [
+      79,
+      120
+    ],
+    "fsm_ambush>trap_escape": [
+      67,
+      120
+    ],
+    "fsm_ambush>wallhug": [
+      81,
+      120
+    ],
+    "lean_hunt>lean_wait": [
+      63,
+      120
+    ],
+    "lean_hunt>looker": [
+      68.5,
+      120
+    ],
+    "lean_hunt>ml40": [
+      53.5,
+      120
+    ],
+    "lean_hunt>siege_eh": [
+      59,
+      120
+    ],
+    "lean_hunt>straight": [
+      82.5,
+      120
+    ],
+    "lean_hunt>trap_escape": [
+      81.5,
+      120
+    ],
+    "lean_hunt>wallhug": [
+      91,
+      120
+    ],
+    "lean_wait>looker": [
+      78,
+      120
+    ],
+    "lean_wait>ml40": [
+      46,
+      120
+    ],
+    "lean_wait>siege_eh": [
+      59,
+      120
+    ],
+    "lean_wait>straight": [
+      99.5,
+      120
+    ],
+    "lean_wait>trap_escape": [
+      78.5,
+      120
+    ],
+    "lean_wait>wallhug": [
+      95,
+      120
+    ],
+    "looker>ml40": [
+      17,
+      120
+    ],
+    "looker>siege_eh": [
+      19.5,
+      120
+    ],
+    "looker>straight": [
+      73,
+      120
+    ],
+    "looker>trap_escape": [
+      37.5,
+      120
+    ],
+    "looker>wallhug": [
+      86,
+      120
+    ],
+    "ml40>siege_eh": [
+      67.5,
+      120
+    ],
+    "ml40>straight": [
+      101,
+      120
+    ],
+    "ml40>trap_escape": [
+      89,
+      120
+    ],
+    "ml40>wallhug": [
+      113,
+      120
+    ],
+    "siege_eh>straight": [
+      99.5,
+      120
+    ],
+    "siege_eh>trap_escape": [
+      86.5,
+      120
+    ],
+    "siege_eh>wallhug": [
+      111,
+      120
+    ],
+    "straight>trap_escape": [
+      39.5,
+      120
+    ],
+    "straight>wallhug": [
+      64,
+      120
+    ],
+    "trap_escape>wallhug": [
+      86,
+      120
+    ]
+  },
+  "tally": {
+    "bfs_scout": {
+      "score": 523,
+      "games": 1200,
+      "faults": 0,
+      "ms": 247415.5,
+      "turns": 129171
+    },
+    "chaser_inv": {
+      "score": 903.5,
+      "games": 1200,
+      "faults": 0,
+      "ms": 247303.5,
+      "turns": 118420
+    },
+    "fsm_ambush": {
+      "score": 580,
+      "games": 1200,
+      "faults": 0,
+      "ms": 262156.5,
+      "turns": 106911
+    },
+    "lean_hunt": {
+      "score": 692,
+      "games": 1200,
+      "faults": 0,
+      "ms": 244615.5,
+      "turns": 107587
+    },
+    "lean_wait": {
+      "score": 710,
+      "games": 1200,
+      "faults": 0,
+      "ms": 243384,
+      "turns": 112573
+    },
+    "looker": {
+      "score": 438.5,
+      "games": 1200,
+      "faults": 0,
+      "ms": 232142.5,
+      "turns": 111835
+    },
+    "ml40": {
+      "score": 831,
+      "games": 1200,
+      "faults": 0,
+      "ms": 305748,
+      "turns": 117023
+    },
+    "siege_eh": {
+      "score": 789,
+      "games": 1200,
+      "faults": 0,
+      "ms": 262157,
+      "turns": 115270
+    },
+    "straight": {
+      "score": 341,
+      "games": 1200,
+      "faults": 0,
+      "ms": 232967,
+      "turns": 99058
+    },
+    "trap_escape": {
+      "score": 532.5,
+      "games": 1200,
+      "faults": 0,
+      "ms": 244777,
+      "turns": 124051
+    },
+    "wallhug": {
+      "score": 259.5,
+      "games": 1200,
+      "faults": 0,
+      "ms": 238658.5,
+      "turns": 112365
+    }
+  }
+}
