@@ -99,6 +99,11 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
+  // 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う
+  router.get('/ranking', (_req, res) => {
+    res.json({ ok: true, ...service.ranking() });
+  });
+
   // リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (省略は、消すまで)
   router.post(
     '/notice',

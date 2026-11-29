@@ -7,6 +7,7 @@ import { CodeIssuePage, type CodeIssueTab } from './pages/CodeIssuePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { PeoplePage } from './pages/PeoplePage';
+import { RankingPage } from './pages/RankingPage';
 import { ServerPage, type ServerTab } from './pages/ServerPage';
 
 export function App() {
@@ -99,6 +100,12 @@ export function App() {
                 go('people');
               }}
             />
+          </section>
+        ) : null}
+        {current === 'ranking' ? (
+          <section>
+            <PageHead title="ランキング" />
+            <RankingPage />
           </section>
         ) : null}
         {current === 'server' ? (

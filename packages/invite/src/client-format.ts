@@ -1,6 +1,6 @@
 // CLI で使う、日時の表示と CSV。fetch にも node: の部品にも頼らないので、ブラウザでも動く。
 
-import type { IssuedEntry } from './client-types.ts';
+import type { IssuedEntry, RankingRowView, RankingView } from './client-types.ts';
 
 /** ユーザーの識別子 (コード1つにつき1ユーザー)。通し番号から決まる (u0m5ul のような形) */
 export function userIdOfSerial(serial: number): string {
@@ -37,4 +37,13 @@ export function csvField(value: string): string {
 export function entriesToCsv(entries: IssuedEntry[]): string {
   const rows = ['nickname,code,expires', ...entries.map((e) => [csvField(e.nickname), e.code, expiryText(e.expiresAt)].join(','))];
   return '﻿' + rows.join('\r\n') + '\r\n';
+}
+
+/** 順位表を、CSV (Excel 用の BOM つき) にする。順位のついた人、暫定の人の順 */
+export function rankingToCsv(r: RankingView): string {
+  const header = ['順位', '名前', 'レーティング', '試合', '勝ち', '引き分け', '負け'];
+  const row = (rank: string, x: RankingRowView): string =>
+    [rank, x.name, String(Math.round(x.rating)), String(x.games), String(x.wins), String(x.draws), String(x.losses)].map(csvField).join(',');
+  const lines = [header.map(csvField).join(','), ...r.ranked.map((x) => row(String(x.rank), x)), ...r.provisional.map((x) => row('(暫定)', x))];
+  return '﻿' + lines.join('\r\n') + '\r\n';
 }

@@ -16,6 +16,8 @@ import type {
   IssuedView,
   LeagueSettings,
   ParticipantView,
+  RankingRowView,
+  RankingView,
   TimedState,
 } from '@league/invite/client';
 
@@ -32,6 +34,8 @@ export type {
   IssuedView,
   LeagueSettings,
   ParticipantView,
+  RankingRowView,
+  RankingView,
   TimedState,
 };
 
@@ -118,6 +122,10 @@ export interface AdminBridge {
   setApplyOpen(hours: number): Promise<Result<LeagueSettings>>;
   /** 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない */
   setParticipantExcluded(userId: string, excluded: boolean): Promise<Result<ParticipantView[]>>;
+  /** 順位表 (ニックネームが出る) */
+  ranking(): Promise<Result<RankingView>>;
+  /** 順位表を、CSV (Excel 用の BOM つき) で保存する */
+  saveRankingCsv(): Promise<Result<SavedFile>>;
   /** 発行したコードの一覧を、CSV (Excel 用の BOM つき) で保存する */
   saveCsv(entries: IssuedEntry[]): Promise<Result<SavedFile>>;
   /** 今すぐ、確認待ちの件数を見に行く */
@@ -166,6 +174,8 @@ export const METHODS = [
   'setNotice',
   'setPublicRanking',
   'setApplyOpen',
+  'ranking',
+  'saveRankingCsv',
   'saveCsv',
   'checkNow',
   'getPending',

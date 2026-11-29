@@ -98,6 +98,15 @@ describe('管理 API の土台', () => {
     expect((await player.req('GET', '/api/league/me')).status).toBe(401);
   });
 
+  it('順位表: 参加者どうしに見せるものと同じ (ニックネーム)。公開ランキングの設定とは関係なく見られる', async () => {
+    await start();
+    const { entryId } = await submitAs(101);
+    (s!.service.league.entry(entryId) as { games: number }).games = 1;
+    const r = await admin().req('GET', '/api/admin/ranking');
+    expect(r.json.provisional.map((e: { name: string }) => e.name)).toEqual([LABELS[101]]);
+    expect(JSON.stringify(r.json)).not.toContain('userId');
+  });
+
   it('CLI: revoke で消したプログラムの数を出す。export を保存できる', async () => {
     const config = await start();
     await submitAs(101);

@@ -1,7 +1,7 @@
 // 画面から頼まれる操作の中身。Electron に依存しない (ファイルの保存・タイマーは、受け取った部品を使う) ので、テストできる。
 // 本サーバーとの通信は、@league/invite の AdminClient (CLI の `invite remote` と同じもの) を使う。
 
-import { AdminClient, AdminError, entriesToCsv, type AdminStatus } from '@league/invite/client';
+import { AdminClient, AdminError, entriesToCsv, rankingToCsv, type AdminStatus } from '@league/invite/client';
 import type { Handlers, Result, SavedFile } from '../shared/ipc.js';
 import { SettingsStore, normalizeServerUrl } from './settings.js';
 
@@ -224,6 +224,17 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     setPublicRanking: (hours) => wrap(async () => client().setLeagueSettings({ publicRankingHours: hoursOf(hours) })),
 
     setApplyOpen: (hours) => wrap(async () => client().setLeagueSettings({ applyHours: hoursOf(hours) })),
+
+    ranking: () => wrap(() => client().ranking()),
+
+    saveRankingCsv: () =>
+      wrap(async () =>
+        deps.saveFile({
+          defaultName: `ranking-${stamp(now())}.csv`,
+          content: rankingToCsv(await client().ranking()),
+          filter: { name: 'CSV', extension: 'csv' },
+        }),
+      ),
 
     saveCsv: (entries) =>
       wrap(async () => {

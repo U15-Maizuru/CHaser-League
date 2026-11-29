@@ -16,10 +16,11 @@ import type {
   LeagueSettings,
   LeagueSettingsInput,
   ParticipantView,
+  RankingView,
 } from './client-types.ts';
 
 export type * from './client-types.ts';
-export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime, serialOfUserId, userIdOfSerial } from './client-format.ts';
+export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime, rankingToCsv, serialOfUserId, userIdOfSerial } from './client-format.ts';
 
 // ニックネームの検査の警告の文言 (label.ts は、Node の部品を使わないので、画面でも読み込める)
 export { WARNING_TEXT, normalizeForMatch } from './label.ts';
@@ -205,6 +206,12 @@ export class AdminClient {
   /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false)。一覧を返す */
   async setParticipantHidden(userId: string, hidden: boolean): Promise<ParticipantView[]> {
     return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/hidden`, { hidden })).participants;
+  }
+
+  /** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う */
+  async ranking(): Promise<RankingView> {
+    const r = await this.call<RankingView>('GET', '/ranking');
+    return { ranked: r.ranked, provisional: r.provisional };
   }
 
   /** 参加者 (提出した人) の一覧 */

@@ -69,6 +69,29 @@ export interface IssuedView {
   hasProgram: boolean;
 }
 
+/** 順位表の 1 行 */
+export interface RankingRowView {
+  /** 順位 (暫定の人は 0) */
+  rank: number;
+  id: string;
+  name: string;
+  rating: number;
+  rd: number;
+  /** 順位を決める値 (レーティング - 2 × RD) */
+  score: number;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+}
+
+/** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る) */
+export interface RankingView {
+  ranked: RankingRowView[];
+  /** 試合が足りない人 (暫定) */
+  provisional: RankingRowView[];
+}
+
 /** 管理アプリの「参加者」の 1 行 (提出した人。ユーザーごとに、いちばん新しい提出) */
 export interface ParticipantView {
   userId: string;
