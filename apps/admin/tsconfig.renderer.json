@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // 出力はしない (型検査だけ)。@league/invite の中が ./label.ts のように .ts の拡張子で読み込むので、許可する
+  "compilerOptions": { "jsx": "react-jsx", "noEmit": true, "allowImportingTsExtensions": true, "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["vite/client"] },
+  "include": ["src/renderer", "src/shared", "vite.config.ts"]
+}

@@ -1,0 +1,64 @@
+// 画面 (renderer) とメインの間の取り決め。画面は、プリロードが渡す window.adminBridge だけを通して、メインに頼む。
+//
+// 合言葉 (管理 API のトークン) はメインだけが持つ。画面には、あるかどうか (hasToken) しか渡さない。
+// サーバーへの通信も、メインが行う (画面は、サーバーに直接つながらない)。
+
+import type { AdminStatus } from '@league/invite/client';
+
+export type { AdminStatus };
+
+/** 操作の結果。IPC で例外を投げると、メッセージに余計な文字が付くので、成功か失敗かを値で返す */
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
+
+export interface SettingsView {
+  serverUrl: string;
+  /** 合言葉が保存されているか (合言葉そのものは、画面に渡さない) */
+  hasToken: boolean;
+  /** 合言葉を、暗号化してディスクに保存できるか。できないときは、アプリを閉じると忘れる */
+  tokenPersisted: boolean;
+  /** 確認待ちの件数を、何分ごとに見に行くか */
+  pollMinutes: number;
+  /** 新しい申請があったとき、通知を出すか */
+  notify: boolean;
+}
+
+export interface SettingsInput {
+  serverUrl: string;
+  /** 省略すると、保存済みの合言葉をそのまま使う */
+  token?: string;
+  pollMinutes: number;
+  notify: boolean;
+}
+
+export interface AdminBridge {
+  getSettings(): Promise<SettingsView>;
+  saveSettings(input: SettingsInput): Promise<Result<SettingsView>>;
+  /** 保存せずに、つながるかを確かめる。token を省略すると、保存済みの合言葉を使う */
+  testConnection(input: { serverUrl: string; token?: string }): Promise<Result<AdminStatus>>;
+
+  status(): Promise<Result<AdminStatus>>;
+  /** 今すぐ、確認待ちの件数を見に行く */
+  checkNow(): Promise<void>;
+  /**
+   * いま分かっている確認待ちの件数 (取れていないときは null)。画面は、開いたときにこれで件数を取る
+   * (メインが押し出す onPending は、画面の準備前に届くと取りこぼすため)
+   */
+  getPending(): Promise<number | null>;
+
+  /** 確認待ちの件数が分かるたびに呼ばれる。件数が取れない (設定がない・つながらない) ときは null。解除する関数を返す */
+  onPending(callback: (count: number | null) => void): () => void;
+  /** 通知を押したときなど、メインが画面を切り替えてほしいとき */
+  onNavigate(callback: (page: NavigatePage) => void): () => void;
+}
+
+export type NavigatePage = 'home' | 'settings';
+
+/** メインに頼む操作の名前 (ipcMain.handle / ipcRenderer.invoke のチャンネルは 'admin:' + 名前) */
+export const METHODS = ['getSettings', 'saveSettings', 'testConnection', 'status', 'checkNow', 'getPending'] as const satisfies readonly (keyof AdminBridge)[];
+
+export type Method = (typeof METHODS)[number];
+export type Handlers = Pick<AdminBridge, Method>;
+
+/** メインから画面へ送るイベントのチャンネル */
+export const EVENT_PENDING = 'admin-event:pending';
+export const EVENT_NAVIGATE = 'admin-event:navigate';

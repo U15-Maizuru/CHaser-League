@@ -22,6 +22,7 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `apps/service` — Web サービス。Blockly CHaser を同じ http サーバーに取り付け、リーグの API (`/api/league`)・実行プログラムへの試合の受け渡し (`/api/runner`)・管理 API (`/api/admin`) を足す
 - `apps/league-web` — リーグの画面 (`/league`。ログイン・提出・ランキング・対戦の記録の再生)。Blockly CHaser の画面の部品 (`apps/web`) を読み込んで使う
 - `apps/runner` — 試合の実行プログラム。Docker の使えるマシンで動き、Web サービスから試合を取りに行って、結果を返す
+- `apps/admin` — 管理アプリ (Electron)。管理者の PC で動き、Web サービスの管理 API につないで、状況を見て、確認待ちと実行プログラムの停止を通知する
 - `docs/league` — リーグの仕様と運用
 
 ## ルール

@@ -1,0 +1,88 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SettingsView } from '../shared/ipc';
+import { bridge } from './bridge';
+import { TABS, type Dest, type Page } from './nav';
+import { DashboardPage } from './pages/DashboardPage';
+import { ServerPage } from './pages/ServerPage';
+
+export function App() {
+  const [settings, setSettings] = useState<SettingsView | null>(null);
+  const [page, setPage] = useState<Page>('home');
+  // 確認待ちの件数 (メインが定期的に見に行く)。null: 取れない (設定がない・つながらない)
+  const [pending, setPending] = useState<number | null>(null);
+  // 件数が変わったら、ホームを読み直す
+  const [refreshKey, setRefreshKey] = useState(0);
+  const lastPending = useRef<number | null>(null);
+
+  const configured = settings !== null && settings.serverUrl !== '' && settings.hasToken;
+
+  /** 画面を移る。メニューの中の区切りを指す行き先 (接続) は、区切りも選ぶ */
+  const go = useCallback((dest: Dest) => {
+    setPage(dest === 'connection' ? 'server' : dest);
+  }, []);
+
+  useEffect(() => {
+    void bridge.getSettings().then((s) => {
+      setSettings(s);
+      if (s.serverUrl === '' || !s.hasToken) go('connection');
+    });
+  }, [go]);
+
+  // 件数は、開いたときに自分で取る (メインが押し出す知らせは、画面の準備前に届くと取りこぼすため)
+  useEffect(() => {
+    void bridge.getPending().then((count) => {
+      lastPending.current = count;
+      setPending(count);
+    });
+  }, []);
+
+  useEffect(
+    () =>
+      bridge.onPending((count) => {
+        setPending(count);
+        if (count !== lastPending.current) {
+          lastPending.current = count;
+          setRefreshKey((k) => k + 1);
+        }
+      }),
+    [],
+  );
+  // メインから (通知・トレイ) の移動。メインの名前 (settings) を、画面の行き先に直す
+  useEffect(() => bridge.onNavigate((p) => go(p === 'settings' ? 'connection' : 'home')), [go]);
+
+  if (settings === null) return null;
+  // 接続の設定がまだのあいだは、「サーバー」(接続) だけが使える
+  const current: Page = configured ? page : 'server';
+
+  return (
+    <div className="app">
+      <nav className="nav no-print" aria-label="メニュー">
+        <h1 className="nav__title">リーグの管理</h1>
+        {TABS.map((t) => (
+          <button
+            key={t.page}
+            type="button"
+            className={t.page === current ? 'nav__item nav__item--active' : 'nav__item'}
+            disabled={!configured && t.page !== 'server'}
+            onClick={() => go(t.page)}
+          >
+            {t.label}
+          </button>
+        ))}
+        <p className="nav__foot">{pending === null ? (configured ? '確認待ち: 取得できません' : '') : `確認待ち: ${pending} 件`}</p>
+      </nav>
+      <main className="main">
+        {current === 'home' ? <DashboardPage refreshKey={refreshKey} go={go} /> : null}
+        {current === 'server' ? (
+          <ServerPage
+            settings={settings}
+            onSaved={(s) => {
+              setSettings(s);
+              go('home');
+            }}
+          />
+        ) : null}
+      </main>
+    </div>
+  );
+}

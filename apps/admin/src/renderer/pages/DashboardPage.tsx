@@ -1,0 +1,93 @@
+import type { AdminStatus } from '../../shared/ipc';
+import { Banner, PageHead } from '../components/Card';
+import { useServerStatus } from '../hooks';
+import { bytesText } from '../format';
+import type { Dest } from '../nav';
+
+/** 試合の実行プログラムとの通信が、これ以上なければ、途絶えたとみなす (分)。管理アプリの通知と同じ値 */
+export const RUNNER_STALE_MINUTES = 10;
+
+const ageText = (ms: number): string => {
+  const m = Math.floor(ms / 60_000);
+  if (m < 1) return 'たったいま';
+  if (m < 60) return `${m} 分前`;
+  return `${Math.floor(m / 60)} 時間${m % 60} 分前`;
+};
+
+/** 試合の実行プログラムとの通信の状態 (ok: 通信がある / stale: 途絶えている / none: まだ通信がない) */
+export function runnerState(status: AdminStatus): { tone: 'ok' | 'stale' | 'none'; text: string; since: string | null } {
+  const last = status.runner.lastSeenAt;
+  if (last === null) return { tone: 'none', text: 'まだ通信がありません', since: null };
+  const since = ageText(status.now - last);
+  return status.now - last >= RUNNER_STALE_MINUTES * 60_000
+    ? { tone: 'stale', text: `通信が途絶えています (最後の通信は ${since})`, since }
+    : { tone: 'ok', text: `通信があります (最後の通信は ${since})`, since };
+}
+
+function Stat({ label, value, sub, tone, onOpen }: { label: string; value: string; sub?: string; tone?: 'ok' | 'warn' | 'dim'; onOpen?: () => void }) {
+  const body = (
+    <>
+      <div className="stat__label">{label}</div>
+      <div className="stat__value">{value}</div>
+      {sub ? <div className="stat__sub">{sub}</div> : null}
+    </>
+  );
+  const cls = ['stat', tone ? `stat--${tone}` : '', onOpen ? 'stat--link' : ''].filter(Boolean).join(' ');
+  // 押せるカードは、ボタンにする (キーボードでも開ける)
+  return onOpen ? (
+    <button type="button" className={cls} onClick={onOpen} title="この画面を開く">
+      {body}
+    </button>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}
+
+/** 画面の上に出す、いま気をつけることの一覧 */
+function Alerts({ status }: { status: AdminStatus }) {
+  const runner = runnerState(status);
+  return (
+    <>
+      {runner.tone === 'stale' ? <Banner tone="warn">試合の実行プログラム (試合をするマシン) との{runner.text}。試合が進んでいないかもしれません。</Banner> : null}
+      {status.pendingCount > 0 ? <Banner>確認待ちの申請が {status.pendingCount} 件あります。</Banner> : null}
+    </>
+  );
+}
+
+/** ホーム: いまのサーバーの状態と、気をつけることを、1 画面で見る */
+export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: Dest) => void }) {
+  const status = useServerStatus(refreshKey, 30_000);
+  const s = status.value;
+  const runner = s ? runnerState(s) : null;
+
+  return (
+    <section>
+      <PageHead title="ホーム">
+        <button type="button" className="btn" onClick={() => void status.reload()}>
+          読み直す
+        </button>
+      </PageHead>
+      {status.error ? <Banner tone="error">{status.error}</Banner> : null}
+      {s ? (
+        <>
+          <Alerts status={s} />
+          <div className="stats">
+            {/* 値は短く (数字のカードと並ぶので)。くわしいことは、下の小さい文字に出す */}
+            <Stat
+              label="試合の実行"
+              value={runner!.tone === 'none' ? '未接続' : runner!.tone === 'ok' ? (s.runner.busy ? '試合中' : '通信あり') : '途絶えています'}
+              sub={runner!.since === null ? 'まだ通信がありません。試合は、実行プログラムが通信しないと進みません' : `最後の通信は ${runner!.since}`}
+              tone={runner!.tone === 'ok' ? 'ok' : runner!.tone === 'stale' ? 'warn' : 'dim'}
+            />
+            <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
+            <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" />
+            <Stat label="確認待ちの申請" value={`${s.pendingCount} 件`} sub={s.applyOpen ? '申請を受け付けています' : '申請は受け付けていません'} tone={s.pendingCount > 0 ? 'warn' : undefined} />
+            <Stat label="発行済みのコード" value={`${s.issuedCount} 件`} />
+            <Stat label="データの使用量" value={bytesText(s.diskBytes)} sub="提出・棋譜・申請・台帳の合計" onOpen={() => go('server')} />
+          </div>
+          <p className="muted small">確認: {new Date().toLocaleTimeString('ja-JP')}（30 秒ごとに自動で読み直します）</p>
+        </>
+      ) : null}
+    </section>
+  );
+}
