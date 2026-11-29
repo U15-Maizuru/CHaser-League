@@ -150,6 +150,43 @@ describe('招待コードの一括発行', () => {
     expect((await issue({ labels: ['みどり'], group: e.id, groupName: '講習会E' })).status).toBe(400);
   });
 
+  it('グループを作る・名前と有効日数を変える・消す・コードを移す。公開申請のグループは変えられない', async () => {
+    await start({ codeDays: 20 });
+    type G = { id: number; name: string; validityDays: number | null; total: number; active: number };
+    const post = (p: string, body: unknown) => admin().req('POST', `/api/admin${p}`, body);
+    const created = await post('/groups', { name: '講習会F', validityDays: 7 });
+    expect(created.status).toBe(201);
+    const f = (created.json.groups as G[]).find((g) => g.name === '講習会F')!;
+    expect(f).toMatchObject({ validityDays: 7, total: 0 });
+    expect((await post('/groups', { name: '講習会Ｆ' })).status).toBe(409); // 表記ゆれも、同じ名前
+    expect(((await post('/groups', { name: '講習会G' })).json.groups as G[]).find((g) => g.name === '講習会G')!.validityDays).toBe(20); // 省略はサーバーの既定
+    expect((await post('/groups', { name: '講習会H', validityDays: null })).json.groups.find((g: G) => g.name === '講習会H').validityDays).toBeNull();
+    expect((await post('/groups', { name: '講習会I', validityDays: 0 })).status).toBe(400);
+
+    const renamed = await post(`/groups/${f.id}`, { name: '講習会F2', validityDays: null });
+    expect((renamed.json.groups as G[]).find((g) => g.id === f.id)).toMatchObject({ name: '講習会F2', validityDays: null });
+    expect((await post(`/groups/${f.id}`, { name: '講習会G' })).status).toBe(409);
+    expect((await post('/groups/0', { name: 'x' })).status).toBe(409);
+    expect((await post('/groups/999', { name: 'x' })).status).toBe(404);
+    expect((await post(`/groups/${f.id}`, {})).status).toBe(400);
+
+    // 移す: 公開申請のグループへは移せない。発行していない番号が入っていたら、何もしない
+    const r = await issue({ labels: ['あか'], groupName: '講習会G' });
+    const serial = r.json.entries[0].serial as number;
+    expect((await post('/codes/move', { serials: [serial], group: f.id })).json.moved).toBe(1);
+    expect((await issued()).find((v) => v.serial === serial)!.groupName).toBe('講習会F2');
+    expect((await post('/codes/move', { serials: [serial], group: 0 })).status).toBe(409);
+    expect((await post('/codes/move', { serials: [serial, 999999], group: f.id })).status).toBe(404);
+    expect((await post('/codes/move', { serials: [], group: f.id })).status).toBe(400);
+
+    // 消す: メンバーがいれば消せない (先に移す)。公開申請のグループは消せない
+    expect((await post(`/groups/${f.id}/delete`, {})).status).toBe(409);
+    const g = ((await admin().req('GET', '/api/admin/groups')).json.groups as G[]).find((x) => x.name === '講習会G')!;
+    expect((await post('/codes/move', { serials: [serial], group: g.id })).json.moved).toBe(1);
+    expect(((await post(`/groups/${f.id}/delete`, {})).json.groups as G[]).some((x) => x.id === f.id)).toBe(false);
+    expect((await post('/groups/0/delete', {})).status).toBe(409);
+  });
+
   it('管理者の CLI (invite remote) で、発行・一覧・失効ができる', async () => {
     await start();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'league-remote-'));

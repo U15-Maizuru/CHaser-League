@@ -114,6 +114,28 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     groups: () => wrap(() => client().groups()),
 
+    createGroup: (name, validityDays) =>
+      wrap(async () => {
+        if (typeof name !== 'string') throw new Error('グループの名前が正しくありません');
+        if (validityDays !== undefined && validityDays !== null && (typeof validityDays !== 'number' || !Number.isInteger(validityDays))) throw new Error('有効日数は、整数か、期限なしにしてください');
+        return await client().createGroup(name, validityDays);
+      }),
+
+    updateGroup: (id, changes) =>
+      wrap(async () => {
+        if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error('グループが正しくありません');
+        const c = changes ?? {};
+        if (c.name !== undefined && typeof c.name !== 'string') throw new Error('グループの名前が正しくありません');
+        if (c.validityDays !== undefined && c.validityDays !== null && (typeof c.validityDays !== 'number' || !Number.isInteger(c.validityDays))) throw new Error('有効日数は、整数か、期限なしにしてください');
+        return await client().updateGroup(id, { ...(c.name !== undefined ? { name: c.name } : {}), ...(c.validityDays !== undefined ? { validityDays: c.validityDays } : {}) });
+      }),
+
+    deleteGroup: (id) =>
+      wrap(async () => {
+        if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error('グループが正しくありません');
+        return await client().deleteGroup(id);
+      }),
+
     saveCsv: (entries) =>
       wrap(async () => {
         if (!Array.isArray(entries) || entries.length === 0) throw new Error('保存するコードがありません');

@@ -39,6 +39,8 @@ export interface AllocateOptions {
 }
 
 export type RevokeResult = 'revoked' | 'not-found' | 'already-revoked';
+export type GroupChange = 'ok' | 'not-found' | 'fixed' | 'taken';
+export type GroupDelete = 'ok' | 'not-found' | 'fixed' | 'has-members';
 
 export class ServerLedger {
   private readonly ledger: Ledger;
@@ -132,6 +134,53 @@ export class ServerLedger {
           fixed,
         };
       });
+  }
+
+  /** グループの名前・有効日数を変える (名前の検査は、呼び出し側)。公開申請のグループは変えられない。ほかと同じ名前は断る。保存する */
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): GroupChange {
+    const g = this.groupById(id);
+    if (!g) return 'not-found';
+    if (id === PUBLIC_APPLY_GROUP) return 'fixed';
+    if (changes.name !== undefined) {
+      const other = this.groupIdByName(changes.name);
+      if (other !== undefined && other !== id) return 'taken';
+      g.name = changes.name;
+    }
+    if (changes.validityDays !== undefined) g.validityDays = changes.validityDays;
+    this.store.saveInviteLedger(this.ledger);
+    return 'ok';
+  }
+
+  /** グループを作る (名前の検査は、呼び出し側)。同じ名前があれば、作らず undefined。保存する */
+  createGroup(name: string, validityDays: number | null, now: number): GroupRecord | undefined {
+    if (this.groupIdByName(name) !== undefined) return undefined;
+    const g = this.addGroup(name, validityDays, now);
+    this.store.saveInviteLedger(this.ledger);
+    return g;
+  }
+
+  /** グループを消す。メンバー (失効したコードも含む) がいるグループと、公開申請のグループは、消せない。保存する */
+  deleteGroup(id: number): GroupDelete {
+    if (!this.groupById(id)) return 'not-found';
+    if (id === PUBLIC_APPLY_GROUP) return 'fixed';
+    if (this.ledger.entries.some((e) => e.group === id)) return 'has-members';
+    this.ledger.groups = this.ledger.groups.filter((g) => g.id !== id);
+    this.store.saveInviteLedger(this.ledger);
+    return 'ok';
+  }
+
+  /** 選んだ項目を、グループへ移す (呼び出し側が、通し番号とグループの有無を確かめてから呼ぶ)。移した数を返す。保存する */
+  moveEntries(serials: readonly number[], group: number): number {
+    let moved = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (e && e.group !== group) {
+        e.group = group;
+        moved += 1;
+      }
+    }
+    if (moved > 0) this.store.saveInviteLedger(this.ledger);
+    return moved;
   }
 
   private addGroup(name: string, validityDays: number | null, now: number): GroupRecord {

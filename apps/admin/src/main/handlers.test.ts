@@ -150,6 +150,32 @@ describe('操作', () => {
     expect(t.calls[0]!.url).toBe('https://league.example/api/admin/groups');
   });
 
+  it('グループ: 作る・名前と有効日数を変える・消す。形が違うものは送らない', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, groups: [{ id: 1, name: '講習会' }] } }) });
+    await t.handlers.createGroup('講習会');
+    await t.handlers.createGroup('大会', null);
+    await t.handlers.createGroup('短期', 7);
+    await t.handlers.updateGroup(1, { name: '講習会2' });
+    await t.handlers.updateGroup(1, { validityDays: null });
+    expect(await t.handlers.deleteGroup(1)).toEqual({ ok: true, value: [{ id: 1, name: '講習会' }] });
+    expect(t.calls.map((c) => [c.method, c.url.replace('https://league.example/api/admin', ''), c.body ?? null])).toEqual([
+      ['POST', '/groups', { name: '講習会' }],
+      ['POST', '/groups', { name: '大会', validityDays: null }],
+      ['POST', '/groups', { name: '短期', validityDays: 7 }],
+      ['POST', '/groups/1', { name: '講習会2' }],
+      ['POST', '/groups/1', { validityDays: null }],
+      ['POST', '/groups/1/delete', {}],
+    ]);
+    expect(await t.handlers.createGroup(5 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.createGroup('a', 1.5)).toMatchObject({ ok: false });
+    expect(await t.handlers.createGroup('a', '7' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.updateGroup('1' as never, { name: 'a' })).toMatchObject({ ok: false });
+    expect(await t.handlers.updateGroup(1, { name: 5 as never })).toMatchObject({ ok: false });
+    expect(await t.handlers.updateGroup(1, { validityDays: 'x' as never })).toMatchObject({ ok: false });
+    expect(await t.handlers.deleteGroup('1' as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(6);
+  });
+
   it('画面から来た値の型を確かめる (サーバーには送らない)', async () => {
     const t = setup();
     expect(await t.handlers.applications('x' as never)).toMatchObject({ ok: false });

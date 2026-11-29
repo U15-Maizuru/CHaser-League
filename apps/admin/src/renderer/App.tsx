@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SettingsView } from '../shared/ipc';
 import { bridge } from './bridge';
+import { PageHead } from './components/Card';
 import { TABS, type Dest, type Page } from './nav';
 import { CodeIssuePage, type CodeIssueTab } from './pages/CodeIssuePage';
 import { DashboardPage } from './pages/DashboardPage';
+import { GroupsPage } from './pages/GroupsPage';
 import { ServerPage } from './pages/ServerPage';
 
 export function App() {
@@ -82,6 +84,12 @@ export function App() {
       <main className="main">
         {current === 'home' ? <DashboardPage refreshKey={refreshKey} go={go} /> : null}
         {current === 'issue' ? <CodeIssuePage serverUrl={settings.serverUrl} initialTab={issueTab} pending={pending} refreshKey={refreshKey} onChanged={refreshPending} /> : null}
+        {current === 'groups' ? (
+          <section>
+            <PageHead title="グループ" />
+            <GroupsPage />
+          </section>
+        ) : null}
         {current === 'server' ? (
           <ServerPage
             settings={settings}

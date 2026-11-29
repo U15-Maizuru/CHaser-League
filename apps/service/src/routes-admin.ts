@@ -58,6 +58,42 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     res.json({ ok: true, groups: codes.groups() });
   });
 
+  // グループを作る・名前と有効日数を変える・消す (メンバーがいないものだけ)。ID は、画面には出さない
+  const groupId = (raw: string): number => (/^[0-9]{1,9}$/.test(raw) ? Number(raw) : Number.NaN);
+  router.post(
+    '/groups',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown };
+      res.status(201).json({ ok: true, groups: codes.createGroup(body.name, body.validityDays) });
+    }),
+  );
+  router.post(
+    '/groups/:id',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown };
+      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays }) });
+    }),
+  );
+  router.post(
+    '/groups/:id/delete',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, groups: codes.deleteGroup(groupId(String(req.params.id))) });
+    }),
+  );
+
+  // 選んだコードを、既存のグループへ移す
+  router.post(
+    '/codes/move',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { serials?: unknown; group?: unknown };
+      res.json({ ok: true, moved: codes.moveCodes(body.serials, body.group) });
+    }),
+  );
+
   // 発行済みのコードの一覧 (コードそのものは入らない)
   router.get('/issued', (_req, res) => {
     res.json({ ok: true, issued: codes.issuedList() });

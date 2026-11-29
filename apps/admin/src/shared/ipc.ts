@@ -46,6 +46,12 @@ export interface AdminBridge {
   issue(labels: string[], options?: BatchIssueOptions): Promise<Result<IssueResult>>;
   /** グループの一覧 (公開申請のグループが先頭) */
   groups(): Promise<Result<GroupView[]>>;
+  /** グループを作る。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定)。一覧を返す */
+  createGroup(name: string, validityDays?: number | null): Promise<Result<GroupView[]>>;
+  /** グループの名前・有効日数を変える (公開申請のグループは、変えられない)。一覧を返す */
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): Promise<Result<GroupView[]>>;
+  /** グループを消す (メンバーがいないものだけ)。一覧を返す */
+  deleteGroup(id: number): Promise<Result<GroupView[]>>;
   /** 発行したコードの一覧を、CSV (Excel 用の BOM つき) で保存する */
   saveCsv(entries: IssuedEntry[]): Promise<Result<SavedFile>>;
   /** 今すぐ、確認待ちの件数を見に行く */
@@ -75,6 +81,9 @@ export const METHODS = [
   'reject',
   'issue',
   'groups',
+  'createGroup',
+  'updateGroup',
+  'deleteGroup',
   'saveCsv',
   'checkNow',
   'getPending',

@@ -27,6 +27,8 @@ export const MAX_BATCH = 500;
 export const GROUP_NAME_MAX = 20;
 /** 有効日数の上限 */
 export const CODE_DAYS_MAX = 3000;
+/** 選んだコードへの、まとめての操作の上限 */
+export const MAX_SELECT = 5000;
 
 export class CodeAdmin {
   constructor(
@@ -139,6 +141,71 @@ export class CodeAdmin {
   /** グループの一覧 (公開申請のグループが先頭) */
   groups(): GroupView[] {
     return this.ledger.groupList(this.config.codeDays);
+  }
+
+  private vetValidityDays(v: unknown): number | null {
+    if (v === null) return null;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > CODE_DAYS_MAX) throw new UserError(`有効日数は 1〜${CODE_DAYS_MAX} の整数にするか、期限なしにしてください`);
+    return v;
+  }
+
+  private groupIdOf(id: unknown): number {
+    if (typeof id !== 'number' || !Number.isInteger(id)) throw new UserError('グループを指定してください');
+    return id;
+  }
+
+  /** グループを作る。同じ名前があれば、断る (409)。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定) */
+  createGroup(name: unknown, validityDays?: unknown): GroupView[] {
+    const vetted = this.vetGroupName(name);
+    const days = validityDays === undefined ? this.config.codeDays : this.vetValidityDays(validityDays);
+    if (!this.ledger.createGroup(vetted, days, this.now())) throw new UserError('その名前のグループは、もうあります。別の名前にしてください', 409);
+    console.log(`[league] 管理 API で、グループ「${vetted}」を作りました`);
+    return this.groups();
+  }
+
+  /** グループの名前・有効日数を変える。公開申請のグループは変えられない (409)。ほかのグループと同じ名前は断る (409) */
+  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown }): GroupView[] {
+    const gid = this.groupIdOf(id);
+    if (changes.name === undefined && changes.validityDays === undefined) throw new UserError('変えるもの (名前か、有効日数) を指定してください');
+    const patch: { name?: string; validityDays?: number | null } = {};
+    if (changes.name !== undefined) patch.name = this.vetGroupName(changes.name);
+    if (changes.validityDays !== undefined) patch.validityDays = this.vetValidityDays(changes.validityDays);
+    const r = this.ledger.updateGroup(gid, patch);
+    if (r === 'not-found') throw new UserError('そのグループはありません', 404);
+    if (r === 'fixed') throw new UserError('公開申請のグループは、変えられません', 409);
+    if (r === 'taken') throw new UserError('その名前のグループは、もうあります。別の名前にしてください', 409);
+    console.log(`[league] 管理 API で、グループ ${gid} を変えました`);
+    return this.groups();
+  }
+
+  /** グループを消す。メンバーがいる (失効したコードも含む) グループ・公開申請のグループは、消せない (409) */
+  deleteGroup(id: unknown): GroupView[] {
+    const gid = this.groupIdOf(id);
+    const r = this.ledger.deleteGroup(gid);
+    if (r === 'not-found') throw new UserError('そのグループはありません', 404);
+    if (r === 'fixed') throw new UserError('公開申請のグループは、消せません', 409);
+    if (r === 'has-members') throw new UserError('このグループには、まだメンバーがいます (失効したコードも含みます)。先に、ほかのグループへ移してください', 409);
+    console.log(`[league] 管理 API で、グループ ${gid} を消しました`);
+    return this.groups();
+  }
+
+  /** 選んだコードを、既存のグループへ移す。1 つでも発行していない番号が入っていたら、何もしない (404)。公開申請のグループへは移せない (409)。移した数を返す */
+  moveCodes(serials: unknown, group: unknown): number {
+    const list = this.serialList(serials);
+    if (typeof group !== 'number' || !Number.isInteger(group) || !this.ledger.groupById(group)) throw new UserError('移す先のグループがありません', 404);
+    if (group === PUBLIC_APPLY_GROUP) throw new UserError('公開申請のグループへは、移せません', 409);
+    if (list.some((s) => !this.ledger.isIssued(s))) throw new UserError('発行したコードではない番号が入っています', 404);
+    const moved = this.ledger.moveEntries(list, group);
+    console.log(`[league] 管理 API で、コード ${moved} 件を、グループ ${group} へ移しました`);
+    return moved;
+  }
+
+  /** 通し番号の一覧 (重複は除く)。形が正しくなければ UserError */
+  private serialList(serials: unknown): number[] {
+    if (!Array.isArray(serials) || serials.length === 0 || serials.length > MAX_SELECT || serials.some((s) => typeof s !== 'number' || !Number.isInteger(s))) {
+      throw new UserError('通し番号の一覧を指定してください');
+    }
+    return [...new Set(serials as number[])];
   }
 
   issuedCount(): number {

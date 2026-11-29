@@ -133,6 +133,26 @@ export class AdminClient {
     return (await this.call<{ groups: GroupView[] }>('GET', '/groups')).groups;
   }
 
+  /** グループを作る。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定)。同じ名前があれば断る (409)。一覧を返す */
+  async createGroup(name: string, validityDays?: number | null): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('POST', '/groups', { name, ...(validityDays !== undefined ? { validityDays } : {}) })).groups;
+  }
+
+  /** グループの名前・有効日数を変える (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す */
+  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
+  }
+
+  /** グループを消す (メンバーがいないものだけ)。一覧を返す */
+  async deleteGroup(id: number): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}/delete`, {})).groups;
+  }
+
+  /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */
+  async moveCodes(serials: number[], group: number): Promise<number> {
+    return (await this.call<{ moved: number }>('POST', '/codes/move', { serials, group })).moved;
+  }
+
   /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */
   async issued(): Promise<IssuedView[]> {
     return (await this.call<{ issued: IssuedView[] }>('GET', '/issued')).issued;
