@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 import { AdminClient } from '@league/invite/client';
 import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage, type SavedFile } from '../shared/ipc.js';
-import { ExpiryAlert, RunnerAlert } from './alerts.js';
+import { ExpiryAlert, RunnerAlert } from '@league/ops';
 import { createHandlers } from './handlers.js';
 import { SettingsStore, type TokenCrypto } from './settings.js';
 import { PendingWatcher } from './watcher.js';

@@ -65,7 +65,7 @@ pnpm --filter @league/admin dist:win     # 配布用の exe (apps/admin/release/
 | `src/main/handlers.ts` | 画面から頼まれる操作の中身（Electron に依存しない）。通信は `@league/invite` の `AdminClient`（CLI と共通） |
 | `src/main/settings.ts` | 設定の保存（URL の検査・合言葉の暗号化） |
 | `src/main/watcher.ts` | 確認待ちの件数の定期確認と通知の決まり（増えたときだけ・つながらないときは 1 回だけ） |
-| `src/main/alerts.ts` | 実行プログラムの停止・復帰と、公開・受付の期限の 1 日前を、1 回ずつ知らせる決まり |
+| `packages/ops`（`@league/ops`） | 運営の決まり（Electron に依存しない）。実行プログラムの停止・復帰と、公開・受付の期限の 1 日前を、1 回ずつ知らせる（`RunnerAlert`・`ExpiryAlert`）。常設の PC で動かす保守プログラムからも使う |
 | `src/preload/preload.ts` | 画面に渡す窓口 `window.adminBridge`（操作の一覧は `src/shared/ipc.ts`） |
 | `src/renderer/` | 画面（Vite + React。日本語のみ）。`nav.ts`（メニュー）・`pages/`（画面）・`components/`（`Card`・`SubTabs`・確認の画面など、画面で共通の部品）・`hooks.ts`（サーバーの値の読み込み・操作の結果） |
 
