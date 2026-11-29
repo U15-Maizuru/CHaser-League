@@ -178,10 +178,39 @@ export interface LeagueSettings {
   paused: boolean;
   /** リーグの画面の上に出しているお知らせ。出していなければ null (until: 期限 ms、null は消すまで) */
   notice: { text: string; until: number | null } | null;
+  /** 組み込みの AI (基準 Bot)。使うか・定義・成績 */
+  anchors: AnchorsState;
   /** ランキングを、ログインなしで見せるか */
   publicRanking: TimedState;
   /** 公開申請 (見知らぬ人が、ニックネーム案を出して、招待コードを申し込む) の受付 */
   apply: TimedState;
+}
+
+/** 組み込みの AI の、使うか・定義・成績 */
+export interface AnchorsState {
+  enabled: boolean;
+  /** 環境変数 LEAGUE_ANCHORS の既定 (管理アプリで決める前の値) */
+  defaultEnabled: boolean;
+  list: AnchorStats[];
+}
+
+/** 組み込みの AI の 1 体: 定義と成績 */
+export interface AnchorStats {
+  id: string;
+  name: string;
+  /** 段階 (1 が入門) */
+  level: number;
+  /** 戦い方の一言 */
+  style: string;
+  summary: string;
+  /** いまのレーティング (試合で動く) */
+  rating: number;
+  /** 定義の、最初のレーティング */
+  initialRating: number;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
 }
 
 /** リーグの設定を変えるときの指定 (渡したものだけ変える) */
@@ -190,6 +219,8 @@ export interface LeagueSettingsInput {
   activeWithinDays?: number;
   /** 試合の一時停止 (true) / 再開 (false) */
   paused?: boolean;
+  /** 組み込みの AI を使う (true) / 使わない (false) */
+  anchorsEnabled?: boolean;
   /** ランキングを、ログインなしで見せる時間 (1〜720 時間。0 で、すぐにやめる) */
   publicRankingHours?: number;
   /** 公開申請を受け付ける時間 (1〜720 時間。0 で、すぐに閉じる) */

@@ -283,6 +283,14 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(1);
   });
 
+  it('組み込みの AI: 使う・使わないの真偽の値だけを送る', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true } }) });
+    await t.handlers.setAnchorsEnabled(false);
+    expect(t.calls[0]).toMatchObject({ url: 'https://league.example/api/admin/settings', body: { anchorsEnabled: false } });
+    expect(await t.handlers.setAnchorsEnabled('no' as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(1);
+  });
+
   it('画面から来た値の型を確かめる (サーバーには送らない)', async () => {
     const t = setup();
     expect(await t.handlers.applications('x' as never)).toMatchObject({ ok: false });

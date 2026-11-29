@@ -82,6 +82,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     defaultActiveWithinDays: service.defaultActiveWithinDays,
     paused: service.operations.isPaused(),
     notice: service.operations.noticeNow(),
+    anchors: service.anchorsState(),
     publicRanking: service.publicRanking.state(),
     apply: apply.openState(),
   });
@@ -94,10 +95,13 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     requireJson,
     handle((req, res) => {
       // 渡された設定だけ変える。どれかが正しくなければ、何も変えない (先に全部確かめる)
-      const body = (req.body ?? {}) as { activeWithinDays?: unknown; paused?: unknown; publicRankingHours?: unknown; applyHours?: unknown };
-      const { activeWithinDays: days, paused, publicRankingHours, applyHours } = body;
-      if (days === undefined && paused === undefined && publicRankingHours === undefined && applyHours === undefined) throw new UserError('変える設定がありません');
+      const body = (req.body ?? {}) as { activeWithinDays?: unknown; paused?: unknown; anchorsEnabled?: unknown; publicRankingHours?: unknown; applyHours?: unknown };
+      const { activeWithinDays: days, paused, anchorsEnabled, publicRankingHours, applyHours } = body;
+      if (days === undefined && paused === undefined && anchorsEnabled === undefined && publicRankingHours === undefined && applyHours === undefined) {
+        throw new UserError('変える設定がありません');
+      }
       if (paused !== undefined && typeof paused !== 'boolean') throw new UserError('一時停止するかどうかの指定が正しくありません');
+      if (anchorsEnabled !== undefined && typeof anchorsEnabled !== 'boolean') throw new UserError('組み込みの AI を使うかどうかの指定が正しくありません');
       if (days !== undefined && (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > ACTIVE_DAYS_MAX)) {
         throw new UserError(`対戦から外すまでの日数は、1〜${ACTIVE_DAYS_MAX} の整数にしてください`);
       }
@@ -105,6 +109,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       if (applyHours !== undefined) TimedSwitch.checkHours(applyHours, '申請を受け付ける');
       if (days !== undefined) service.setActiveWithinDays(days);
       if (paused !== undefined) service.operations.setPaused(paused);
+      if (anchorsEnabled !== undefined) service.setAnchorsEnabled(anchorsEnabled);
       if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
       if (applyHours !== undefined) apply.setOpenHours(applyHours);
       res.json({ ok: true, ...leagueSettings() });

@@ -7,7 +7,7 @@ import { CodeIssuePage, type CodeIssueTab } from './pages/CodeIssuePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { PeoplePage } from './pages/PeoplePage';
-import { RankingPage } from './pages/RankingPage';
+import { RankingMenuPage } from './pages/RankingMenuPage';
 import { ServerPage, type ServerTab } from './pages/ServerPage';
 
 export function App() {
@@ -102,12 +102,7 @@ export function App() {
             />
           </section>
         ) : null}
-        {current === 'ranking' ? (
-          <section>
-            <PageHead title="ランキング" />
-            <RankingPage />
-          </section>
-        ) : null}
+        {current === 'ranking' ? <RankingMenuPage /> : null}
         {current === 'server' ? (
           <ServerPage
             settings={settings}

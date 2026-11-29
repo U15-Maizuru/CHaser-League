@@ -228,6 +228,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return await client().setNotice(str(text, 'お知らせ'), hours);
       }),
 
+    setAnchorsEnabled: (enabled) =>
+      wrap(async () => {
+        if (typeof enabled !== 'boolean') throw new Error('組み込みの AI を使うかどうかの指定が正しくありません');
+        return await client().setLeagueSettings({ anchorsEnabled: enabled });
+      }),
+
     setPublicRanking: (hours) => wrap(async () => client().setLeagueSettings({ publicRankingHours: hoursOf(hours) })),
 
     setApplyOpen: (hours) => wrap(async () => client().setLeagueSettings({ applyHours: hoursOf(hours) })),
