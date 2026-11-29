@@ -1,9 +1,13 @@
 // 管理 API (/api/admin/*)。合言葉 (Authorization: Bearer ...) が要る。管理者の PC の CLI (`invite remote`) から使う。
 // 招待コードの一括発行・一覧・失効と、公開申請の承認・却下。
 
+import fs from 'node:fs';
+import path from 'node:path';
 import express, { type Router } from 'express';
 import type { AdminStatus, LeagueSettings } from '@league/invite';
+import type { AgentState } from './agent-state.js';
 import type { ApplyService } from './apply.js';
+import { createBackup, parseBackup, restoreBackup, summarize } from './backup.js';
 import type { CodeAdmin } from './codes.js';
 import { ACTIVE_DAYS_MAX, type LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
@@ -24,6 +28,13 @@ export interface AdminRouteDeps {
   ledger: ServerLedger;
   participants: ParticipantAdmin;
   token: string;
+  /** 保守プログラムからの報告 (メモリ) */
+  agent: AgentState;
+  /** 完全バックアップの取得・復元に使う、データの置き場 */
+  dataDir: string;
+  now: () => number;
+  /** 復元でファイルを置き換えたあとに呼ぶ (メモリの状態を捨てて、ファイルを読み直すため)。応答を返したあとに呼ばれる */
+  onRestored?: () => void;
 }
 
 export function adminRouter(deps: AdminRouteDeps): Router {
@@ -34,6 +45,30 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、招待コードが入る
     next();
   });
+  // 完全バックアップ (戻せる形式)。ニックネーム・プログラム・申請の受付キーのハッシュが入る。pairs=1 で棋譜も入れる
+  router.get('/backup', (req, res) => {
+    res.json({ ok: true, backup: createBackup(deps.dataDir, deps.now(), { includePairs: req.query.pairs === '1' }) });
+  });
+
+  // 復元。ほかより大きな本文を受けるので、小さい上限の JSON の解析より先に置く。confirm がなければ、中身を確かめて返すだけ。
+  // 置き換える前に、いまの状態を pre-restore.json に残す。置き換えたあと、メモリの状態を捨てて、読み直す (onRestored)
+  router.post(
+    '/restore',
+    express.json({ limit: '200mb' }),
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { backup?: unknown; confirm?: unknown };
+      const backup = parseBackup(body.backup);
+      const summary = summarize(backup);
+      if (body.confirm !== true) return void res.json({ ok: true, restored: false, summary });
+      fs.writeFileSync(path.join(deps.dataDir, 'pre-restore.json'), JSON.stringify(createBackup(deps.dataDir, deps.now(), { includePairs: true })), 'utf8');
+      restoreBackup(deps.dataDir, backup);
+      console.log(`[league] 管理アプリの操作で、${new Date(backup.createdAt).toISOString()} のバックアップから復元しました (復元前の状態は pre-restore.json)`);
+      res.json({ ok: true, restored: true, summary, restarting: deps.onRestored !== undefined });
+      if (deps.onRestored) res.once('finish', () => setTimeout(deps.onRestored!, 200));
+    }),
+  );
+
   // 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する。
   // プログラムは最大 100KB なので、ほかより大きな本文を受ける (リーグの画面からの提出と同じ上限)
   router.post(
@@ -58,9 +93,11 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       issuedCount: codes.issuedCount(),
       applyOpen: apply.open,
       runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },
+      agent: { lastSeenAt: deps.agent.lastSeenAt(), agentId: deps.agent.agentId() },
       load: st.load,
       languages: st.languages,
       paused: st.paused,
+      empty: codes.issuedCount() === 0 && apply.list('all').length === 0 && service.league.allEntries().every((e) => e.fixed),
       expires: { publicRanking: expiry(service.publicRanking.state()), apply: expiry(apply.openState()) },
     };
     res.json({ ok: true, ...status });
@@ -113,6 +150,42 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
       if (applyHours !== undefined) apply.setOpenHours(applyHours);
       res.json({ ok: true, ...leagueSettings() });
+    }),
+  );
+
+  // 保守プログラム (常設の PC) からの報告 (定期的に届く)。返事に、「このバックアップで戻して」の依頼が入る
+  router.post(
+    '/agent/report',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...deps.agent.report(req.body) });
+    }),
+  );
+
+  // 管理アプリが見る、保守プログラムの状態 (バックアップの一覧・知らせ)。まだ報告がなければ null
+  router.get('/agent', (_req, res) => {
+    res.json({ ok: true, agent: deps.agent.current() });
+  });
+
+  // 保守プログラムの置き場のバックアップで、戻してほしいと頼む。保守プログラムが、次の報告のときに受け取って、戻す
+  router.post(
+    '/agent/restore-request',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, request: deps.agent.requestRestore((req.body as { name?: unknown } | undefined)?.name) });
+    }),
+  );
+
+  // 保守プログラムの設定。管理アプリから決めて、保守プログラムが読んで従う。まだ決めていなければ null
+  router.get('/watch', (_req, res) => {
+    res.json({ ok: true, watch: service.operations.watch() });
+  });
+
+  router.post(
+    '/watch',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, watch: service.operations.setWatch(req.body) });
     }),
   );
 

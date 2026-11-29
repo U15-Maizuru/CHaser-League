@@ -4,8 +4,12 @@
 
 import type {
   AdminStatus,
+  AgentReport,
+  AgentReportReply,
+  AgentView,
   ApplicationState,
   ApplicationView,
+  BackupSummary,
   BatchIssueOptions,
   CodeView,
   ExportData,
@@ -17,6 +21,7 @@ import type {
   LeagueSettingsInput,
   ParticipantView,
   RankingView,
+  WatchSettings,
 } from './client-types.ts';
 
 export type * from './client-types.ts';
@@ -120,6 +125,43 @@ export class AdminClient {
   /** 発行済みのコードを、もう一度見る (配ったコードをなくした人向け) */
   async code(serial: number): Promise<CodeView> {
     return (await this.call<{ code: CodeView }>('GET', `/codes/${serial}`)).code;
+  }
+
+  /** 完全バックアップ (戻せる形式)。ニックネーム・プログラムが入る。includePairs で棋譜も入れる */
+  async backup(options: { includePairs?: boolean } = {}): Promise<Record<string, unknown>> {
+    return (await this.call<{ backup: Record<string, unknown> }>('GET', `/backup${options.includePairs ? '?pairs=1' : ''}`)).backup;
+  }
+
+  /** 完全バックアップから戻す。confirm が false なら、中身を確かめて要約を返すだけ (何も変えない) */
+  async restore(backup: unknown, confirm: boolean): Promise<{ restored: boolean; summary: BackupSummary }> {
+    const r = await this.call<{ restored: boolean; summary: BackupSummary }>('POST', '/restore', { backup, confirm });
+    return { restored: r.restored, summary: r.summary };
+  }
+
+  /** 保守プログラム (常設の PC) の設定。まだ決めていなければ null (保守プログラムは、自分の既定値を使う) */
+  async watchSettings(): Promise<WatchSettings | null> {
+    return (await this.call<{ watch: WatchSettings | null }>('GET', '/watch')).watch;
+  }
+
+  /** 保守プログラムの設定を決める (サーバーに残り、保守プログラムが読んで従う) */
+  async setWatchSettings(settings: WatchSettings): Promise<WatchSettings> {
+    return (await this.call<{ watch: WatchSettings }>('POST', '/watch', settings)).watch;
+  }
+
+  /** 保守プログラムからの報告 (定期的に送る)。返事に、「このバックアップで戻して」の依頼が入る */
+  async reportAgent(report: AgentReport): Promise<AgentReportReply> {
+    const { ok: _ok, ...rest } = await this.call<{ ok?: boolean } & AgentReportReply>('POST', '/agent/report', report);
+    return rest;
+  }
+
+  /** 保守プログラムの状態 (最後の報告・バックアップの一覧・知らせ)。まだ報告がなければ null */
+  async agent(): Promise<AgentView | null> {
+    return (await this.call<{ agent: AgentView | null }>('GET', '/agent')).agent;
+  }
+
+  /** 保守プログラムの置き場のバックアップで、戻してほしいと頼む (保守プログラムが、次の報告のときに受け取って戻す) */
+  async requestAgentRestore(name: string): Promise<void> {
+    await this.call('POST', '/agent/restore-request', { name });
   }
 
   /** 台帳と申請の写し (バックアップ用。ニックネームが入る) */

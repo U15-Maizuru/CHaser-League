@@ -7,6 +7,7 @@ release/
 .env.*
 !.env.example
 league-data/
+apps/watcher/data/
 playwright-report/
 test-results/
 test-results/

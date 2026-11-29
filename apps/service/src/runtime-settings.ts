@@ -2,6 +2,7 @@
 // HTTP にも、リーグ (League) にも依存しない。
 
 import { UserError } from './errors.js';
+import type { WatchSettings } from '@league/invite';
 import type { FileStore, Notice, StoredSettings } from './store.js';
 
 /** 時間を決めて有効にできる最長の時間 (30 日)。つけっぱなしを防ぐため、期限つきでしか有効にできない (期限の 1 日前に、管理アプリが知らせる) */
@@ -67,11 +68,15 @@ export class TimedSwitch {
   }
 }
 
+/** 保守プログラムの、バックアップの間隔の上限 (時間。1 週間)・残す個数の上限 */
+export const WATCH_HOURS_MAX = 168;
+export const WATCH_KEEP_MAX = 200;
+
 /** お知らせの文字数の上限 */
 export const NOTICE_MAX = 200;
 
 /**
- * 試合の一時停止と、リーグの画面の上に出すお知らせ。settings.json に保存し、再起動しても残す。
+ * 試合の一時停止と、リーグの画面の上に出すお知らせと、保守プログラムの設定。settings.json に保存し、再起動しても残す。
  * (対戦から外すまでの日数は、リーグを変えるので LeagueService が扱う)
  */
 export class Operations {
@@ -100,6 +105,24 @@ export class Operations {
     else delete saved.paused;
     this.store.saveSettings(saved);
     console.log(`[league] 管理アプリで、試合を${paused ? '一時停止' : '再開'}しました`);
+  }
+
+  /** 管理アプリで決めた、保守プログラムの設定。まだ決めていなければ null (保守プログラムは、自分の既定値を使う) */
+  watch(): WatchSettings | null {
+    return this.store.loadSettings().watch ?? null;
+  }
+
+  /** 保守プログラムの設定を決める。値が正しくなければ UserError (何も変えない) */
+  setWatch(input: unknown): WatchSettings {
+    const v = (input ?? {}) as Partial<Record<keyof WatchSettings, unknown>>;
+    const isInt = (x: unknown, min: number, max: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max;
+    if (!isInt(v.backupHours, 0, WATCH_HOURS_MAX)) throw new UserError(`バックアップの間隔は、0〜${WATCH_HOURS_MAX} 時間の整数にしてください (0 で、自動では取らない)`);
+    if (!isInt(v.backupKeep, 1, WATCH_KEEP_MAX)) throw new UserError(`バックアップを残す個数は、1〜${WATCH_KEEP_MAX} の整数にしてください`);
+    if (typeof v.autoRestore !== 'boolean') throw new UserError('自動で戻すかは、true か false で指定してください');
+    const watch: WatchSettings = { backupHours: v.backupHours, backupKeep: v.backupKeep, autoRestore: v.autoRestore };
+    this.store.saveSettings({ ...this.store.loadSettings(), watch });
+    console.log(`[league] 管理アプリで、保守プログラムの設定を変えました (バックアップ ${watch.backupHours} 時間ごと・${watch.backupKeep} 個・自動で戻す: ${watch.autoRestore ? 'する' : 'しない'})`);
+    return watch;
   }
 
   /** いま出すお知らせ (期限が過ぎていれば null) */

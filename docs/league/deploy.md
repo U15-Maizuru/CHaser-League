@@ -141,10 +141,52 @@ pnpm --filter @league/runner start              # 起動 (Docker が動いてい
 - 試合は、同時に 1 つだけ渡される。結果は、Web サービスの審判で再生し直して確かめてから、レーティングに入れる。
 - 隔離の内容（ネットなし・読み取り専用・メモリ/プロセス数/CPU の上限）は [rules.md](rules.md)。
 
+### 常時動かす（常設の PC・クラウドの VM など）
+
+- **Windows の常設 PC**: 保守プログラムと実行プログラムを 1 つにした、トレイ常駐のアプリがある（[station.md](station.md)）。Docker Desktop が要る。
+- **まとめて入れる（おすすめ）**: 保守プログラム（[watcher.md](watcher.md)）と実行プログラムを、1 つの tar.gz にして、`sudo sh install.sh` 1 回で入れられる。
+  Docker と Node.js 22 以上がなければ、確認してから入れる（Debian / Ubuntu。Node.js は nodejs.org から `/opt/chaser-node` へ。ほかの Node.js には触れない）。
+  URL と 2 つの合言葉は、その場で聞く（伏せ字）。`--only=watcher` / `--only=runner` で片方だけも可。
+
+  ```bash
+  pnpm package:linux                            # 開発 PC で。→ dist/chaser-league-<版>-linux.tar.gz
+  # 常設の Linux で
+  tar xzf chaser-league-<版>-linux.tar.gz && cd chaser-league-<版> && sudo sh install.sh
+  ```
+
+  2 つは、利用者・設定ファイル・合言葉が別のまま動く。**Linux での実機の確認は、まだ**（Windows で、tar.gz を作ることと、中身の一覧と、まとめたプログラムが起動して設定の不足を知らせることだけ確かめた）。
+- 実行プログラムだけを個別に入れる場合。Docker と Node 22 以上が要る（リポジトリも `pnpm install` も、常設のマシンでは要らない）。
+
+  ```bash
+  pnpm --filter @league/runner package          # 開発 PC で。→ apps/runner/dist/chaser-runner-<版>-linux.tar.gz
+  # 常設の Linux で
+  tar xzf chaser-runner-<版>-linux.tar.gz && cd chaser-runner-<版>
+  sudo sh install.sh                            # Bot のイメージも作る (初回は数分)。更新も同じ
+  sudoedit /etc/chaser-runner/runner.env        # URL と合言葉
+  sudo systemctl restart chaser-runner
+  ```
+
+  専用の利用者 `chaser-runner`（ログイン不可）で動く。Docker を動かすため `docker` グループに入る（root とほぼ同じ権限なので、この利用者で他のことはしない）。
+  保守プログラムとは、利用者・設定ファイル・合言葉を分けてある（同じマシンに両方入れてもよい）。
+- Google Cloud の無料枠（e2-micro）で動かす場合は、リージョン（米国の 3 か所だけ）・ディスクの種類・通信量（月 1GB まで）に条件がある。
+  1 ペアの報告の大きさ・e2-micro での性能（時間切れが出ないか）は、この作り直しでは測っていない。
+
+### プロキシが要る環境（学校など）
+
+- **実行プログラム（runner）と保守プログラム（watcher）**: `pnpm ... start` が、Node のプロキシ対応（`--use-env-proxy`）つきで起動する。
+  環境変数 `HTTPS_PROXY`（`https://` のサーバーへ）と、必要なら `HTTP_PROXY`・`NO_PROXY`（プロキシを通さない宛先）を決めて、起動する。
+  ```powershell
+  $env:HTTPS_PROXY = "http://proxy.example.jp:8080"; pnpm --filter @league/runner start
+  ```
+  環境変数がなければ、これまでどおり、直接つなぐ。`.env` に書いても効かない（Node が、起動の最初にしか読まないため）。この起動オプションは、新しい Node（22 系の後半）にしかない。手元の 22.23 では起動することを確かめた。古い 22 系で、起動オプションが通らないときは、Node を上げる（どの版から入ったかは、確かめていない）。
+- **管理アプリ**: 通信を Chromium の層（`net.fetch`）で行うので、**OS のプロキシ設定（Windows の「プロキシ」・自動構成スクリプト）に、そのまま従う**。アプリ側の設定は要らない。
+- **本物のプロキシを通した通信は、確かめていない**。ユーザー名とパスワードを聞かれるプロキシ（認証つき）は、対応していない（管理アプリは、認証の画面を出さない）。
+
 ## 6. 運用
 
 - **データが消えたとき・コードが使えなくなったとき**: 参加者が「招待コードが違います」と言ってきたら、入力の間違いのほかに、サーバーのデータが消えていることを疑う。
-  `invite remote list` が空なら、データが消えている。いまはバックアップの仕組みがないので、一括発行で発行し直して配る（提出・ランキングは失われる）。
+  `invite remote list` が空なら、データが消えている。管理アプリの「サーバー」→「データ」の完全バックアップから戻す（自動で戻す設定なら、空になったのに気づいた時点で戻る）。
+  バックアップもなければ、一括発行で発行し直して配る（提出・ランキングは失われる）。
   消えていないのに通らないときは、**`LEAGUE_INVITE_SECRET` が、以前と同じか**を確かめる（違うと、コードが通らない）。
 - **ディスク**: 提出・棋譜（既定 14 日で消える）・台帳が増える。使用量を見て、足りなくなる前に増やす
   （最小サイズ・拡張・縮小の条件は、Render の文書で確かめる【未確認】）。
@@ -158,5 +200,4 @@ pnpm --filter @league/runner start              # 起動 (Docker が動いてい
 - `render.yaml`（Blueprint）はない。設定は、上の表を画面で入れる。
 - 「After CI Checks Pass」が、このリポジトリの CI で期待どおりに効くか。
 - 永続ディスクの最小サイズ・拡張の条件。再デプロイ時の停止時間。
-- データのバックアップと復元の仕組み。
 - 試合を動かすマシンの性能。負荷の見積もりは [scheduling.md](scheduling.md)。

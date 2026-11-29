@@ -8,6 +8,20 @@ U15舞鶴プロコン向けの CHaser の遊び場。
 このリポジトリは、Blockly CHaser v3 (`blockly-chaser-maizuru`) をフォークして、リーグを足していくもの。
 Blockly CHaser の再構築の計画は [docs/rewrite/plan.md](docs/rewrite/plan.md)、進み具合は [docs/rewrite/05-progress.md](docs/rewrite/05-progress.md)。
 
+# リーグ
+仕様と運用は [docs/league/](docs/league/) にある。
+
+| 知りたいこと | 文書 |
+|---|---|
+| Web サービス・API・環境変数 | [service.md](docs/league/service.md) |
+| 試合の実行プログラムの動き・調べ方 | [runner.md](docs/league/runner.md) |
+| 対戦の選び方・負荷・ランキング | [scheduling.md](docs/league/scheduling.md) |
+| 審判・Bot の隔離・時間の制限 | [rules.md](docs/league/rules.md) |
+| デプロイ・常設の PC | [deploy.md](docs/league/deploy.md)・[station.md](docs/league/station.md)・[watcher.md](docs/league/watcher.md) |
+| 招待コード・管理アプリ・組み込みの AI | [invite.md](docs/league/invite.md)・[admin.md](docs/league/admin.md)・[anchors.md](docs/league/anchors.md) |
+
+各パッケージ・アプリの入口は、それぞれの `README.md`。
+
 # Blockly CHaser
 
 ## 開発

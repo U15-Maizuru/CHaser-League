@@ -20,10 +20,13 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `packages/anchors` — 組み込みの AI (基準 Bot) 5 体。Python のソース (`bots/`)・段階と最初のレーティングの一覧・校正の道具
 - `packages/invite` — 招待コード (秘密鍵と通し番号から作る 10 文字) と、発行の台帳・CLI
 - `packages/runner-protocol` — Web サービスと試合の実行プログラムのあいだの約束 (試合の受け渡しと結果の形)
+- `packages/ops` — 運営の決まり (バックアップ・自動復元・停止や期限の知らせ)。管理アプリと、常設の PC の保守プログラムから使う。Electron に依存しない
 - `apps/service` — Web サービス。Blockly CHaser を同じ http サーバーに取り付け、リーグの API (`/api/league`)・実行プログラムへの試合の受け渡し (`/api/runner`)・管理 API (`/api/admin`) を足す
 - `apps/league-web` — リーグの画面 (`/league`。ログイン・提出・ランキング・対戦の記録の再生)。Blockly CHaser の画面の部品 (`apps/web`) を読み込んで使う
 - `apps/runner` — 試合の実行プログラム。Docker の使えるマシンで動き、Web サービスから試合を取りに行って、結果を返す
 - `apps/admin` — 管理アプリ (Electron)。管理者の PC で動き、Web サービスの管理 API につないで、コードの発行・申請の承認・参加者の対応・グループ・ランキング・運営の設定 (公開と受付・一時停止・お知らせ) を行い、確認待ちなどを通知する
+- `apps/watcher` — 保守プログラム。常設の PC (画面なし) で動いて、バックアップ・自動復元・状態の報告をし、管理アプリからの復元の依頼を受ける
+- `apps/station` — 常設の Windows PC 用アプリ (Electron)。トレイに常駐して、保守プログラムと実行プログラムを動かし、見張る
 - `docs/league` — リーグの仕様と運用
 
 ## ルール

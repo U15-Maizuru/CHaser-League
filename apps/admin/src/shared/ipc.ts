@@ -5,8 +5,10 @@
 
 import type {
   AdminStatus,
+  AgentView,
   ApplicationState,
   ApplicationView,
+  BackupSummary,
   BatchIssueOptions,
   CodeView,
   GroupView,
@@ -19,12 +21,17 @@ import type {
   RankingRowView,
   RankingView,
   TimedState,
+  WatchSettings,
 } from '@league/invite/client';
+import type { BackupFileInfo } from '@league/ops';
 
 export type {
   AdminStatus,
+  AgentView,
   ApplicationState,
   ApplicationView,
+  BackupFileInfo,
+  BackupSummary,
   BatchIssueOptions,
   CodeView,
   GroupView,
@@ -37,6 +44,7 @@ export type {
   RankingRowView,
   RankingView,
   TimedState,
+  WatchSettings,
 };
 
 /** 操作の結果。IPC で例外を投げると、メッセージに余計な文字が付くので、成功か失敗かを値で返す */
@@ -64,6 +72,33 @@ export interface SettingsInput {
 
 /** ファイルの保存の結果。null は、保存の画面で取り消したとき */
 export type SavedFile = { path: string } | null;
+
+/** 自動バックアップの状態 */
+export interface BackupStatus {
+  /** バックアップを残しているフォルダ (サーバーごとに分かれる) */
+  dir: string;
+  files: BackupFileInfo[];
+  /** 自動で取る間隔 (時間)。0 は、自動で取らない */
+  hours: number;
+  /** 残す個数 */
+  keep: number;
+  /** サーバーのデータが空になっていたら、最新のバックアップから自動で戻すか */
+  autoRestore: boolean;
+  /** 直近の自動バックアップの失敗 (うまくいったら null) */
+  lastError: string | null;
+}
+
+export interface BackupSettingsInput {
+  hours: number;
+  keep: number;
+  autoRestore: boolean;
+}
+
+/** 復元の前に見せる、バックアップの中身 */
+export interface RestorePreview {
+  name: string;
+  summary: BackupSummary;
+}
 
 export interface AdminBridge {
   getSettings(): Promise<SettingsView>;
@@ -132,6 +167,26 @@ export interface AdminBridge {
   saveRankingCsv(): Promise<Result<SavedFile>>;
   /** 発行したコードの一覧を、CSV (Excel 用の BOM つき) で保存する */
   saveCsv(entries: IssuedEntry[]): Promise<Result<SavedFile>>;
+  /** 完全バックアップ (戻せる形式) を、好きな場所に保存する */
+  saveBackup(): Promise<Result<SavedFile>>;
+  /** 自動バックアップの状態 (残っているバックアップ・間隔・個数) */
+  backupStatus(): Promise<BackupStatus>;
+  setBackupSettings(input: BackupSettingsInput): Promise<Result<BackupStatus>>;
+  /** 今すぐ、PC にバックアップを取る */
+  backupNow(): Promise<Result<BackupStatus>>;
+  /** バックアップのフォルダを、エクスプローラーで開く */
+  openBackupDir(): Promise<void>;
+  /** 復元の確認: バックアップの中身を、サーバーの検査に通して見せる (何も変えない) */
+  previewRestore(name: string): Promise<Result<RestorePreview>>;
+  /** 復元する: いまの状態を、先にもう 1 度 PC にバックアップしてから、サーバーをバックアップの状態に置き換える。サーバーは、戻したデータを読み直す */
+  restoreBackup(name: string): Promise<Result<RestorePreview>>;
+  /** 保守プログラム (常設の PC) の状態: 最後の報告・バックアップの一覧・知らせ。まだ報告がなければ null */
+  agentView(): Promise<Result<AgentView | null>>;
+  /** 保守プログラムの置き場のバックアップで、戻してほしいと頼む (保守プログラムが、次の報告のときに受け取って戻す) */
+  requestAgentRestore(name: string): Promise<Result<AgentView | null>>;
+  /** 保守プログラムの設定 (バックアップの間隔・個数・自動で戻すか)。まだ決めていなければ null */
+  watchSettings(): Promise<Result<WatchSettings | null>>;
+  setWatchSettings(input: WatchSettings): Promise<Result<WatchSettings>>;
   /** 今すぐ、確認待ちの件数を見に行く */
   checkNow(): Promise<void>;
   /**
@@ -183,6 +238,17 @@ export const METHODS = [
   'ranking',
   'saveRankingCsv',
   'saveCsv',
+  'saveBackup',
+  'backupStatus',
+  'setBackupSettings',
+  'backupNow',
+  'openBackupDir',
+  'previewRestore',
+  'restoreBackup',
+  'agentView',
+  'requestAgentRestore',
+  'watchSettings',
+  'setWatchSettings',
   'checkNow',
   'getPending',
 ] as const satisfies readonly (keyof AdminBridge)[];

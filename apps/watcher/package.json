@@ -1,0 +1,26 @@
+{
+  "name": "@league/watcher",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "保守プログラム。常設の PC (画面なし) で動いて、バックアップ・自動復元・実行プログラムやサーバーの監視をする",
+  "main": "./src/cycle.ts",
+  "types": "./src/cycle.ts",
+  "scripts": {
+    "start": "node --use-env-proxy --env-file-if-exists=.env --import tsx src/index.ts",
+    "package": "node scripts/build-package.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@league/invite": "workspace:*",
+    "@league/ops": "workspace:*",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

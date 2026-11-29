@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AUTO_RESTORE_COOLDOWN_MS, autoRestoreIfEmpty, BackupManager, clampBackupHours, hasContent } from '@league/ops';
 import type { Handlers } from '../shared/ipc.js';
 import { createHandlers, type HandlerDeps } from './handlers.js';
 import { SettingsStore, type TokenCrypto } from './settings.js';
@@ -39,6 +40,7 @@ function setup(over: { configured?: boolean; respond?: (c: Call) => { status?: n
     const r = respond(call);
     return new Response(JSON.stringify(r.json), { status: r.status ?? 200 });
   }) as typeof fetch;
+  const backups = new BackupManager({ dir: path.join(dir, 'backups'), now: () => Date.UTC(2026, 10, 20, 3, 0, 5) });
   const deps: HandlerDeps = {
     store,
     fetch: fakeFetch,
@@ -50,9 +52,11 @@ function setup(over: { configured?: boolean; respond?: (c: Call) => { status?: n
     onSettingsChanged: () => void changed++,
     checkNow: async () => void checked++,
     getPending: () => 4,
+    backups: () => backups,
+    getBackupError: () => null,
   };
   const handlers: Handlers = createHandlers(deps);
-  return { handlers, store, calls, saved, changes: () => changed, checks: () => checked, cancel: () => void (cancelSave = true) };
+  return { handlers, store, backups, calls, saved, changes: () => changed, checks: () => checked, cancel: () => void (cancelSave = true) };
 }
 
 describe('設定', () => {
@@ -325,5 +329,144 @@ describe('操作', () => {
   it('getPending は、いま分かっている件数を返す (画面が開いたときに取る)', async () => {
     const t = setup();
     expect(await t.handlers.getPending()).toBe(4);
+  });
+});
+
+describe('完全バックアップ', () => {
+  it('saveBackup: サーバーの完全バックアップ (ok を除く) を、JSON で保存する', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, backup: { format: 'league-backup', version: 1, files: {} } } }) });
+    const r = await t.handlers.saveBackup();
+    expect(r).toMatchObject({ ok: true, value: { path: 'C:\\out\\league-backup-20261120.json' } });
+    expect(JSON.parse(t.saved[0]!.content)).toEqual({ format: 'league-backup', version: 1, files: {} });
+    expect(t.calls[0]!.url).toBe('https://league.example/api/admin/backup');
+  });
+});
+
+const FULL = { format: 'league-backup', version: 1, createdAt: 1, includesPairs: false, files: { 'league.json': {}, 'submissions/u1.1.json': {} } };
+
+describe('自動バックアップと復元', () => {
+  const respond = (empty: boolean) => (c: Call) => {
+    if (c.url.endsWith('/status')) return { json: { ok: true, empty } };
+    if (c.url.endsWith('/backup')) return { json: { ok: true, backup: FULL } };
+    if (c.url.endsWith('/restore')) return { json: { ok: true, restored: (c.body as { confirm: boolean }).confirm, summary: { createdAt: 1, includesPairs: false, submissions: 1, applications: 0, pairs: 0, hasLeague: true } } };
+    return { status: 404, json: { ok: false } };
+  };
+
+  it('backupNow: PC のフォルダに残す。同じ中身なら、増やさない', async () => {
+    const t = setup({ respond: respond(false) });
+    await t.handlers.backupNow();
+    await t.handlers.backupNow();
+    const status = await t.handlers.backupStatus();
+    expect(status.files.map((f) => f.name)).toEqual(['league-backup-20261120-120005.json']);
+    expect(status).toMatchObject({ hours: 6, keep: 30, autoRestore: true });
+  });
+
+  it('backupNow: サーバーのデータが空なら、取らない (まともなバックアップを押し出さないため)', async () => {
+    const t = setup({ respond: respond(true) });
+    const r = await t.handlers.backupNow();
+    expect(r.ok).toBe(false);
+    expect((await t.handlers.backupStatus()).files).toEqual([]);
+  });
+
+  it('古い順に、keep 個まで残す', async () => {
+    let n = 0;
+    const m = new BackupManager({ dir: path.join(dir, 'k'), now: () => Date.UTC(2026, 10, 20, 3, 0, n++) });
+    for (let i = 0; i < 4; i++) await m.run(2, async () => ({ ...FULL, files: { ...FULL.files, [`submissions/u${i}.json`]: {} } }));
+    expect(m.list().map((f) => f.name)).toEqual(['league-backup-20261120-120003.json', 'league-backup-20261120-120002.json']);
+  });
+
+  it('due: 間隔が来たときだけ。0 は自動で取らない', async () => {
+    const m = new BackupManager({ dir: path.join(dir, 'd'), now: () => Date.UTC(2026, 10, 20, 3, 0, 0) });
+    expect(m.due(6)).toBe(true);
+    await m.run(5, async () => FULL);
+    expect(m.due(6)).toBe(false);
+    expect(m.due(0)).toBe(false);
+    expect(clampBackupHours(1000)).toBe(168);
+  });
+
+  it('previewRestore: 確認だけ (confirm なし)。restoreBackup: 先にいまの状態をバックアップして、戻す (confirm あり)', async () => {
+    const t = setup({ respond: respond(false) });
+    await t.handlers.backupNow();
+    const name = (await t.handlers.backupStatus()).files[0]!.name;
+    const p = await t.handlers.previewRestore(name);
+    expect(p).toMatchObject({ ok: true, value: { summary: { submissions: 1 } } });
+    expect(t.calls.filter((c) => c.url.endsWith('/restore')).map((c) => (c.body as { confirm: boolean }).confirm)).toEqual([false]);
+    const r = await t.handlers.restoreBackup(name);
+    expect(r.ok).toBe(true);
+    expect(t.calls.filter((c) => c.url.endsWith('/restore')).map((c) => (c.body as { confirm: boolean }).confirm)).toEqual([false, true]);
+  });
+
+  it('バックアップの名前は、フォルダの外を指せない', async () => {
+    const t = setup({ respond: respond(false) });
+    expect((await t.handlers.previewRestore('../settings.json')).ok).toBe(false);
+  });
+
+  it('autoRestoreIfEmpty: 空のサーバーに、最新の中身のあるバックアップを戻す。空でなければ何もしない', async () => {
+    const t = setup({ respond: respond(false) });
+    await t.handlers.backupNow();
+    const calls: boolean[] = [];
+    const fake = (empty: boolean) =>
+      ({
+        status: async () => ({ empty }),
+        restore: async (_b: unknown, confirm: boolean) => void calls.push(confirm),
+      }) as never;
+    expect(await autoRestoreIfEmpty(fake(false), t.backups)).toBeNull();
+    expect(await autoRestoreIfEmpty(fake(true), t.backups)).toBe('league-backup-20261120-120005.json');
+    expect(calls).toEqual([true]);
+  });
+
+  it('autoRestoreIfEmpty: 戻した直後にまた空なら、続けて戻さない (再起動の繰り返しを防ぐ)。待ち時間が過ぎれば、また戻す', async () => {
+    const t = setup({ respond: respond(false) });
+    await t.handlers.backupNow();
+    let now = Date.UTC(2026, 10, 23, 3, 0, 0);
+    const m = new BackupManager({ dir: t.backups.dir, now: () => now });
+    const calls: boolean[] = [];
+    const empty = { status: async () => ({ empty: true }), restore: async (_b: unknown, c: boolean) => void calls.push(c) } as never;
+    expect(await autoRestoreIfEmpty(empty, m)).not.toBeNull();
+    await expect(autoRestoreIfEmpty(empty, m)).rejects.toThrow('また空');
+    expect(calls).toEqual([true]);
+    now += AUTO_RESTORE_COOLDOWN_MS + 1;
+    expect(await autoRestoreIfEmpty(empty, m)).not.toBeNull();
+    expect(calls).toEqual([true, true]);
+  });
+
+  it('hasContent: 参加者・申請・台帳のどれもないバックアップは、戻す価値がない', () => {
+    expect(hasContent({ files: { 'league.json': {} } })).toBe(false);
+    expect(hasContent({ files: { 'invite-ledger.json': { entries: [{}] } } })).toBe(true);
+    expect(hasContent(FULL)).toBe(true);
+  });
+});
+
+describe('保守プログラム (常設の PC)', () => {
+  const NAME = 'league-backup-20261123-120000.json';
+  const view = { agentId: 'station-1', lastSeenAt: 1, backups: [], notes: [], lastRestore: null, restoreRequest: null };
+  const respond = (c: Call) => {
+    if (c.url.endsWith('/agent/restore-request')) return { json: { ok: true, request: { name: (c.body as { name: string }).name, requestedAt: 1 } } };
+    if (c.url.endsWith('/agent')) return { json: { ok: true, agent: view } };
+    if (c.url.endsWith('/watch') && c.method === 'GET') return { json: { ok: true, watch: null } };
+    if (c.url.endsWith('/watch')) return { json: { ok: true, watch: c.body } };
+    return { status: 404, json: { ok: false } };
+  };
+
+  it('agentView: 保守プログラムの状態を見る', async () => {
+    const t = setup({ respond });
+    expect(await t.handlers.agentView()).toMatchObject({ ok: true, value: { agentId: 'station-1' } });
+  });
+
+  it('requestAgentRestore: バックアップの名前を送って、依頼を出す。名前が文字でなければ、送らない', async () => {
+    const t = setup({ respond });
+    expect((await t.handlers.requestAgentRestore(NAME)).ok).toBe(true);
+    expect(t.calls.find((c) => c.url.endsWith('/agent/restore-request'))?.body).toEqual({ name: NAME });
+    const before = t.calls.length;
+    expect((await t.handlers.requestAgentRestore(5 as never)).ok).toBe(false);
+    expect(t.calls.length).toBe(before);
+  });
+
+  it('watchSettings / setWatchSettings: 保守プログラムの設定を、サーバーで見る・決める', async () => {
+    const t = setup({ respond });
+    expect(await t.handlers.watchSettings()).toEqual({ ok: true, value: null });
+    const r = await t.handlers.setWatchSettings({ backupHours: 12, backupKeep: 10, autoRestore: false });
+    expect(r).toEqual({ ok: true, value: { backupHours: 12, backupKeep: 10, autoRestore: false } });
+    expect((await t.handlers.setWatchSettings(null as never)).ok).toBe(false);
   });
 });

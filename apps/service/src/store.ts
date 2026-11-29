@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BotLanguage } from '@league/driver';
-import { loadLedger, saveLedger, type ApplicationState, type LabelWarning, type Ledger } from '@league/invite';
+import { loadLedger, saveLedger, type ApplicationState, type LabelWarning, type Ledger, type WatchSettings } from '@league/invite';
 import type { LeagueSnapshot } from '@league/league';
 import type { MatchRecord, MatchResult } from '@league/referee';
 
@@ -91,6 +91,8 @@ export interface StoredSettings {
   activeWithinDays?: number;
   /** 組み込みの AI を使うか (環境変数 LEAGUE_ANCHORS の代わりに使う) */
   anchorsEnabled?: boolean;
+  /** 保守プログラム (常設の PC) の設定。管理アプリで決めて、保守プログラムが読んで従う */
+  watch?: WatchSettings;
 }
 
 export interface Notice {
