@@ -55,6 +55,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `nicknames.ts` | `NicknameRules`: ニックネームの検査 (形式・NG ワード・重複)。一括発行と公開申請で共通 |
 | `codes.ts` | `CodeAdmin`: 管理者による一括発行 (グループ名の検査)・失効 |
 | `apply.ts` | `ApplyService`: 公開申請 (申請・受付キーでの状態の確認・承認・却下・古い申請の削除) |
+| `participants.ts` | `ParticipantAdmin`: 参加者の一覧・ニックネームの付け直し・対戦から外す |
 | `session.ts` | ログインのセッション (署名つきのクッキー) |
 | `store.ts` / `config.ts` / `errors.ts` | ファイルへの保存・環境変数の読み込み・利用者に見せてよい失敗 (`UserError`) |
 
@@ -119,6 +120,11 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/groups/:id` `{name?, validityDays?}` | グループの名前・既定の有効日数を変える (公開申請のグループは 409) |
 | `POST /api/admin/groups/:id/delete` | グループを消す (メンバーがいる・公開申請のグループは 409) |
 | `POST /api/admin/codes/move` `{serials, group}` | 選んだコードを、既存のグループへ移す (公開申請のグループへは移せない) |
+| `POST /api/admin/codes/revoke` `{serials}` | 選んだコードを、まとめて失効させる (プログラムも消す。すでに失効している人は、残っているプログラムだけ消す) |
+| `POST /api/admin/codes/extend` `{serials, days?, noExpiry?}` | 選んだコードの期限を延ばす (縮めない。日数を省くと、それぞれのグループの既定)。コードは変わらない |
+| `GET /api/admin/participants` | 参加者 (提出した人) の一覧。ユーザーごとに、いちばん新しい提出の名前・成績・状態と、対戦から外しているか |
+| `POST /api/admin/participants/:userId/nickname` `{nickname}` | ニックネームの付け直し (検査を通ったものだけ)。台帳・リーグの表示名・提出・棋譜の名前を、まとめて変える |
+| `POST /api/admin/participants/:userId/excluded` `{excluded}` | 対戦とランキングから外す・戻す。外している間は、提出し直しもできない (`profiles.json` に残る) |
 | `GET /api/admin/status` | 状況 (確認待ちの件数・発行数・申請の受付・実行プログラムの最後の問い合わせ・今日の負荷・言語・データの使用量)。管理アプリのホームと定期確認に使う |
 | `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。プログラムが残っているか `hasProgram`。コードそのものは含まない) |
 | `GET /api/admin/codes/:serial` | 発行済みのコードを、もう一度見る (配ったコードをなくした人向け。秘密鍵と台帳から作り直す) |
@@ -139,7 +145,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 ### 保存するもの (`LEAGUE_DATA_DIR`)
 `league.json` (League の状態)、`submissions/` (提出)、`pairs/` (棋譜、14日で消す)、
 `invite-ledger.json` (発行したコードの台帳。ニックネームとグループは入るが、コードは持たない)、
-`applications/` (公開申請。受付キーは持たず、秘密鍵つきのハッシュだけ)。
+`applications/` (公開申請。受付キーは持たず、秘密鍵つきのハッシュだけ)、`profiles.json` (参加者ごとの、管理者の設定)。
 
 **Render の無料枠では、これらはスピンダウンや再デプロイのたびに消える** (無料の Web サービスには永続ディスクがない)。
 永続ディスクの付く有料のインスタンスにして、`LEAGUE_DATA_DIR` をディスクの接続先にする ([deploy.md](deploy.md))。

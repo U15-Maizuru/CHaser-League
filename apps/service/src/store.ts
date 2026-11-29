@@ -5,6 +5,7 @@
 //   pairs/<id>.json        1ペア (2試合) の記録とログ。League の保存期間を過ぎたら消す
 //   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
 //   applications/<id>.json 公開申請 (ニックネーム案と、承認の状態)。受付キーそのものは持たず、ハッシュだけ
+//   profiles.json          参加者ごとの、管理者の設定 (対戦から外しているか)
 //
 // 書き込みは、一時ファイルに書いてから置き換える (途中で止まっても、壊れたファイルが残らない)。
 
@@ -59,6 +60,12 @@ export interface Application {
   /** 承認したときの、台帳の通し番号 */
   serial?: number;
   warnings: LabelWarning[];
+}
+
+/** 参加者ごとの、管理者の設定 */
+export interface Profile {
+  /** 管理者が、対戦とランキングから外している (外している間は、提出し直しもできない) */
+  excluded?: true;
 }
 
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -137,6 +144,26 @@ export class FileStore {
     return changed;
   }
 
+  /** 提出したプログラムの、表示名を付け直す (ニックネームの付け直し) */
+  renameSubmission(entryId: string, name: string): void {
+    const s = this.submission(entryId);
+    if (s) this.saveSubmission({ ...s, name });
+  }
+
+  /** 棋譜の中の、参加者の表示名を付け直す (entryId → 新しい名前)。書き直した数を返す */
+  renamePairNames(names: ReadonlyMap<string, string>): number {
+    return this.rewritePairs((p) => {
+      let touched = false;
+      for (const [id, name] of names) {
+        if (id in p.names && p.names[id] !== name) {
+          p.names[id] = name;
+          touched = true;
+        }
+      }
+      return touched;
+    });
+  }
+
   /** 棋譜から、この参加者たちの Bot のログを消す (プログラムを消すとき。試合の動きと結果は、相手の記録でもあるので残す) */
   removePairLogs(entryIds: ReadonlySet<string>): number {
     return this.rewritePairs((p) => {
@@ -205,6 +232,15 @@ export class FileStore {
       return total;
     };
     return walk(this.dir);
+  }
+
+  /** 参加者ごとの、管理者の設定 (userId → 設定) */
+  loadProfiles(): Record<string, Profile> {
+    return this.read<Record<string, Profile>>(path.join(this.dir, 'profiles.json')) ?? {};
+  }
+
+  saveProfiles(profiles: Record<string, Profile>): void {
+    this.write(path.join(this.dir, 'profiles.json'), profiles);
   }
 
   /** 招待コードの台帳 (なければ、通し番号がランダムな位置から始まる空の台帳) */

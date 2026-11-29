@@ -7,6 +7,7 @@ import type { ApplyService } from './apply.js';
 import type { CodeAdmin } from './codes.js';
 import type { LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
+import type { ParticipantAdmin } from './participants.js';
 import type { ServerLedger } from './server-ledger.js';
 
 export interface AdminRouteDeps {
@@ -14,11 +15,12 @@ export interface AdminRouteDeps {
   apply: ApplyService;
   service: LeagueService;
   ledger: ServerLedger;
+  participants: ParticipantAdmin;
   token: string;
 }
 
 export function adminRouter(deps: AdminRouteDeps): Router {
-  const { codes, apply, service, ledger } = deps;
+  const { codes, apply, service, ledger, participants } = deps;
   const router = express.Router();
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
@@ -91,6 +93,47 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     handle((req, res) => {
       const body = (req.body ?? {}) as { serials?: unknown; group?: unknown };
       res.json({ ok: true, moved: codes.moveCodes(body.serials, body.group) });
+    }),
+  );
+
+  // 選んだコードを、まとめて失効させる (その人たちのプログラムも消す。すでに失効している人は、残っているプログラムだけを消す)
+  router.post(
+    '/codes/revoke',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...codes.revokeMany((req.body as { serials?: unknown } | undefined)?.serials) });
+    }),
+  );
+
+  // 選んだコードの期限を延ばす (期限は台帳にあるので、延ばしても、コードは変わらない)
+  router.post(
+    '/codes/extend',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...codes.extendCodes((req.body ?? {}) as { serials?: unknown; days?: unknown; noExpiry?: unknown }) });
+    }),
+  );
+
+  // 参加者 (提出した人) の一覧と、ニックネームの付け直し・対戦から外す
+  router.get('/participants', (_req, res) => {
+    res.json({ ok: true, participants: participants.list() });
+  });
+
+  router.post(
+    '/participants/:userId/nickname',
+    requireJson,
+    handle((req, res) => {
+      participants.rename(String(req.params.userId), (req.body as { nickname?: unknown } | undefined)?.nickname);
+      res.json({ ok: true, participants: participants.list() });
+    }),
+  );
+
+  router.post(
+    '/participants/:userId/excluded',
+    requireJson,
+    handle((req, res) => {
+      participants.setExcluded(String(req.params.userId), (req.body as { excluded?: unknown } | undefined)?.excluded);
+      res.json({ ok: true, participants: participants.list() });
     }),
   );
 

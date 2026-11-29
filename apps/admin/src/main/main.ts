@@ -283,7 +283,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   /** 画面の中の区切り (SubTabs の下線のタブ) と、どちらにするかの切り替え (.seg) */
   const TAB = '.tabs__item, .seg__item';
   // [メニュー, 区切り] の順。区切りがないものは、メニューだけ
-  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['グループ'], ['サーバー', '接続']];
+  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者'], ['グループ'], ['サーバー', '接続']];
   for (const [i, [label, sub]] of shotsList.entries()) {
     let clicked = await click('.nav__item', label);
     if (clicked && sub) {
@@ -296,6 +296,79 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
     const file = path.join(dir, `${String(i + 1).padStart(2, '0')}-${name}.png`);
     fs.writeFileSync(file, image.toPNG());
     console.log(`[smoke-shot] ${clicked ? 'OK' : '押せませんでした'} ${file} (${image.getSize().width}x${image.getSize().height})`);
+  }
+
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const shot = async (n: string): Promise<void> => {
+    const image = await w.webContents.capturePage();
+    const file = path.join(dir, `${n}.png`);
+    fs.writeFileSync(file, image.toPNG());
+    console.log(`[smoke-shot] OK ${file}`);
+  };
+  /** 参加者の一覧を開く */
+  const openPeople = async (): Promise<void> => {
+    await click('.nav__item', '参加者');
+    await wait(700);
+  };
+  /** 参加者の一覧で、表示中をすべて選ぶ (選べたか) */
+  const selectAll = async (): Promise<boolean> => {
+    const ok = (await w.webContents.executeJavaScript(`(() => { const b = document.querySelector('thead input[type=checkbox]'); if (!b) return false; if (!b.checked) b.click(); return true; })()`)) as boolean;
+    await wait(700); // 描画が追いついてから撮る (短いと、選ぶ前の画面が撮れる)
+    return ok;
+  };
+  /** 参加者の一覧で、text を含む行を開く (1 人の対応は、行を開いた中で行う) */
+  const openRow = (text: string): Promise<boolean> =>
+    w.webContents.executeJavaScript(
+      `(() => { const tr = [...document.querySelectorAll('tr.row--openable')].find((x) => x.textContent.includes(${JSON.stringify(text)})); const b = tr && tr.querySelector('.row__open'); if (!b) return false; b.click(); return true; })()`,
+    ) as Promise<boolean>;
+
+  // 行を開いて、「コードを見る」(開いた中の「招待コード」に、コードが出る)
+  await openPeople();
+  if ((await openRow('')) && (await wait(300), await click('.row--detail .btn', 'コードを見る'))) {
+    let found = false;
+    for (let i = 0; i < 50 && !found; i++) {
+      await wait(200);
+      found = (await w.webContents.executeJavaScript(`!!document.querySelector('.row--detail .code--big')`)) as boolean;
+    }
+    console.log(`[smoke-code] ${found ? '出た' : '出ない'}`);
+    await shot('90-参加者-コードを見る');
+    await click('.row__open', '閉じる');
+    await wait(200);
+  }
+
+  // 選んだ状態・失効の確認の画面・招待カード (表示中をすべて選ぶ → 失効させる → やめる → 招待カードを印刷)
+  await openPeople();
+  if (await selectAll()) {
+    await shot('91-参加者-選んだ状態');
+    if (await click('.btn', '失効させる')) {
+      await wait(300);
+      await shot('92-参加者-失効の確認');
+      await click('.dialog .btn', 'やめる');
+      await wait(200);
+    }
+    if (await click('.btn', '招待カードを印刷')) {
+      await wait(900);
+      await shot('93-参加者-招待カード');
+      await click('.btn', '一覧にもどる');
+    }
+  }
+
+  // 「注意」の確認の画面 (対戦から外す): 赤 (元に戻せない) ではなく、橙 (あとで戻せる) で出ること
+  await openPeople();
+  if ((await openRow('対戦中')) && (await wait(300), await click('.row--detail .btn', '対戦から外す'))) {
+    await wait(500);
+    await shot('94-参加者-対戦から外す-確認');
+    await click('.dialog .btn', 'やめる');
+    await wait(200);
+  }
+
+  // 最後に、実際に失効させる (確認の画面で「失効させて、プログラムを消す」を押す)。結果のメッセージと、行の状態を撮る
+  await openPeople();
+  if ((await selectAll()) && (await click('.btn', '失効させる'))) {
+    await wait(300);
+    await click('.dialog .btn', '失効させて');
+    await wait(1500);
+    await shot('95-参加者-失効のあと');
   }
 }
 
@@ -310,6 +383,11 @@ async function runSmokeServer(w: BrowserWindow, server: string, token: string): 
     out.dup = await b.issue(['スモークa']);
     out.bad = await b.issue(['うざい']);
     out.groups = await b.groups();
+    const serial = out.issue.value.entries[0].serial;
+    out.issued = await b.issued();
+    out.code = await b.code(serial);
+    out.revoke = await b.revokeMany([serial]);
+    out.after = await b.code(serial);
     out.wrong = await b.testConnection({ serverUrl: ${JSON.stringify(server)}, token: 'x'.repeat(40) });
     out.settings = await b.getSettings();
     return out;
@@ -327,6 +405,9 @@ async function runSmokeServer(w: BrowserWindow, server: string, token: string): 
       ['重複を断る', r.dup.ok === false && r.dup.error.includes('もう使われている')],
       ['NG ワードを断る', r.bad.ok === false && r.bad.error.includes('うざい')],
       ['グループの一覧に出る', r.groups.ok === true && r.groups.value.some((g: { name: string; active: number }) => g.name === 'スモーク' && g.active === 2)],
+      ['発行済みの一覧に出る', r.issued.ok === true && r.issued.value.filter((x: { nickname: string }) => x.nickname.startsWith('スモーク')).length === 2],
+      ['コードを再表示できる', r.code.ok === true && r.code.value.code === r.issue.value.entries[0].code],
+      ['失効できる', r.revoke.ok === true && r.revoke.value.revoked === 1 && r.after.ok === true && r.after.value.status === 'revoked'],
       ['違う合言葉は断る', r.wrong.ok === false && r.wrong.status === 401],
     ];
     for (const [name, pass] of checks) console.log(`[smoke-server] ${pass ? 'OK' : 'NG'} ${name}`);

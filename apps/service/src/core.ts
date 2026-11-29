@@ -45,7 +45,8 @@ export class LeagueService {
     this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save() });
   }
 
-  private save(): void {
+  /** リーグの状態を保存する (管理者の操作で、名前や状態を変えたあとにも呼ぶ) */
+  save(): void {
     this.store.saveLeague(this.league.toJSON());
   }
 
@@ -105,6 +106,7 @@ export class LeagueService {
       throw new UserError(`この言語は、いまは受け付けていません (受け付けている言語: ${this.config.languages.join(', ')})`);
     }
     const language = input.language as BotLanguage;
+    if (this.store.loadProfiles()[userId]?.excluded) throw new UserError('管理者が、対戦とランキングから外しています。くわしくは、管理者に聞いてください', 403);
     if (typeof input.source !== 'string') throw new UserError('プログラムがありません');
     const problem = checkBotSource({ language, source: input.source });
     if (problem) throw new UserError(problem);

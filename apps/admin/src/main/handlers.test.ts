@@ -176,6 +176,54 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(6);
   });
 
+  it('参加者の付け直しと除外・期限の延長・グループへ移す', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, participants: [], entries: [], moved: 2 } }) });
+    await t.handlers.renameParticipant('u1', 'ひろし');
+    expect(t.calls[0]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/participants/u1/nickname', body: { nickname: 'ひろし' } });
+    await t.handlers.setParticipantExcluded('u1', true);
+    expect(t.calls[1]).toMatchObject({ url: 'https://league.example/api/admin/participants/u1/excluded', body: { excluded: true } });
+    await t.handlers.extendCodes({ serials: [1, 2], days: 30 });
+    expect(t.calls[2]).toMatchObject({ url: 'https://league.example/api/admin/codes/extend', body: { serials: [1, 2], days: 30 } });
+    await t.handlers.extendCodes({ serials: [1, 2], noExpiry: true });
+    expect(t.calls[3]!.body).toEqual({ serials: [1, 2], noExpiry: true });
+    await t.handlers.extendCodes({ serials: [1] });
+    expect(t.calls[4]!.body).toEqual({ serials: [1] }); // それぞれのグループの既定
+    expect(await t.handlers.moveCodes([5, 6], 1)).toEqual({ ok: true, value: 2 });
+    expect(t.calls[5]).toMatchObject({ url: 'https://league.example/api/admin/codes/move', body: { serials: [5, 6], group: 1 } });
+    expect(await t.handlers.renameParticipant(5 as never, 'a')).toMatchObject({ ok: false });
+    expect(await t.handlers.setParticipantExcluded('u1', 'x' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.extendCodes({ serials: [1], days: 1.5 })).toMatchObject({ ok: false });
+    expect(await t.handlers.moveCodes([1], 'x' as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(6);
+  });
+
+  it('選んだコードの、まとめての失効 (プログラムも消える)・まとめての再表示 (招待カードの印刷用)・一覧', async () => {
+    const t = setup({
+      respond: (c) =>
+        c.url.endsWith('/issued')
+          ? { json: { ok: true, issued: [] } }
+          : c.url.includes('/codes/') && c.method === 'GET'
+            ? { json: { ok: true, code: { serial: Number(c.url.split('/').pop()), nickname: 'a', code: 'X', expiresAt: null, status: 'active' } } }
+            : { json: { ok: true, revoked: 2, erasedPrograms: 3 } },
+    });
+    expect(await t.handlers.revokeMany([1, 2, 3])).toEqual({ ok: true, value: { revoked: 2, erasedPrograms: 3 } });
+    expect(t.calls[0]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/codes/revoke', body: { serials: [1, 2, 3] } });
+    // 選んだ順に、1 件ずつ取る
+    expect(await t.handlers.codes([5, 4])).toMatchObject({ ok: true, value: [{ serial: 5 }, { serial: 4 }] });
+    expect(t.calls.slice(1).map((c) => c.url)).toEqual(['https://league.example/api/admin/codes/5', 'https://league.example/api/admin/codes/4']);
+    expect(await t.handlers.code(9)).toMatchObject({ ok: true, value: { serial: 9 } });
+    expect(await t.handlers.issued()).toEqual({ ok: true, value: [] });
+    // 形が違うもの・空・多すぎるものは、送らない
+    for (const bad of [[], 'x', [1.5], ['1'], null]) {
+      expect(await t.handlers.revokeMany(bad as never), JSON.stringify(bad)).toMatchObject({ ok: false });
+      expect(await t.handlers.codes(bad as never), JSON.stringify(bad)).toMatchObject({ ok: false });
+      expect(await t.handlers.moveCodes(bad as never, 1), JSON.stringify(bad)).toMatchObject({ ok: false });
+    }
+    expect(await t.handlers.codes(Array.from({ length: 501 }, (_, i) => i + 1))).toMatchObject({ ok: false });
+    expect(await t.handlers.code(1.5)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(5);
+  });
+
   it('画面から来た値の型を確かめる (サーバーには送らない)', async () => {
     const t = setup();
     expect(await t.handlers.applications('x' as never)).toMatchObject({ ok: false });

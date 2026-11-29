@@ -36,6 +36,14 @@ export function optStr(v: unknown, name: string): string | undefined {
   return v === undefined || v === null ? undefined : str(v, name);
 }
 
+/** 通し番号の一覧 (1〜max 件の整数) を確かめる */
+function serialList(v: unknown, max: number): number[] {
+  if (!Array.isArray(v) || v.length === 0 || v.length > max || v.some((s) => typeof s !== 'number' || !Number.isInteger(s))) {
+    throw new Error(`通し番号の一覧が正しくありません (一度に ${max} 件まで)`);
+  }
+  return v as number[];
+}
+
 /** ファイル名に付ける日付 (日本時間の YYYYMMDD) */
 function stamp(now: number): string {
   return new Date(now + 9 * 3_600_000).toISOString().slice(0, 10).replace(/-/g, '');
@@ -134,6 +142,51 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       wrap(async () => {
         if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error('グループが正しくありません');
         return await client().deleteGroup(id);
+      }),
+
+    moveCodes: (serials, group) =>
+      wrap(async () => {
+        if (typeof group !== 'number' || !Number.isInteger(group)) throw new Error('移す先のグループが正しくありません');
+        return await client().moveCodes(serialList(serials, 5000), group);
+      }),
+
+    issued: () => wrap(() => client().issued()),
+
+    code: (serial) =>
+      wrap(async () => {
+        if (typeof serial !== 'number' || !Number.isInteger(serial)) throw new Error('通し番号が正しくありません');
+        return await client().code(serial);
+      }),
+
+    codes: (serials) =>
+      wrap(async () => {
+        const list = serialList(serials, 500);
+        const c = client();
+        const out = [];
+        for (const serial of list) out.push(await c.code(serial)); // 1 件ずつ (数十件を想定。順番は、選んだとおり)
+        return out;
+      }),
+
+    revokeMany: (serials) => wrap(() => client().revokeMany(serialList(serials, 5000))),
+
+    extendCodes: (options) =>
+      wrap(async () => {
+        const o = options ?? { serials: [] };
+        if (o.days !== undefined && (typeof o.days !== 'number' || !Number.isInteger(o.days))) throw new Error('日数は、整数で入れてください');
+        return await client().extendCodes({
+          serials: serialList(o.serials, 5000),
+          ...(o.noExpiry ? { noExpiry: true } : typeof o.days === 'number' ? { days: o.days } : {}),
+        });
+      }),
+
+    participants: () => wrap(() => client().participants()),
+
+    renameParticipant: (userId, nickname) => wrap(() => client().renameParticipant(str(userId, '参加者'), str(nickname, 'ニックネーム'))),
+
+    setParticipantExcluded: (userId, excluded) =>
+      wrap(async () => {
+        if (typeof excluded !== 'boolean') throw new Error('対戦から外すかどうかの指定が正しくありません');
+        return await client().setParticipantExcluded(str(userId, '参加者'), excluded);
       }),
 
     saveCsv: (entries) =>

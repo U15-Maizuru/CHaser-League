@@ -2,6 +2,18 @@
 
 import type { IssuedEntry } from './client-types.ts';
 
+/** ユーザーの識別子 (コード1つにつき1ユーザー)。通し番号から決まる (u0m5ul のような形) */
+export function userIdOfSerial(serial: number): string {
+  return `u${serial.toString(36).padStart(5, '0')}`;
+}
+
+/** ユーザーの識別子から、通し番号を戻す。形が違えば null */
+export function serialOfUserId(userId: string): number | null {
+  if (!/^u[0-9a-z]{5,}$/.test(userId)) return null;
+  const n = parseInt(userId.slice(1), 36);
+  return Number.isSafeInteger(n) && userIdOfSerial(n) === userId ? n : null;
+}
+
 /** 日本時間の日付 (YYYY-MM-DD) */
 export function jstDate(ms: number): string {
   return new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);

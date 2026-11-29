@@ -34,11 +34,11 @@ export class NicknameRules {
 
   /**
    * このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みのコードか、確認待ち・承認済みの申請が、すでに使っているか。
-   * exceptApplication: この申請は、重複とみなさない (承認のときに、自分のニックネームを直すため)
+   * except: この申請・この通し番号は、重複とみなさない (承認のとき・付け直しのときに、自分のニックネームを直すため)
    */
-  taken(label: string, exceptApplication?: string): boolean {
-    if (this.ledger.usesLabel(label)) return true;
+  taken(label: string, except: { application?: string; serial?: number } = {}): boolean {
+    if (this.ledger.usesLabel(label, except.serial)) return true;
     const key = normalizeForMatch(label);
-    return this.store.applications().some((a) => a.id !== exceptApplication && a.state === 'pending' && normalizeForMatch(a.nickname) === key);
+    return this.store.applications().some((a) => a.id !== except.application && a.state === 'pending' && normalizeForMatch(a.nickname) === key);
   }
 }

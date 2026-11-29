@@ -69,6 +69,19 @@ export interface IssuedView {
   hasProgram: boolean;
 }
 
+/** 管理アプリの「参加者」の 1 行 (提出した人。ユーザーごとに、いちばん新しい提出) */
+export interface ParticipantView {
+  userId: string;
+  /** ニックネーム (ランキングに出る名前) */
+  nickname: string;
+  /** 管理者が、対戦とランキングから外しているか */
+  excluded: boolean;
+  rating: number;
+  games: number;
+  /** いちばん新しい提出の状態 (active / suspended / retired) */
+  status: 'active' | 'suspended' | 'retired';
+}
+
 /** 発行済みのコードを、もう一度見るとき (配ったコードをなくした人向け) */
 export interface CodeView {
   serial: number;

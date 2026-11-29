@@ -13,6 +13,7 @@ import {
   type CodeView,
   type GroupView,
   type IssueResult,
+  type IssuedEntry,
   type IssuedView,
 } from '@league/invite';
 import type { ServiceConfig } from './config.js';
@@ -122,6 +123,49 @@ export class CodeAdmin {
     this.ledger.revoke(serial);
     console.log(`[league] 管理 API で、通し番号 ${serial} のコードを失効させました`);
     return { erasedPrograms };
+  }
+
+  /**
+   * 選んだコードを、まとめて失効させて、その人たちのプログラムを消す。1 つでも、発行したコードでなければ、何もしない (404)。
+   * すでに失効している人も、残っているプログラムを消す (昔に失効させた人のため)。新しく失効させた数と、消したプログラムの数を返す
+   */
+  revokeMany(serials: unknown): { revoked: number; erasedPrograms: number } {
+    const list = this.serialList(serials);
+    if (list.some((s) => !this.ledger.isIssued(s))) throw new UserError('発行したコードではない番号が入っています', 404);
+    let revoked = 0;
+    let erasedPrograms = 0;
+    for (const serial of list) {
+      erasedPrograms += this.service.erasePrograms(userIdOf(serial));
+      if (this.ledger.revoke(serial) === 'revoked') revoked += 1;
+    }
+    console.log(`[league] 管理 API で、コード ${revoked} 件を失効させ、プログラム ${erasedPrograms} 件を消しました (選んだ ${list.length} 件)`);
+    return { revoked, erasedPrograms };
+  }
+
+  /**
+   * 選んだコードの期限を延ばす (縮めない)。days: 今日から何日、noExpiry: 期限なし。
+   * どちらもないときは、それぞれの人のグループの既定の有効日数 (公開申請のグループは、サーバーの設定)。
+   * 期限は台帳にあり、コードには入っていないので、延ばしても、コードは変わらない (配り直しは要らない)。延ばした項目を返す
+   */
+  extendCodes(options: { serials?: unknown; days?: unknown; noExpiry?: unknown }): { entries: IssuedEntry[] } {
+    const serials = this.serialList(options.serials);
+    const fixedDays = options.noExpiry === true ? null : options.days;
+    if (fixedDays !== null && fixedDays !== undefined && (typeof fixedDays !== 'number' || !Number.isInteger(fixedDays) || fixedDays < 1 || fixedDays > CODE_DAYS_MAX)) {
+      throw new UserError(`有効日数は 1〜${CODE_DAYS_MAX} の整数にしてください`);
+    }
+    const today = expiryDayOf(this.now());
+    // 期限の日ごとに、まとめて延ばす (指定がなければ、人ごとのグループの既定。違うグループの人が混ざっていてもよい)
+    const buckets = new Map<number | null, number[]>();
+    for (const serial of serials) {
+      const e = this.ledger.entry(serial);
+      if (!e) continue;
+      const days = fixedDays === undefined ? this.ledger.defaultDaysOf(e.group, this.config.codeDays) : (fixedDays as number | null);
+      const expiryDay = days === null ? null : today + days - 1;
+      buckets.set(expiryDay, [...(buckets.get(expiryDay) ?? []), serial]);
+    }
+    const changed = [...buckets].flatMap(([expiryDay, list]) => this.ledger.extend(list, expiryDay));
+    console.log(`[league] 管理 API で、コード ${changed.length} 件の期限を延ばしました`);
+    return { entries: changed.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e) })) };
   }
 
   /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */

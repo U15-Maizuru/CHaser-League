@@ -136,6 +136,22 @@ export class League {
     }
   }
 
+  /** 表示名を変える (管理者の操作。ニックネームの付け直し) */
+  renameEntry(id: EntryId, name: string): void {
+    const e = this.entries.get(id);
+    if (e) e.name = name;
+  }
+
+  /** 停止 (suspended) を解いて、対戦に戻す (管理者の操作)。連続の失敗の数も、ゼロに戻す */
+  resume(id: EntryId): void {
+    const e = this.entries.get(id);
+    if (e && e.status === 'suspended') {
+      e.status = 'active';
+      delete e.suspendedReason;
+      e.consecutiveFailures = 0;
+    }
+  }
+
   retire(id: EntryId): void {
     const e = this.entries.get(id);
     if (e) e.status = 'retired';

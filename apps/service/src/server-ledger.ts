@@ -93,10 +93,10 @@ export class ServerLedger {
     return this.entries.get(serial)?.label ?? null;
   }
 
-  /** このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みの分が、すでに使っているか */
-  usesLabel(label: string): boolean {
+  /** このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みの分が、すでに使っているか。exceptSerial の項目は数えない */
+  usesLabel(label: string, exceptSerial?: number): boolean {
     const key = normalizeForMatch(label);
-    return this.ledger.entries.some((e) => e.revokedAt === undefined && normalizeForMatch(e.label) === key);
+    return this.ledger.entries.some((e) => e.serial !== exceptSerial && e.revokedAt === undefined && normalizeForMatch(e.label) === key);
   }
 
   // ---------------------------------------------------------------- グループ
@@ -223,6 +223,33 @@ export class ServerLedger {
     this.store.saveInviteLedger(this.ledger);
     this.reindex();
     return created;
+  }
+
+  /** ニックネームを付け直す (検査は、呼び出し側)。保存する。台帳になければ false */
+  rename(serial: number, label: string): boolean {
+    const e = this.entries.get(serial);
+    if (!e) return false;
+    e.label = label;
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /**
+   * 期限を延ばす。失効していない項目だけ。いまより早くなる場合は、変えない (縮めない)。expiryDay = null は、期限なし。
+   * 期限は台帳にあるので、延ばしても、コードは変わらない。変えた項目を返す
+   */
+  extend(serials: readonly number[], expiryDay: number | null): LedgerEntry[] {
+    const changed: LedgerEntry[] = [];
+    for (const serial of serials) {
+      const e = this.entries.get(serial);
+      if (!e || e.revokedAt !== undefined) continue;
+      const later = e.expiryDay !== null && (expiryDay === null || expiryDay > e.expiryDay);
+      if (!later) continue;
+      e.expiryDay = expiryDay;
+      changed.push(e);
+    }
+    if (changed.length > 0) this.store.saveInviteLedger(this.ledger);
+    return changed;
   }
 
   revoke(serial: number): RevokeResult {

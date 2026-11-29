@@ -6,6 +6,7 @@ import { TABS, type Dest, type Page } from './nav';
 import { CodeIssuePage, type CodeIssueTab } from './pages/CodeIssuePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { GroupsPage } from './pages/GroupsPage';
+import { PeoplePage } from './pages/PeoplePage';
 import { ServerPage } from './pages/ServerPage';
 
 export function App() {
@@ -13,6 +14,8 @@ export function App() {
   const [page, setPage] = useState<Page>('home');
   // 移った先の、メニューの中の区切り (指定がなければ、画面が自分で決める)
   const [issueTab, setIssueTab] = useState<CodeIssueTab | null>(null);
+  // 「グループ」から、そのグループの人の一覧へ行くときの、絞り込み先
+  const [peopleGroup, setPeopleGroup] = useState<number | null>(null);
   // 確認待ちの件数 (メインが定期的に見に行く)。null: 取れない (設定がない・つながらない)
   const [pending, setPending] = useState<number | null>(null);
   // 件数が変わったら、申請の一覧とホームを読み直す
@@ -84,10 +87,16 @@ export function App() {
       <main className="main">
         {current === 'home' ? <DashboardPage refreshKey={refreshKey} go={go} /> : null}
         {current === 'issue' ? <CodeIssuePage serverUrl={settings.serverUrl} initialTab={issueTab} pending={pending} refreshKey={refreshKey} onChanged={refreshPending} /> : null}
+        {current === 'people' ? <PeoplePage serverUrl={settings.serverUrl} jumpGroup={peopleGroup} onJumpHandled={() => setPeopleGroup(null)} /> : null}
         {current === 'groups' ? (
           <section>
             <PageHead title="グループ" />
-            <GroupsPage />
+            <GroupsPage
+              onShowMembers={(id) => {
+                setPeopleGroup(id);
+                go('people');
+              }}
+            />
           </section>
         ) : null}
         {current === 'server' ? (

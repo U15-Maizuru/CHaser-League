@@ -69,6 +69,23 @@ describe('参加者', () => {
     expect(league.plan(NOW + 91 * DAY_MS)).toMatchObject({ kind: 'idle', reason: 'no-entries' });
     expect(() => new League({ activeWithinDays: 0 })).toThrow();
   });
+
+  it('管理者の操作: 名前を付け直せる。停止を解くと、対戦に戻り、連続の失敗も数え直す', () => {
+    const league = setup(['a', 'b']);
+    league.renameEntry('a', 'あ');
+    expect(league.entry('a')?.name).toBe('あ');
+    league.suspend('a', '管理者が止めた');
+    (league.entry('a') as Entry).consecutiveFailures = 3;
+    expect(league.plan(NOW)).toMatchObject({ kind: 'idle' });
+    league.resume('a');
+    expect(league.entry('a')).toMatchObject({ status: 'active', consecutiveFailures: 0 });
+    expect(league.entry('a')?.suspendedReason).toBeUndefined();
+    expect(league.plan(NOW)).toMatchObject({ kind: 'pair' });
+    // 退役は、戻さない
+    league.retire('b');
+    league.resume('b');
+    expect(league.entry('b')?.status).toBe('retired');
+  });
 });
 
 describe('対戦の選び方', () => {

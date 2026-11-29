@@ -3,9 +3,21 @@
 // 合言葉 (管理 API のトークン) はメインだけが持つ。画面には、あるかどうか (hasToken) しか渡さない。
 // サーバーへの通信も、メインが行う (画面は、サーバーに直接つながらない)。
 
-import type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, GroupView, IssueResult, IssuedEntry } from '@league/invite/client';
+import type {
+  AdminStatus,
+  ApplicationState,
+  ApplicationView,
+  BatchIssueOptions,
+  CodeView,
+  GroupView,
+  IssueResult,
+  IssuedEntry,
+  IssuedStatus,
+  IssuedView,
+  ParticipantView,
+} from '@league/invite/client';
 
-export type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, GroupView, IssueResult, IssuedEntry };
+export type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, CodeView, GroupView, IssueResult, IssuedEntry, IssuedStatus, IssuedView, ParticipantView };
 
 /** 操作の結果。IPC で例外を投げると、メッセージに余計な文字が付くので、成功か失敗かを値で返す */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
@@ -52,6 +64,30 @@ export interface AdminBridge {
   updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): Promise<Result<GroupView[]>>;
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
   deleteGroup(id: number): Promise<Result<GroupView[]>>;
+  /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */
+  moveCodes(serials: number[], group: number): Promise<Result<number>>;
+  /** 発行済みのコードの一覧 (新しい順。コードそのものは入らない) */
+  issued(): Promise<Result<IssuedView[]>>;
+  /** 発行済みのコードを、もう一度見る */
+  code(serial: number): Promise<Result<CodeView>>;
+  /** 選んだコードを、まとめて見る (招待カードの印刷用)。一度に 500 件まで */
+  codes(serials: number[]): Promise<Result<CodeView[]>>;
+  /**
+   * 選んだコードを、まとめて失効させて、その人たちのプログラムを消す (対戦とランキングからも外れる。元に戻せない)。
+   * すでに失効している人は、残っているプログラムだけを消す。revoked: 新しく失効させた数、erasedPrograms: 消したプログラムの数
+   */
+  revokeMany(serials: number[]): Promise<Result<{ revoked: number; erasedPrograms: number }>>;
+  /**
+   * 選んだコードの期限を延ばす (縮めない)。days も noExpiry もないときは、それぞれの人のグループの既定の有効日数で延ばす。
+   * 期限は台帳にあり、コードには入っていないので、延ばしても、コードは変わらない (配り直しは要らない)
+   */
+  extendCodes(options: { serials: number[]; days?: number; noExpiry?: boolean }): Promise<Result<IssuedEntry[]>>;
+  /** 参加者 (提出した人) の一覧 */
+  participants(): Promise<Result<ParticipantView[]>>;
+  /** ニックネームを付け直す (検査に通ったものだけ) */
+  renameParticipant(userId: string, nickname: string): Promise<Result<ParticipantView[]>>;
+  /** 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない */
+  setParticipantExcluded(userId: string, excluded: boolean): Promise<Result<ParticipantView[]>>;
   /** 発行したコードの一覧を、CSV (Excel 用の BOM つき) で保存する */
   saveCsv(entries: IssuedEntry[]): Promise<Result<SavedFile>>;
   /** 今すぐ、確認待ちの件数を見に行く */
@@ -84,6 +120,15 @@ export const METHODS = [
   'createGroup',
   'updateGroup',
   'deleteGroup',
+  'moveCodes',
+  'issued',
+  'code',
+  'codes',
+  'revokeMany',
+  'extendCodes',
+  'participants',
+  'renameParticipant',
+  'setParticipantExcluded',
   'saveCsv',
   'checkNow',
   'getPending',

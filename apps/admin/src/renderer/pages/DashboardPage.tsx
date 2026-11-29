@@ -83,6 +83,9 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
             <button type="button" className="btn" onClick={() => go('applications')}>
               申請を確認する{s.pendingCount > 0 ? ` (${s.pendingCount})` : ''}
             </button>
+            <button type="button" className="btn" onClick={() => go('people')}>
+              参加者を探す
+            </button>
             <button type="button" className="btn" onClick={() => go('issue')}>
               コードを発行する
             </button>
@@ -96,9 +99,9 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
               tone={runner!.tone === 'ok' ? 'ok' : runner!.tone === 'stale' ? 'warn' : 'dim'}
             />
             <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
-            <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" />
+            <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" onOpen={() => go('people')} />
             <Stat label="確認待ちの申請" value={`${s.pendingCount} 件`} sub={s.applyOpen ? '申請を受け付けています' : '申請は受け付けていません'} tone={s.pendingCount > 0 ? 'warn' : undefined} onOpen={() => go('applications')} />
-            <Stat label="発行済みのコード" value={`${s.issuedCount} 件`} />
+            <Stat label="発行済みのコード" value={`${s.issuedCount} 件`} onOpen={() => go('people')} />
             <Stat label="データの使用量" value={bytesText(s.diskBytes)} sub="提出・棋譜・申請・台帳の合計" onOpen={() => go('server')} />
           </div>
           <p className="muted small">確認: {new Date().toLocaleTimeString('ja-JP')}（30 秒ごとに自動で読み直します）</p>

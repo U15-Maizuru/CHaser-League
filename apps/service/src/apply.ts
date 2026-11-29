@@ -93,7 +93,7 @@ export class ApplyService {
   private vet(raw: unknown, exceptId?: string): Pick<Application, 'nickname' | 'warnings'> {
     const r = this.nicknames.vetFormat(raw);
     if (!r.ok) throw new UserError(r.message);
-    if (this.nicknames.taken(r.label, exceptId)) throw new UserError('そのニックネームは、もう使われています。別のニックネームにしてください', 409);
+    if (this.nicknames.taken(r.label, exceptId === undefined ? {} : { application: exceptId })) throw new UserError('そのニックネームは、もう使われています。別のニックネームにしてください', 409);
     return { nickname: r.label, warnings: r.warnings };
   }
 
