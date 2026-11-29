@@ -20,10 +20,11 @@ def open_channel():
     proto_out = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n", buffering=1)
     proto_in = os.fdopen(os.dup(0), "r", encoding="utf-8", newline="\n")
     os.dup2(2, 1)  # 以降の print() は標準エラーへ (ドライバが読み捨てて、ログとして保存する)
-    # パイプ越しだと出力がまとめて溜まり、強制終了されたときに失われるので、書いた時点で出す
+    # パイプ越しだと出力がまとめて溜まり、強制終了されたときに失われるので、行ごとに出す
+    # (write_through だけでは下のバイト列の層に溜まったまま。line_buffering で改行のたびに書き出す)
     try:
-        sys.stdout.reconfigure(write_through=True)
-        sys.stderr.reconfigure(write_through=True)
+        sys.stdout.reconfigure(line_buffering=True, write_through=True)
+        sys.stderr.reconfigure(line_buffering=True, write_through=True)
     except Exception:
         pass
     devnull = os.open(os.devnull, os.O_RDONLY)

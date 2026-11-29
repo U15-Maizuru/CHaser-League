@@ -63,6 +63,18 @@ describe.skipIf(!hasPython)('Python Bot (隔離なし・この PC の CPython)',
     expect(Date.now() - started).toBeLessThan(15_000);
   }, 30_000);
 
+  it('時間切れで強制終了されたプログラムでも、それまでの print() の出力はログに残る', async () => {
+    const played = await playMatch({
+      map: generateLeagueMap(1),
+      cool: fixture('template.py'),
+      hot: fixture('print_then_hang.py'),
+      startupTimeoutMs: 3000,
+      turnTimeoutMs: 500,
+    });
+    expect(played.result).toMatchObject({ winner: 'cool', reason: 'timeout' });
+    expect(played.logs.hot).toContain('考え中:');
+  }, 30_000);
+
   it('1手に0.3秒かけても、10秒ルール (既定) の範囲内なので、負けない', async () => {
     const map = generateLeagueMap(2, { turnMax: 4 });
     const played = await playMatch({ map, cool: fixture('slow.py'), hot: fixture('template.py'), pythonCommand: python });
