@@ -5,7 +5,8 @@
 //   pairs/<id>.json        1ペア (2試合) の記録とログ。League の保存期間を過ぎたら消す
 //   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
 //   applications/<id>.json 公開申請 (ニックネーム案と、承認の状態)。受付キーそのものは持たず、ハッシュだけ
-//   profiles.json          参加者ごとの、管理者の設定 (対戦から外しているか)
+//   profiles.json          参加者ごとの設定 (公開用の呼び名・ニックネームを公開で出してよいか・管理者の非表示と除外)
+//   settings.json          管理アプリで決めた、実行中に切り替える設定 (ランキングの公開・申請の受付の期限など)
 //
 // 書き込みは、一時ファイルに書いてから置き換える (途中で止まっても、壊れたファイルが残らない)。
 
@@ -62,10 +63,24 @@ export interface Application {
   warnings: LabelWarning[];
 }
 
-/** 参加者ごとの、管理者の設定 */
+/** 参加者ごとの設定 */
 export interface Profile {
+  /** 公開用の呼び名 (色 + 動物)。最初に使うときに割り当てる */
+  codename?: string;
+  /** 本人が、ニックネームを公開ランキングに出してよいと言っているか (既定は出さない) */
+  showNickname?: boolean;
+  /** 管理者が、公開ランキングでニックネームを出さないようにしているか (本人の許可より優先) */
+  hidden?: boolean;
   /** 管理者が、対戦とランキングから外している (外している間は、提出し直しもできない) */
   excluded?: true;
+}
+
+/** 管理アプリから変えられる設定 (settings.json)。ないものは、既定 (環境変数) の値 */
+export interface StoredSettings {
+  /** ランキングを、ログインなしで見せる期限 (ms) */
+  publicRankingUntil?: number;
+  /** 公開申請を受け付ける期限 (ms) */
+  applyOpenUntil?: number;
 }
 
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -234,7 +249,15 @@ export class FileStore {
     return walk(this.dir);
   }
 
-  /** 参加者ごとの、管理者の設定 (userId → 設定) */
+  loadSettings(): StoredSettings {
+    return this.read<StoredSettings>(path.join(this.dir, 'settings.json')) ?? {};
+  }
+
+  saveSettings(settings: StoredSettings): void {
+    this.write(path.join(this.dir, 'settings.json'), settings);
+  }
+
+  /** 参加者ごとの設定 (userId → 設定) */
   loadProfiles(): Record<string, Profile> {
     return this.read<Record<string, Profile>>(path.join(this.dir, 'profiles.json')) ?? {};
   }

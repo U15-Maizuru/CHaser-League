@@ -42,6 +42,8 @@ export function App() {
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   // 公開申請 (見知らぬ人が、ニックネーム案を出して招待コードを申し込む) を受け付けているか (サーバーの LEAGUE_APPLY_MODE)
   const [applyOpen, setApplyOpen] = useState(false);
+  // ランキングを、ログインしていない人にも見せているか (管理アプリで、期限つきで公開しているとき)
+  const [publicRanking, setPublicRanking] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -57,7 +59,10 @@ export function App() {
   useEffect(() => {
     api
       .info()
-      .then((r) => setApplyOpen(r.applyOpen))
+      .then((r) => {
+        setApplyOpen(r.applyOpen);
+        setPublicRanking(r.publicRanking);
+      })
       .catch(() => undefined); // わからなければ、申請の入口を出さない
   }, []);
   // 画面が変わるたびに、タブの名前を付け替える (ログインの確認中は、前の名前のまま)
@@ -98,7 +103,7 @@ export function App() {
           </span>
           {t('マイページ')}
         </NavLink>
-        {me ? (
+        {me || publicRanking ? (
           <NavLink to="/ranking" className="nav__link">
             <span className="nav__icon" aria-hidden="true">
               📊
@@ -127,8 +132,9 @@ export function App() {
           </div>
         ) : me === undefined ? null : me === null ? (
           <Routes>
+            {publicRanking ? <Route path="/ranking" element={<RankingPage me={null} />} /> : null}
             <Route path="/apply" element={<Apply open={applyOpen} onLogin={reload} />} />
-            <Route path="*" element={<Login onLogin={reload} applyOpen={applyOpen} />} />
+            <Route path="*" element={<Login onLogin={reload} applyOpen={applyOpen} publicRanking={publicRanking} />} />
           </Routes>
         ) : (
           <Routes>

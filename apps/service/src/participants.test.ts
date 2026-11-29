@@ -35,7 +35,20 @@ describe('参加者の操作', () => {
     expect((await admin().req('GET', '/api/admin/participants')).json.participants).toEqual([]);
     const { entryId } = await submitAs(101);
     const list = (await admin().req('GET', '/api/admin/participants')).json.participants;
-    expect(list).toEqual([{ userId: entryId.split('.')[0], nickname: LABELS[101], excluded: false, rating: 1500, games: 0, status: 'active' }]);
+    expect(list).toEqual([
+      {
+        userId: entryId.split('.')[0],
+        nickname: LABELS[101],
+        codename: expect.any(String),
+        showNickname: false,
+        hidden: false,
+        publicName: list[0].codename,
+        excluded: false,
+        rating: 1500,
+        games: 0,
+        status: 'active',
+      },
+    ]);
   });
 
   it('ニックネームを付け直すと、台帳・ログイン中の表示・提出・棋譜の名前が変わる。検査と重複も見る', async () => {

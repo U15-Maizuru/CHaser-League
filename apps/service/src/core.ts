@@ -9,7 +9,9 @@ import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
 import type { ClaimResponse } from '@league/runner-protocol';
 import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
+import { Profiles } from './profiles.js';
 import { RunnerQueue } from './runner-queue.js';
+import { TimedSwitch } from './runtime-settings.js';
 import type { FileStore, Submission } from './store.js';
 
 /** 提出の間隔と、1日の回数の上限 (1人あたり) */
@@ -30,6 +32,10 @@ export interface ServiceRanking {
 
 export class LeagueService {
   readonly league: League;
+  /** 参加者ごとの設定 (公開用の呼び名・公開でニックネームを出すか・対戦から外すか) */
+  readonly profiles: Profiles;
+  /** ランキングを、ログインなしで見せる (管理アプリで決めた期限まで) */
+  readonly publicRanking: TimedSwitch;
   private readonly runner: RunnerQueue;
   private submits = new Map<string, number[]>();
   private usage = 0;
@@ -42,6 +48,8 @@ export class LeagueService {
   ) {
     const snapshot = store.loadLeague();
     this.league = snapshot ? League.fromJSON(snapshot, config.league) : new League(config.league);
+    this.profiles = new Profiles(store);
+    this.publicRanking = new TimedSwitch(store, 'publicRankingUntil', now, false, 'ランキングの公開');
     this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save() });
   }
 
@@ -106,7 +114,7 @@ export class LeagueService {
       throw new UserError(`この言語は、いまは受け付けていません (受け付けている言語: ${this.config.languages.join(', ')})`);
     }
     const language = input.language as BotLanguage;
-    if (this.store.loadProfiles()[userId]?.excluded) throw new UserError('管理者が、対戦とランキングから外しています。くわしくは、管理者に聞いてください', 403);
+    if (this.profiles.isExcluded(userId)) throw new UserError('管理者が、対戦とランキングから外しています。くわしくは、管理者に聞いてください', 403);
     if (typeof input.source !== 'string') throw new UserError('プログラムがありません');
     const problem = checkBotSource({ language, source: input.source });
     if (problem) throw new UserError(problem);
@@ -185,10 +193,16 @@ export class LeagueService {
 
   // ---------------------------------------------------------------- 見る
 
-  /** 順位表。userId は返さない */
-  ranking(): ServiceRanking {
+  /**
+   * 順位表。userId は返さない。publicView: ログインしていない人が見る (公開) とき、ニックネームを出してよいと言っていない人
+   * (と、管理者が非表示にした人) は、公開用の呼び名にする
+   */
+  ranking(options: { publicView?: boolean } = {}): ServiceRanking {
     const r = this.league.ranking(this.now());
-    const strip = ({ userId: _userId, ...rest }: RankingResult['ranked'][number]): PublicRow => rest;
+    const strip = (row: RankingResult['ranked'][number]): PublicRow => {
+      const { userId, ...rest } = row;
+      return options.publicView ? { ...rest, name: this.profiles.publicNameOf(userId, row.name) } : rest;
+    };
     return { ranked: r.ranked.map(strip), provisional: r.provisional.map(strip) };
   }
 

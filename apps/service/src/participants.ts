@@ -1,4 +1,4 @@
-// 管理者による、参加者の操作: ニックネームの付け直し・対戦とランキングから外す、と、参加者の一覧。HTTP には依存しない。
+// 管理者による、参加者の操作: ニックネームの付け直し・公開で名前を出さない・対戦とランキングから外す、と、参加者の一覧。HTTP には依存しない。
 //
 // ニックネームは、台帳のラベル (発行のときに決まったもの)。付け直すと、台帳・リーグの表示名・提出・棋譜の名前を、まとめて新しい名前にする。
 
@@ -34,7 +34,7 @@ export class ParticipantAdmin {
 
   /** 参加者の一覧: ユーザーごとに、いちばん新しい提出 (新しい順) */
   list(): ParticipantView[] {
-    const profiles = this.store.loadProfiles();
+    const profiles = this.service.profiles;
     const latest = new Map<string, Readonly<Entry>>();
     for (const e of this.service.league.allEntries()) {
       const cur = latest.get(e.userId);
@@ -42,14 +42,21 @@ export class ParticipantAdmin {
     }
     return [...latest.values()]
       .sort((a, b) => b.createdAt - a.createdAt)
-      .map((e) => ({
-        userId: e.userId,
-        nickname: e.name,
-        excluded: profiles[e.userId]?.excluded === true,
-        rating: Math.round(e.rating),
-        games: e.games,
-        status: e.status,
-      }));
+      .map((e) => {
+        const p = profiles.profileOf(e.userId);
+        return {
+          userId: e.userId,
+          nickname: e.name,
+          codename: p.codename,
+          showNickname: p.showNickname,
+          hidden: p.hidden,
+          publicName: profiles.publicNameOf(e.userId, e.name),
+          excluded: p.excluded === true,
+          rating: Math.round(e.rating),
+          games: e.games,
+          status: e.status,
+        };
+      });
   }
 
   /**
@@ -75,6 +82,14 @@ export class ParticipantAdmin {
     console.log(`[league] 管理 API で、${userId} のニックネームを付け直しました`);
   }
 
+  /** 公開ランキングで、ニックネームを出さない (hidden = true。本人が許可していても、呼び名になる) / 出せるようにする (false) */
+  setHidden(userId: string, hidden: unknown): void {
+    if (typeof hidden !== 'boolean') throw new UserError('非表示にするかどうかの指定が正しくありません');
+    this.serialOf(userId);
+    this.service.profiles.setHidden(userId, hidden);
+    console.log(`[league] 管理 API で、${userId} の名前を、公開で${hidden ? '出さない' : '出す'}ようにしました`);
+  }
+
   /** 対戦とランキングから外す (excluded = true) / 戻す (false)。外している間は、提出し直しもできない */
   setExcluded(userId: string, excluded: unknown): void {
     if (typeof excluded !== 'boolean') throw new UserError('対戦から外すかどうかの指定が正しくありません');
@@ -87,14 +102,7 @@ export class ParticipantAdmin {
       }
     }
     this.service.save();
-    const profiles = this.store.loadProfiles();
-    if (excluded) profiles[userId] = { ...profiles[userId], excluded: true };
-    else if (profiles[userId]) {
-      const { excluded: _removed, ...rest } = profiles[userId];
-      if (Object.keys(rest).length === 0) delete profiles[userId];
-      else profiles[userId] = rest;
-    }
-    this.store.saveProfiles(profiles);
+    this.service.profiles.setExcluded(userId, excluded);
     console.log(`[league] 管理 API で、${userId} を、対戦とランキングから${excluded ? '外し' : '戻し'}ました`);
   }
 }

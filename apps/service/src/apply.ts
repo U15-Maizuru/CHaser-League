@@ -13,6 +13,7 @@ import { DAY_MS, PUBLIC_APPLY_GROUP, expiryDayOf, type ApplicationState, type Ap
 import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
 import type { NicknameRules } from './nicknames.js';
+import { TimedSwitch, type TimedState } from './runtime-settings.js';
 import type { ServerLedger } from './server-ledger.js';
 import type { Application, FileStore } from './store.js';
 
@@ -62,6 +63,8 @@ export class ApplyService {
   private lastPrune = 0;
   /** 受付キーのハッシュ → 申請の ID。起動時に、保存してある申請から作る */
   private readonly keyIndex = new Map<string, string>();
+  /** 受付: 環境変数 LEAGUE_APPLY_MODE=manual で常に、または、管理アプリで決めた期限まで */
+  private readonly openSwitch: TimedSwitch;
 
   constructor(
     private readonly store: FileStore,
@@ -71,6 +74,7 @@ export class ApplyService {
     private readonly now: () => number,
   ) {
     for (const a of store.applications()) this.keyIndex.set(a.keyHash, a.id);
+    this.openSwitch = new TimedSwitch(store, 'applyOpenUntil', now, config.applyMode === 'manual', '公開申請の受付');
   }
 
   /** 受付キーのハッシュ (サーバーだけが持つ秘密鍵で計算する。保存したファイルが漏れても、キーを総当たりされにくい) */
@@ -78,9 +82,19 @@ export class ApplyService {
     return createHmac('sha256', this.config.inviteSecret).update(`league-apply\0${secret}`).digest('hex');
   }
 
-  /** 申請を受け付けているか (環境変数 LEAGUE_APPLY_MODE=manual) */
+  /** 申請を受け付けているか (環境変数 LEAGUE_APPLY_MODE=manual で常に、または、管理アプリで決めた期限の前) */
   get open(): boolean {
-    return this.config.applyMode === 'manual';
+    return this.openSwitch.active;
+  }
+
+  openState(): TimedState {
+    return this.openSwitch.state();
+  }
+
+  /** 時間を決めて、申請を受け付ける (1〜720 時間。0 で、すぐに閉じる)。時間が来ると、自動で閉じる */
+  setOpenHours(hours: unknown): TimedState {
+    this.openSwitch.setHours(TimedSwitch.checkHours(hours, '申請を受け付ける'));
+    return this.openState();
   }
 
   pendingCount(): number {

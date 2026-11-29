@@ -2,12 +2,19 @@
 // 招待コードの一括発行・一覧・失効と、公開申請の承認・却下。
 
 import express, { type Router } from 'express';
-import type { AdminStatus } from '@league/invite';
+import type { AdminStatus, LeagueSettings } from '@league/invite';
 import type { ApplyService } from './apply.js';
 import type { CodeAdmin } from './codes.js';
 import type { LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
 import type { ParticipantAdmin } from './participants.js';
+import { TimedSwitch, type TimedState } from './runtime-settings.js';
+import { UserError } from './errors.js';
+
+/** 時間を決めて有効にしているものの期限 (ms)。環境変数で常時、または有効でなければ null */
+function expiry(state: TimedState): number | null {
+  return state.active && !state.always ? state.until : null;
+}
 import type { ServerLedger } from './server-ledger.js';
 
 export interface AdminRouteDeps {
@@ -41,6 +48,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },
       load: st.load,
       languages: st.languages,
+      expires: { publicRanking: expiry(service.publicRanking.state()), apply: expiry(apply.openState()) },
     };
     res.json({ ok: true, ...status });
   });
@@ -52,6 +60,27 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     handle((req, res) => {
       const body = (req.body ?? {}) as { labels?: unknown; group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown };
       res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { group: body.group, groupName: body.groupName, days: body.days, noExpiry: body.noExpiry }) });
+    }),
+  );
+
+  // リーグの設定 (ランキングの公開・公開申請の受付)。変えた値は保存されて、再起動しても残る
+  const leagueSettings = (): LeagueSettings => ({ publicRanking: service.publicRanking.state(), apply: apply.openState() });
+  router.get('/settings', (_req, res) => {
+    res.json({ ok: true, ...leagueSettings() });
+  });
+
+  router.post(
+    '/settings',
+    requireJson,
+    handle((req, res) => {
+      // 渡された設定だけ変える。どれかが正しくなければ、何も変えない (先に全部確かめる)
+      const body = (req.body ?? {}) as { publicRankingHours?: unknown; applyHours?: unknown };
+      if (body.publicRankingHours === undefined && body.applyHours === undefined) throw new UserError('変える設定がありません');
+      const publicHours = body.publicRankingHours === undefined ? undefined : TimedSwitch.checkHours(body.publicRankingHours, 'ランキングを公開する');
+      if (body.applyHours !== undefined) TimedSwitch.checkHours(body.applyHours, '申請を受け付ける');
+      if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
+      if (body.applyHours !== undefined) apply.setOpenHours(body.applyHours);
+      res.json({ ok: true, ...leagueSettings() });
     }),
   );
 
@@ -124,6 +153,15 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     requireJson,
     handle((req, res) => {
       participants.rename(String(req.params.userId), (req.body as { nickname?: unknown } | undefined)?.nickname);
+      res.json({ ok: true, participants: participants.list() });
+    }),
+  );
+
+  router.post(
+    '/participants/:userId/hidden',
+    requireJson,
+    handle((req, res) => {
+      participants.setHidden(String(req.params.userId), (req.body as { hidden?: unknown } | undefined)?.hidden);
       res.json({ ok: true, participants: participants.list() });
     }),
   );

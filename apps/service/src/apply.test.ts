@@ -37,7 +37,7 @@ describe('公開申請', () => {
   it('受け付けていないとき (既定) は、申請できない。画面には、受け付けていないと伝わる', async () => {
     await start({ applyMode: 'off' });
     const c = anon();
-    expect((await c.req('GET', '/api/league/info')).json).toEqual({ ok: true, applyOpen: false });
+    expect((await c.req('GET', '/api/league/info')).json).toEqual({ ok: true, publicRanking: false, applyOpen: false });
     const r = await c.req('POST', '/api/league/apply', { nickname: 'はやぶさ' });
     expect(r.status).toBe(403);
     expect(r.json.error).toContain('受け付けていません');

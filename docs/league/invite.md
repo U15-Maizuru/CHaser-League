@@ -82,8 +82,8 @@ pnpm --filter @league/invite invite remote export --out backup.json  # 台帳と
 
 ## 公開申請
 
-見知らぬ人が、ニックネーム案を出して招待コードを申し込む。サーバーの `LEAGUE_APPLY_MODE=manual` と
-`LEAGUE_ADMIN_TOKEN` で有効になる（既定は受け付けない）。個人情報（メールなど）は預からない。
+見知らぬ人が、ニックネーム案を出して招待コードを申し込む。サーバーの `LEAGUE_APPLY_MODE=manual` で常に、または、管理アプリで
+時間を決めて（1 時間〜30 日。時間が来ると自動で閉じる）受け付ける（既定は受け付けない）。`LEAGUE_ADMIN_TOKEN` が要る。個人情報（メールなど）は預からない。
 申請のページは、リーグの画面の `/league/apply`。
 
 ```

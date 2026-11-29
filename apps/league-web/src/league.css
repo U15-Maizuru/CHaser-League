@@ -272,3 +272,24 @@
   padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--c-border);
 }
+
+/* マイページ: 公開ランキングでの名前 */
+.league-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  cursor: pointer;
+}
+.league-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+.league-candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+}

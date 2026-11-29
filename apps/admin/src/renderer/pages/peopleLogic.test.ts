@@ -17,6 +17,10 @@ const code = (serial: number, over: Partial<IssuedView> = {}): IssuedView => ({
 const person = (serial: number, over: Partial<ParticipantView> = {}): ParticipantView => ({
   userId: userIdOfSerial(serial),
   nickname: `n${serial}`,
+  codename: 'ミントのタコ',
+  showNickname: false,
+  hidden: false,
+  publicName: 'ミントのタコ',
   excluded: false,
   rating: 1500,
   games: 0,

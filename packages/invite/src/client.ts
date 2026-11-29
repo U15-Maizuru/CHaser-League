@@ -13,6 +13,8 @@ import type {
   IssuedEntry,
   IssuedView,
   IssueResult,
+  LeagueSettings,
+  LeagueSettingsInput,
   ParticipantView,
 } from './client-types.ts';
 
@@ -180,6 +182,23 @@ export class AdminClient {
    */
   async extendCodes(options: { serials: number[]; days?: number; noExpiry?: boolean }): Promise<IssuedEntry[]> {
     return (await this.call<{ entries: IssuedEntry[] }>('POST', '/codes/extend', options)).entries;
+  }
+
+  /** リーグの設定 (ランキングの公開・公開申請の受付) */
+  async leagueSettings(): Promise<LeagueSettings> {
+    const r = await this.call<LeagueSettings>('GET', '/settings');
+    return { publicRanking: r.publicRanking, apply: r.apply };
+  }
+
+  /** リーグの設定を変える (渡したものだけ)。どれかが正しくなければ、何も変えない */
+  async setLeagueSettings(input: LeagueSettingsInput): Promise<LeagueSettings> {
+    const r = await this.call<LeagueSettings>('POST', '/settings', input);
+    return { publicRanking: r.publicRanking, apply: r.apply };
+  }
+
+  /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false)。一覧を返す */
+  async setParticipantHidden(userId: string, hidden: boolean): Promise<ParticipantView[]> {
+    return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/hidden`, { hidden })).participants;
   }
 
   /** 参加者 (提出した人) の一覧 */

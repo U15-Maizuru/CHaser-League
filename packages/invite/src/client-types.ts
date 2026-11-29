@@ -72,8 +72,16 @@ export interface IssuedView {
 /** 管理アプリの「参加者」の 1 行 (提出した人。ユーザーごとに、いちばん新しい提出) */
 export interface ParticipantView {
   userId: string;
-  /** ニックネーム (ランキングに出る名前) */
+  /** ニックネーム (参加者どうしのランキングに出る名前) */
   nickname: string;
+  /** 公開用の呼び名 (色 + 動物) */
+  codename: string;
+  /** 本人が、公開ランキングにニックネームを出してよいと言っているか */
+  showNickname: boolean;
+  /** 管理者が、公開ランキングでニックネームを出さないようにしているか */
+  hidden: boolean;
+  /** ログインなしの公開ランキングに、いま出る名前 */
+  publicName: string;
   /** 管理者が、対戦とランキングから外しているか */
   excluded: boolean;
   rating: number;
@@ -119,6 +127,34 @@ export interface AdminStatus {
   };
   /** 提出を受け付けている言語 */
   languages: string[];
+  /** 時間を決めて始めた、ランキングの公開と公開申請の受付の期限 (ms)。始めていないもの・環境変数で常時のものは null (期限の 1 日前の通知に使う) */
+  expires: { publicRanking: number | null; apply: number | null };
+}
+
+/** 時間を決めて有効にするもの (ランキングの公開・公開申請の受付) の状態 */
+export interface TimedState {
+  /** 環境変数で、常に有効 (管理アプリでは止められない) */
+  always: boolean;
+  /** 管理アプリで決めた期限 (ms)。有効でなければ null */
+  until: number | null;
+  /** いま有効か */
+  active: boolean;
+}
+
+/** 管理者が決められる、リーグの設定 */
+export interface LeagueSettings {
+  /** ランキングを、ログインなしで見せるか */
+  publicRanking: TimedState;
+  /** 公開申請 (見知らぬ人が、ニックネーム案を出して、招待コードを申し込む) の受付 */
+  apply: TimedState;
+}
+
+/** リーグの設定を変えるときの指定 (渡したものだけ変える) */
+export interface LeagueSettingsInput {
+  /** ランキングを、ログインなしで見せる時間 (1〜720 時間。0 で、すぐにやめる) */
+  publicRankingHours?: number;
+  /** 公開申請を受け付ける時間 (1〜720 時間。0 で、すぐに閉じる) */
+  applyHours?: number;
 }
 
 /** 台帳と申請の写し (バックアップ用)。受付キーのハッシュは入らない */
