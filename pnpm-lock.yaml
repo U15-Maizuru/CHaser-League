@@ -350,6 +350,31 @@ importers:
         specifier: ^5.6.0
         version: 5.9.3
 
+  packages/anchors:
+    dependencies:
+      '@blockly-chaser/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@league/driver':
+        specifier: workspace:*
+        version: link:../driver
+      '@league/referee':
+        specifier: workspace:*
+        version: link:../referee
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.5
+      tsx:
+        specifier: ^4.19.0
+        version: 4.23.15
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.20.5)(jsdom@25.0.1)(lightningcss@1.33.0)
+
   packages/cpu:
     dependencies:
       '@blockly-chaser/engine':
