@@ -3,8 +3,19 @@
 // ニックネームは、参加者が自由に決められる文字列を、ランキングに出さないための仕組み。管理者が一覧で渡し、
 // 検査 (文字・連絡先らしいもの・NG ワード・重複) を通ったものだけが、台帳に入って表示名になる。参加者は変えられない。
 
-import { PUBLIC_APPLY_GROUP, PUBLIC_APPLY_GROUP_NAME, WARNING_TEXT, expiryDayOf, normalizeForMatch, type IssueResult, type IssuedView } from '@league/invite';
+import {
+  PUBLIC_APPLY_GROUP,
+  PUBLIC_APPLY_GROUP_NAME,
+  WARNING_TEXT,
+  expiryDayOf,
+  normalizeForMatch,
+  userIdOf,
+  type CodeView,
+  type IssueResult,
+  type IssuedView,
+} from '@league/invite';
 import type { ServiceConfig } from './config.js';
+import type { LeagueService } from './core.js';
 import { UserError } from './errors.js';
 import type { NicknameRules } from './nicknames.js';
 import type { ServerLedger } from './server-ledger.js';
@@ -20,6 +31,8 @@ export class CodeAdmin {
   constructor(
     private readonly ledger: ServerLedger,
     private readonly nicknames: NicknameRules,
+    /** 失効させるとき、その人のプログラムを消すため */
+    private readonly service: LeagueService,
     private readonly config: ServiceConfig,
     private readonly now: () => number,
   ) {}
@@ -83,16 +96,36 @@ export class CodeAdmin {
     };
   }
 
-  /** 発行したコードを失効させる。そのコードのセッションも、すぐに使えなくなる (ログインの確認で、台帳を見るため) */
-  revoke(serial: unknown): void {
+  /**
+   * 発行したコードを失効させる。そのコードのセッションも、すぐに使えなくなる (ログインの確認で、台帳を見るため)。
+   * その人のプログラムも消し、対戦とランキングから外す (元に戻せない)。消したプログラムの数を返す。
+   * プログラムを消すのは、失効させる直前 (途中で止まっても、失効していなければ、もう一度できる)
+   */
+  revoke(serial: unknown): { erasedPrograms: number } {
     if (typeof serial !== 'number' || !Number.isInteger(serial)) throw new UserError('通し番号を指定してください');
-    const r = this.ledger.revoke(serial);
-    if (r === 'not-found') throw new UserError('発行したコードではありません', 404);
-    if (r === 'already-revoked') throw new UserError('すでに失効しています', 409);
+    if (!this.ledger.isIssued(serial)) throw new UserError('発行したコードではありません', 404);
+    if (this.ledger.isRevoked(serial)) throw new UserError('すでに失効しています', 409);
+    const erasedPrograms = this.service.erasePrograms(userIdOf(serial));
+    this.ledger.revoke(serial);
     console.log(`[league] 管理 API で、通し番号 ${serial} のコードを失効させました`);
+    return { erasedPrograms };
   }
 
+  /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */
   issuedList(): IssuedView[] {
-    return this.ledger.issuedList();
+    const withProgram = this.service.usersWithPrograms();
+    return this.ledger.issuedList().map((v) => ({ ...v, hasProgram: withProgram.has(userIdOf(v.serial)) }));
+  }
+
+  /** 発行済みのコードを、もう一度見る (配ったコードをなくした人向け。コードは、秘密鍵と台帳から作り直す) */
+  codeOf(serial: unknown): CodeView {
+    const n = typeof serial === 'string' && /^\d{1,9}$/.test(serial) ? Number(serial) : serial;
+    const e = typeof n === 'number' && Number.isInteger(n) ? this.ledger.entry(n) : undefined;
+    if (!e) throw new UserError('発行したコードではありません', 404);
+    return { serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e), status: this.ledger.status(e) };
+  }
+
+  issuedCount(): number {
+    return this.ledger.count();
   }
 }

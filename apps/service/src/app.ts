@@ -66,7 +66,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.get('/healthz', (_req, res) => void res.json({ ok: true }));
   app.use('/api/league', leagueRouter({ service, ledger, apply, signer, config, now, loginLimit: options.loginLimit ?? 10, applyLimit: options.applyLimit ?? 5 }));
   if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
-  if (config.adminToken) app.use('/api/admin', adminRouter({ codes: new CodeAdmin(ledger, nicknames, config, now), apply, token: config.adminToken }));
+  if (config.adminToken) app.use('/api/admin', adminRouter({ codes: new CodeAdmin(ledger, nicknames, service, config, now), apply, service, ledger, token: config.adminToken }));
   // リーグの画面 (apps/league-web のビルド)。Blockly CHaser の画面の「どのパスでも index.html を返す」より先に置く
   const leagueIndex = path.join(config.leagueWebDist, 'index.html');
   if (fs.existsSync(leagueIndex)) {

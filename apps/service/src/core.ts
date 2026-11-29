@@ -132,6 +132,40 @@ export class LeagueService {
     return recent;
   }
 
+  /**
+   * この人のプログラムを消して、対戦とランキングから外す (招待コードを失効させるとき)。元に戻せない。
+   * 残すもの: リーグの記録 (レーティング・勝敗の数)・名前・試合の記録 (動き・結果。相手の記録でもあるため)。
+   * 消すもの: 提出したプログラム・試合の記録の中の、この人の Bot のログ。
+   * 何度呼んでもよい (消すものがなければ何もしない。提出のない人も、エラーにしない)。
+   * 先に退役させて保存してから、プログラムを消す (途中で止まっても、もう一度呼べば、続きを消せる)。消したプログラムの数を返す
+   */
+  erasePrograms(userId: string): number {
+    const entryIds = this.league
+      .allEntries()
+      .filter((e) => e.userId === userId)
+      .map((e) => e.id);
+    if (entryIds.length === 0) return 0;
+    for (const id of entryIds) this.league.retire(id);
+    this.save();
+    let programs = 0;
+    for (const id of entryIds) {
+      if (this.store.hasSubmission(id)) {
+        this.store.deleteSubmission(id);
+        programs += 1;
+      }
+    }
+    this.store.removePairLogs(new Set(entryIds));
+    if (programs > 0) console.log(`[league] ${userId} のプログラム ${programs} 件を消して、対戦とランキングから外しました`);
+    return programs;
+  }
+
+  /** プログラムが、まだサーバーに残っている人の ID */
+  usersWithPrograms(): Set<string> {
+    const users = new Set<string>();
+    for (const e of this.league.allEntries()) if (this.store.hasSubmission(e.id)) users.add(e.userId);
+    return users;
+  }
+
   // ---------------------------------------------------------------- 実行プログラム (RunnerQueue に任せる)
 
   expireLease(): void {

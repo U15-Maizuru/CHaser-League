@@ -174,8 +174,18 @@ export class ServerLedger {
     return expiresAt !== null && this.now() >= expiresAt ? 'expired' : 'active';
   }
 
-  /** 発行済みのコードの一覧 (新しい順)。コードそのものは含まない */
-  issuedList(): IssuedView[] {
+  /** 発行した数 (失効・期限切れも含む) */
+  count(): number {
+    return this.ledger.entries.length;
+  }
+
+  /** 台帳の写し (バックアップ用)。コードも秘密鍵も入っていない */
+  snapshot(): Ledger {
+    return structuredClone(this.ledger);
+  }
+
+  /** 発行済みのコードの一覧 (新しい順)。コードそのものは含まない。プログラムが残っているか (hasProgram) は、リーグの側で足す */
+  issuedList(): Omit<IssuedView, 'hasProgram'>[] {
     return [...this.ledger.entries]
       .sort((a, b) => b.issuedAt - a.issuedAt || b.serial - a.serial)
       .map((e) => ({

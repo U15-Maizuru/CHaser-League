@@ -2,7 +2,7 @@
 // fetch だけを使うので、Node でもブラウザでも動く (ファイルや node: の部品は使わない)。
 // 型は client-types.ts、日時の表示と CSV は client-format.ts にある (ここから、まとめて出す)。
 
-import type { ApplicationState, ApplicationView, BatchIssueOptions, IssuedView, IssueResult } from './client-types.ts';
+import type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, CodeView, ExportData, IssuedView, IssueResult } from './client-types.ts';
 
 export type * from './client-types.ts';
 export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime } from './client-format.ts';
@@ -86,9 +86,30 @@ export class AdminClient {
     return { entries: r.entries, warnings: r.warnings };
   }
 
-  /** 発行したコードを失効させる (そのコードのセッションも、すぐに使えなくなる) */
-  async revoke(serial: number): Promise<void> {
-    await this.call('POST', '/revoke', { serial });
+  /** サーバーの状況 (確認待ちの件数・実行プログラム・負荷など) */
+  async status(): Promise<AdminStatus> {
+    const { ok: _ok, ...rest } = await this.call<AdminStatus & { ok: boolean }>('GET', '/status');
+    return rest;
+  }
+
+  /**
+   * 発行したコードを失効させる (そのコードのセッションも、すぐに使えなくなる)。
+   * その人のプログラムも消え、対戦とランキングから外れる (元に戻せない)。消したプログラムの数を返す
+   */
+  async revoke(serial: number): Promise<{ erasedPrograms: number }> {
+    const r = await this.call<{ erasedPrograms: number }>('POST', '/revoke', { serial });
+    return { erasedPrograms: r.erasedPrograms };
+  }
+
+  /** 発行済みのコードを、もう一度見る (配ったコードをなくした人向け) */
+  async code(serial: number): Promise<CodeView> {
+    return (await this.call<{ code: CodeView }>('GET', `/codes/${serial}`)).code;
+  }
+
+  /** 台帳と申請の写し (バックアップ用。ニックネームが入る) */
+  async exportAll(): Promise<ExportData> {
+    const r = await this.call<ExportData>('GET', '/export');
+    return { ledger: r.ledger, applications: r.applications };
   }
 
   /** 公開申請の一覧 (古い順)。state で絞る */

@@ -2,12 +2,23 @@
 // 招待コードの一括発行・一覧・失効と、公開申請の承認・却下。
 
 import express, { type Router } from 'express';
+import type { AdminStatus } from '@league/invite';
 import type { ApplyService } from './apply.js';
 import type { CodeAdmin } from './codes.js';
+import type { LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
+import type { ServerLedger } from './server-ledger.js';
 
-export function adminRouter(deps: { codes: CodeAdmin; apply: ApplyService; token: string }): Router {
-  const { codes, apply } = deps;
+export interface AdminRouteDeps {
+  codes: CodeAdmin;
+  apply: ApplyService;
+  service: LeagueService;
+  ledger: ServerLedger;
+  token: string;
+}
+
+export function adminRouter(deps: AdminRouteDeps): Router {
+  const { codes, apply, service, ledger } = deps;
   const router = express.Router();
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
@@ -15,6 +26,22 @@ export function adminRouter(deps: { codes: CodeAdmin; apply: ApplyService; token
     next();
   });
   router.use(express.json({ limit: '64kb' })); // 一括発行は、最大 500 人ぶんのニックネームが入る
+
+  // 管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う
+  router.get('/status', (_req, res) => {
+    const st = service.status();
+    const status: AdminStatus = {
+      now: st.now,
+      diskBytes: st.diskBytes,
+      pendingCount: apply.pendingCount(),
+      issuedCount: codes.issuedCount(),
+      applyOpen: apply.open,
+      runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },
+      load: st.load,
+      languages: st.languages,
+    };
+    res.json({ ok: true, ...status });
+  });
 
   // 一括発行 (講習会で配る、など)。ニックネームは、その場でサーバーの台帳に登録される。応答に、コードが入る
   router.post(
@@ -31,14 +58,27 @@ export function adminRouter(deps: { codes: CodeAdmin; apply: ApplyService; token
     res.json({ ok: true, issued: codes.issuedList() });
   });
 
+  // 発行済みのコードを、もう一度見る (配ったコードをなくした人向け)
+  router.get(
+    '/codes/:serial',
+    handle((req, res) => {
+      res.json({ ok: true, code: codes.codeOf(req.params.serial) });
+    }),
+  );
+
+  // 失効は、その人のプログラムを消して、対戦とランキングから外すことまで含む (消した数を erasedPrograms に数える)
   router.post(
     '/revoke',
     requireJson,
     handle((req, res) => {
-      codes.revoke((req.body as { serial?: unknown } | undefined)?.serial);
-      res.json({ ok: true });
+      res.json({ ok: true, ...codes.revoke((req.body as { serial?: unknown } | undefined)?.serial) });
     }),
   );
+
+  // 台帳と申請の写し (バックアップ用)。ニックネームが入る。受付キーのハッシュは入らない
+  router.get('/export', (_req, res) => {
+    res.json({ ok: true, ledger: ledger.snapshot(), applications: apply.list('all') });
+  });
 
   // 公開申請の一覧 (受付キーは入らない)。?state=pending / approved / rejected (ないときは全部)
   router.get('/applications', (req, res) => {

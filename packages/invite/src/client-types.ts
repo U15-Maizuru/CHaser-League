@@ -1,6 +1,7 @@
 // 管理 API (/api/admin) の、CLI・サーバーで共有する型。実行時の処理は持たない。
 
 import type { LabelWarning } from './label.ts';
+import type { Ledger } from './ledger.ts';
 
 export interface IssuedEntry {
   serial: number;
@@ -46,6 +47,53 @@ export interface IssuedView {
   expiresAt: number | null;
   revokedAt?: number;
   status: IssuedStatus;
+  /** 提出したプログラムが、サーバーに残っているか (失効させると消える) */
+  hasProgram: boolean;
+}
+
+/** 発行済みのコードを、もう一度見るとき (配ったコードをなくした人向け) */
+export interface CodeView {
+  serial: number;
+  nickname: string;
+  code: string;
+  expiresAt: number | null;
+  status: IssuedStatus;
+}
+
+/** 管理アプリのホームと、定期的な確認に使う、サーバーの状況 */
+export interface AdminStatus {
+  /** サーバーの、いまの時刻 (ms)。実行プログラムが止まった時間などを、サーバーの時計で測るため */
+  now: number;
+  /** データの置き場の使用量 (バイト) */
+  diskBytes: number;
+  /** 確認待ちの公開申請の数 */
+  pendingCount: number;
+  /** 発行したコードの数 (失効・期限切れも含む) */
+  issuedCount: number;
+  /** 公開申請を受け付けているか */
+  applyOpen: boolean;
+  /** 試合を実行するプログラム (別のマシン) の状態。lastSeenAt: 最後に試合を問い合わせた時刻 (ms)。まだ通信がなければ null */
+  runner: { lastSeenAt: number | null; runnerId: string | null; busy: boolean };
+  /** 今日の負荷 */
+  load: {
+    gamesToday: number;
+    busySecondsToday: number;
+    /** 今日の経過時間に対する、試合に使った時間の割合 (0〜1) */
+    dutyToday: number;
+    /** 使える持ち時間 (秒)。負なら、使いすぎで待っている */
+    tokensSeconds: number;
+    /** 対戦の対象になっている参加者の数 */
+    activeEntries: number;
+    avgGameSeconds: number;
+  };
+  /** 提出を受け付けている言語 */
+  languages: string[];
+}
+
+/** 台帳と申請の写し (バックアップ用)。受付キーのハッシュは入らない */
+export interface ExportData {
+  ledger: Ledger;
+  applications: ApplicationView[];
 }
 
 export type ApplicationState = 'pending' | 'approved' | 'rejected';

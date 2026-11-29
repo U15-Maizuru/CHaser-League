@@ -65,7 +65,8 @@ pnpm --filter @league/invite invite secret
 pnpm --filter @league/invite invite remote issue --labels names.txt --group 講習会A --out codes.csv
 # 申請なしで発行するときも、公開申請を受け付ける必要はない (LEAGUE_APPLY_MODE=off のまま、LEAGUE_ADMIN_TOKEN だけ要る)
 pnpm --filter @league/invite invite remote list                 # 発行したコードの一覧 (コードそのものは出ない)
-pnpm --filter @league/invite invite remote revoke --serial 1234 # 失効させる (そのコードのセッションも、すぐに使えなくなる)
+pnpm --filter @league/invite invite remote revoke --serial 1234 # 失効させる (そのコードのセッションも、すぐに使えなくなる。プログラムも消える)
+pnpm --filter @league/invite invite remote export --out backup.json  # 台帳と申請の写し (ニックネームが入るので、リポジトリには入れない)
 ```
 
 - **ニックネームの検査**（`packages/invite/src/label.ts`）: 16 文字まで、文字・数字・「ー」「・」「_」「-」だけ。
@@ -76,7 +77,8 @@ pnpm --filter @league/invite invite remote revoke --serial 1234 # 失効させ�
 - **グループ**は名前で選ぶ。同じ名前（表記ゆれを同じとみなす）のグループがあれば、それに入れ、なければ作る。`--group` を省くと、公開申請のグループに入る。
 - **有効期限**: `--days N` か `--no-expiry`。省略すると、グループの既定の有効日数（新しいグループは、サーバーの `LEAGUE_CODE_DAYS`。既定 30 日）。
   新しいグループの既定の有効日数は、そのグループを作った発行の日数になる。
-- コードは、発行のときの応答（と `--out` の CSV）にしか出ない。本人にだけ渡す。
+- コードは、発行のときの応答（と `--out` の CSV）に出る。本人にだけ渡す。なくした人には、管理アプリで、もう一度見せられる（秘密鍵と台帳から作り直す）。
+- **失効** = ログインできなくなる + その人のプログラムを消す + 対戦とランキングから外す（元に戻せない）。レーティング・勝敗・名前・試合の動き（相手の記録でもある）は残る。
 
 ## 公開申請
 

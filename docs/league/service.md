@@ -114,8 +114,11 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | | 内容 |
 |---|---|
 | `POST /api/admin/issue` `{labels, groupName?, days?, noExpiry?}` | 一括発行 (最大 500 人)。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは名前で選び、なければ作る (省くと、公開申請のグループ) |
-| `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。コードそのものは含まない) |
-| `POST /api/admin/revoke` `{serial}` | コードを失効させる (そのセッションも、すぐに使えなくなる)。すでに失効済みなら 409 |
+| `GET /api/admin/status` | 状況 (確認待ちの件数・発行数・申請の受付・実行プログラムの最後の問い合わせ・今日の負荷・言語・データの使用量)。管理アプリのホームと定期確認に使う |
+| `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。プログラムが残っているか `hasProgram`。コードそのものは含まない) |
+| `GET /api/admin/codes/:serial` | 発行済みのコードを、もう一度見る (配ったコードをなくした人向け。秘密鍵と台帳から作り直す) |
+| `POST /api/admin/revoke` `{serial}` | コードを失効させる (そのセッションも、すぐに使えなくなる)。**その人のプログラムと、棋譜の中の Bot のログも消し、対戦とランキングから外す** (元に戻せない。成績・名前・試合の動きは残る)。消した数を `erasedPrograms` で返す。すでに失効済みなら 409 |
+| `GET /api/admin/export` | 台帳と申請の写し (バックアップ用。ニックネームが入る。受付キーのハッシュ・コードは入らない) |
 | `GET /api/admin/applications?state=` | 公開申請の一覧 (`pending` / `approved` / `rejected`。省くと全部)。受付キーは入らない |
 | `POST /api/admin/applications/:id/approve` `{nickname?}` | 承認する (公開申請のグループに発行する)。`nickname` で直して承認もできる。承認・却下済みなら 409 |
 | `POST /api/admin/applications/:id/reject` `{reason?}` | 却下する。理由は申請した人に見える |

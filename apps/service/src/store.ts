@@ -109,6 +109,43 @@ export class FileStore {
     return this.read<Submission>(this.file('submissions', entryId));
   }
 
+  hasSubmission(entryId: string): boolean {
+    return SAFE_ID.test(entryId) && fs.existsSync(this.file('submissions', entryId));
+  }
+
+  deleteSubmission(entryId: string): void {
+    if (SAFE_ID.test(entryId)) fs.rmSync(this.file('submissions', entryId), { force: true });
+  }
+
+  /**
+   * 棋譜を 1 つずつ読んで、change が true を返したものだけ書き直す。書き直した数を返す。
+   * 棋譜は、書かれた時刻 (mtime) で古いものを消すので、書き直しても、時刻は元のままにする (消える日が延びないように)
+   */
+  private rewritePairs(change: (p: StoredPair) => boolean): number {
+    const dir = path.join(this.dir, 'pairs');
+    let changed = 0;
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith('.json')) continue;
+      const file = path.join(dir, name);
+      const p = this.read<StoredPair>(file);
+      if (!p || !change(p)) continue;
+      const { atime, mtime } = fs.statSync(file);
+      this.write(file, p);
+      fs.utimesSync(file, atime, mtime);
+      changed += 1;
+    }
+    return changed;
+  }
+
+  /** 棋譜から、この参加者たちの Bot のログを消す (プログラムを消すとき。試合の動きと結果は、相手の記録でもあるので残す) */
+  removePairLogs(entryIds: ReadonlySet<string>): number {
+    return this.rewritePairs((p) => {
+      const ids = Object.keys(p.logs).filter((id) => entryIds.has(id));
+      for (const id of ids) delete p.logs[id];
+      return ids.length > 0;
+    });
+  }
+
   savePair(p: StoredPair): void {
     this.write(this.file('pairs', p.id), p);
   }
