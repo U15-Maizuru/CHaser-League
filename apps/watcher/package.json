@@ -7,7 +7,7 @@
   "main": "./src/cycle.ts",
   "types": "./src/cycle.ts",
   "scripts": {
-    "start": "node --env-file-if-exists=.env --import tsx src/index.ts",
+    "start": "node --use-env-proxy --env-file-if-exists=.env --import tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },

@@ -6,7 +6,7 @@
 //     変わったら通知を出す (通知には件数だけを入れる。ニックネームは外の人が自由に書いたものなので、通知には出さない)
 //   - 起動引数 --smoke: 設定を一時フォルダにして、画面が立ち上がるかだけ確かめて終了する (動作確認用)
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,6 +16,7 @@ import { AdminClient } from '@league/invite/client';
 import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage, type SavedFile } from '../shared/ipc.js';
 import { autoRestoreIfEmpty, BackupManager, ExpiryAlert, fetchBackupUnlessEmpty, RunnerAlert, ServerEmptyAgainError } from '@league/ops';
 import { createHandlers } from './handlers.js';
+import { proxyAwareFetch } from './netFetch.js';
 import { SettingsStore, type TokenCrypto } from './settings.js';
 import { PendingWatcher } from './watcher.js';
 
@@ -44,6 +45,12 @@ const crypto: TokenCrypto = {
   decrypt: (data) => safeStorage.decryptString(data),
 };
 
+/**
+ * サーバーとの通信。Chromium の通信の層 (net.fetch) を通すので、OS のプロキシ設定・PAC に従う
+ * (メインの fetch は Node のもので、プロキシ設定を使わない。学校などの、プロキシが要る環境でつながらなくなる)。
+ * app の ready の前には使えない (通信は、画面と見張りが動き出してからなので問題ない)
+ */
+const serverFetch = proxyAwareFetch((input, init) => net.fetch(input, init));
 let store: SettingsStore;
 let watcher: PendingWatcher;
 /** 実行プログラムが止まったことを、1 回だけ知らせる */
@@ -98,7 +105,7 @@ async function boot(): Promise<void> {
   watcher = new PendingWatcher({
     check: async () => {
       if (!store.configured) return null;
-      const adminClient = new AdminClient({ baseUrl: store.url, token: store.secret!, timeoutMs: 15_000 });
+      const adminClient = new AdminClient({ baseUrl: store.url, token: store.secret!, timeoutMs: 15_000, fetch: serverFetch });
       const status = await adminClient.status();
       void maintainBackups(adminClient, status.empty);
       agentAlert.update(status.agent, status.now); // 保守プログラムの報告が途絶えたことと、戻ったことを、1 回ずつ知らせる
@@ -122,6 +129,7 @@ async function boot(): Promise<void> {
 
   const handlers = createHandlers({
     store,
+    fetch: serverFetch,
     saveFile,
     onSettingsChanged: () => {
       runnerAlert.reset();
