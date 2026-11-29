@@ -231,6 +231,21 @@ export function PeopleList({
       setShown(null);
     });
 
+  /** 公開ランキングに出す・出さない (出さなくするときだけ、確かめる) */
+  const toggleHidden = async (r: PersonRow, p: ParticipantView) => {
+    if (
+      !p.hidden &&
+      !(await confirm({
+        title: `「${r.nickname}」を、公開ランキングに出さなくしますか？`,
+        message: `「${r.nickname}」を、公開ランキングで出さないようにします (公開では「${p.codename}」になります)。参加者どうしのランキングには、これまでどおりニックネームが出ます。`,
+        confirmLabel: '出さない',
+        level: 'warn',
+      }))
+    )
+      return;
+    await act(r, () => unwrap(bridge.setParticipantHidden(r.userId, !p.hidden)), p.hidden ? '公開ランキングに出せるようにしました' : '公開ランキングでは呼び名にしました');
+  };
+
   /** 対戦から外す・戻す (外すときだけ、確かめる) */
   const toggleExcluded = async (r: PersonRow, p: ParticipantView) => {
     if (!p.excluded && !(await confirm({ title: `「${r.nickname}」を、対戦から外しますか？`, message: `「${r.nickname}」を、対戦とランキングから外します。外している間は、提出し直しもできません。外しますか？`, confirmLabel: '外す', level: 'warn' }))) return;
@@ -247,7 +262,7 @@ export function PeopleList({
 
   /**
    * 1 人の対応 (行を開いた中)。目的ごとに 3 つに分け、それぞれ「いまの状態 → できること」の順に並べる。
-   * 名前: ニックネームの付け直し。招待コード: 状態・期限と、コードの再表示。プログラムと対戦: 対戦の状態と、対戦から外す
+   * 名前: ニックネームの付け直しと、公開ランキングでの名前。招待コード: 状態・期限と、コードの再表示。プログラムと対戦: 対戦の状態と、対戦から外す
    */
   const personPanel = (r: PersonRow) => {
     const p = r.participant;
@@ -279,6 +294,8 @@ export function PeopleList({
             <dl className="facts">
               <dt>ニックネーム</dt>
               <dd>{r.nickname}</dd>
+              <dt>公開での名前</dt>
+              <dd>{p ? `${p.publicName}${p.hidden ? ' (名前を出さない)' : p.showNickname ? '' : ' (本人の許可なし)'}` : '—'}</dd>
             </dl>
           )}
           {edit ? null : (
@@ -286,6 +303,11 @@ export function PeopleList({
               {c ? (
                 <button type="button" className="btn" disabled={busy === r.userId} onClick={() => setEditing({ userId: r.userId, value: r.nickname })}>
                   名前を直す
+                </button>
+              ) : null}
+              {p ? (
+                <button type="button" className={p.hidden ? 'btn' : 'btn btn--warn'} disabled={busy === r.userId} onClick={() => void toggleHidden(r, p)}>
+                  {p.hidden ? '公開ランキングに名前を出す' : '公開ランキングに名前を出さない'}
                 </button>
               ) : null}
             </div>
@@ -535,6 +557,12 @@ export function PeopleList({
                         </td>
                         <td>
                           {r.nickname}
+                          {p ? (
+                            <div className="muted small">
+                              公開: {p.publicName}
+                              {p.hidden ? ' (非表示中)' : ''}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="nowrap">{c ? c.groupName || groupNameOf(c.group) : '—'}</td>
                         <td className="nowrap">

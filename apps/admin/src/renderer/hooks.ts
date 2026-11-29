@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AdminStatus, Result } from '../shared/ipc';
+import type { AdminStatus, LeagueSettings, Result } from '../shared/ipc';
 import { bridge, errorText, unwrap } from './bridge';
 
 /**
@@ -36,6 +36,11 @@ export function useRemote<T>(load: () => Promise<Result<T>>, deps: readonly unkn
   }, [reload, intervalMs, ...deps]);
 
   return { value, setValue, error, setError, reload, loaded };
+}
+
+/** サーバーの、リーグの設定 (ランキングの公開・公開申請の受付) */
+export function useLeagueSettings(intervalMs?: number) {
+  return useRemote<LeagueSettings>(() => bridge.leagueSettings(), [], intervalMs);
 }
 
 /** サーバーの状態 (件数・実行プログラム・負荷・ディスク) */

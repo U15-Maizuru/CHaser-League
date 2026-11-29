@@ -14,10 +14,26 @@ import type {
   IssuedEntry,
   IssuedStatus,
   IssuedView,
+  LeagueSettings,
   ParticipantView,
+  TimedState,
 } from '@league/invite/client';
 
-export type { AdminStatus, ApplicationState, ApplicationView, BatchIssueOptions, CodeView, GroupView, IssueResult, IssuedEntry, IssuedStatus, IssuedView, ParticipantView };
+export type {
+  AdminStatus,
+  ApplicationState,
+  ApplicationView,
+  BatchIssueOptions,
+  CodeView,
+  GroupView,
+  IssueResult,
+  IssuedEntry,
+  IssuedStatus,
+  IssuedView,
+  LeagueSettings,
+  ParticipantView,
+  TimedState,
+};
 
 /** 操作の結果。IPC で例外を投げると、メッセージに余計な文字が付くので、成功か失敗かを値で返す */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
@@ -86,6 +102,14 @@ export interface AdminBridge {
   participants(): Promise<Result<ParticipantView[]>>;
   /** ニックネームを付け直す (検査に通ったものだけ) */
   renameParticipant(userId: string, nickname: string): Promise<Result<ParticipantView[]>>;
+  /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false) */
+  setParticipantHidden(userId: string, hidden: boolean): Promise<Result<ParticipantView[]>>;
+  /** サーバーの、リーグの設定 (ランキングの公開・公開申請の受付) */
+  leagueSettings(): Promise<Result<LeagueSettings>>;
+  /** ランキングを、ログインなしで見せる時間 (1〜720 時間)。0 で、すぐにやめる */
+  setPublicRanking(hours: number): Promise<Result<LeagueSettings>>;
+  /** 公開申請を受け付ける時間 (1〜720 時間)。0 で、すぐに閉じる */
+  setApplyOpen(hours: number): Promise<Result<LeagueSettings>>;
   /** 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない */
   setParticipantExcluded(userId: string, excluded: boolean): Promise<Result<ParticipantView[]>>;
   /** 発行したコードの一覧を、CSV (Excel 用の BOM つき) で保存する */
@@ -129,6 +153,10 @@ export const METHODS = [
   'participants',
   'renameParticipant',
   'setParticipantExcluded',
+  'setParticipantHidden',
+  'leagueSettings',
+  'setPublicRanking',
+  'setApplyOpen',
   'saveCsv',
   'checkNow',
   'getPending',

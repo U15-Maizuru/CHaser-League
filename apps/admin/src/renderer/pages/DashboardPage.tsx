@@ -1,7 +1,7 @@
-import type { AdminStatus } from '../../shared/ipc';
+import type { AdminStatus, LeagueSettings } from '../../shared/ipc';
 import { Banner, PageHead } from '../components/Card';
-import { useServerStatus } from '../hooks';
-import { bytesText } from '../format';
+import { useLeagueSettings, useServerStatus } from '../hooks';
+import { bytesText, dateTime } from '../format';
 import type { Dest } from '../nav';
 
 /** 試合の実行プログラムとの通信が、これ以上なければ、途絶えたとみなす (分)。管理アプリの通知と同じ値 */
@@ -44,11 +44,28 @@ function Stat({ label, value, sub, tone, onOpen }: { label: string; value: strin
 }
 
 /** 画面の上に出す、いま気をつけることの一覧 */
-function Alerts({ status, go }: { status: AdminStatus; go: (p: Dest) => void }) {
+function Alerts({ status, settings, go }: { status: AdminStatus; settings: LeagueSettings | null; go: (p: Dest) => void }) {
   const runner = runnerState(status);
+  /** 期限まで 1 日以内なら、あと何時間かの注意 (続けるなら、期限を延ばす) */
+  const soon = (until: number | null): string => {
+    if (until === null || until <= status.now || until - status.now > 24 * 3_600_000) return '';
+    return ` あと約 ${Math.ceil((until - status.now) / 3_600_000)} 時間で終わります。続けるなら、「サーバー」で期限を延ばしてください。`;
+  };
   return (
     <>
       {runner.tone === 'stale' ? <Banner tone="warn">試合の実行プログラム (試合をするマシン) との{runner.text}。試合が進んでいないかもしれません。</Banner> : null}
+      {settings?.publicRanking.active ? (
+        <Banner tone="warn">
+          ランキングを、招待コードなしで公開中です（{settings.publicRanking.until === null ? '' : `${dateTime(settings.publicRanking.until)} まで`}）
+          {soon(status.expires.publicRanking)}
+        </Banner>
+      ) : null}
+      {settings?.apply.active ? (
+        <Banner>
+          公開申請を受け付けています（{settings.apply.always || settings.apply.until === null ? '環境変数で、常に受け付け' : `${dateTime(settings.apply.until)} まで`}）
+          {soon(status.expires.apply)}
+        </Banner>
+      ) : null}
       {status.pendingCount > 0 ? (
         <Banner>
           確認待ちの申請が {status.pendingCount} 件あります{' '}
@@ -64,20 +81,21 @@ function Alerts({ status, go }: { status: AdminStatus; go: (p: Dest) => void }) 
 /** ホーム: いまのサーバーの状態と、気をつけることを、1 画面で見る */
 export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: Dest) => void }) {
   const status = useServerStatus(refreshKey, 30_000);
+  const settings = useLeagueSettings(30_000);
   const s = status.value;
   const runner = s ? runnerState(s) : null;
 
   return (
     <section>
       <PageHead title="ホーム">
-        <button type="button" className="btn" onClick={() => void status.reload()}>
+        <button type="button" className="btn" onClick={() => void Promise.all([status.reload(), settings.reload()])}>
           読み直す
         </button>
       </PageHead>
       {status.error ? <Banner tone="error">{status.error}</Banner> : null}
       {s ? (
         <>
-          <Alerts status={s} go={go} />
+          <Alerts status={s} settings={settings.value} go={go} />
           <div className="quick" aria-label="よく使う操作">
             <span className="muted small">よく使う操作:</span>
             <button type="button" className="btn" onClick={() => go('applications')}>

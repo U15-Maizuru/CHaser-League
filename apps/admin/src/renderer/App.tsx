@@ -7,13 +7,14 @@ import { CodeIssuePage, type CodeIssueTab } from './pages/CodeIssuePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { PeoplePage } from './pages/PeoplePage';
-import { ServerPage } from './pages/ServerPage';
+import { ServerPage, type ServerTab } from './pages/ServerPage';
 
 export function App() {
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [page, setPage] = useState<Page>('home');
   // 移った先の、メニューの中の区切り (指定がなければ、画面が自分で決める)
   const [issueTab, setIssueTab] = useState<CodeIssueTab | null>(null);
+  const [serverTab, setServerTab] = useState<ServerTab | null>(null);
   // 「グループ」から、そのグループの人の一覧へ行くときの、絞り込み先
   const [peopleGroup, setPeopleGroup] = useState<number | null>(null);
   // 確認待ちの件数 (メインが定期的に見に行く)。null: 取れない (設定がない・つながらない)
@@ -27,6 +28,7 @@ export function App() {
   /** 画面を移る。メニューの中の区切りを指す行き先 (申請の承認・接続) は、区切りも選ぶ */
   const go = useCallback((dest: Dest) => {
     setIssueTab(dest === 'applications' ? 'applications' : null);
+    setServerTab(dest === 'connection' ? 'connection' : null);
     setPage(dest === 'applications' ? 'issue' : dest === 'connection' ? 'server' : dest);
   }, []);
 
@@ -102,6 +104,8 @@ export function App() {
         {current === 'server' ? (
           <ServerPage
             settings={settings}
+            configured={configured}
+            initialTab={serverTab}
             onSaved={(s) => {
               setSettings(s);
               go('home');

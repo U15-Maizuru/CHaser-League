@@ -44,6 +44,12 @@ function serialList(v: unknown, max: number): number[] {
   return v as number[];
 }
 
+/** 時間を決めて有効にする時間 (0〜720 の整数) を確かめる */
+function hoursOf(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 720) throw new Error('時間は、0〜720 の整数で入れてください');
+  return v;
+}
+
 /** ファイル名に付ける日付 (日本時間の YYYYMMDD) */
 function stamp(now: number): string {
   return new Date(now + 9 * 3_600_000).toISOString().slice(0, 10).replace(/-/g, '');
@@ -188,6 +194,18 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         if (typeof excluded !== 'boolean') throw new Error('対戦から外すかどうかの指定が正しくありません');
         return await client().setParticipantExcluded(str(userId, '参加者'), excluded);
       }),
+
+    setParticipantHidden: (userId, hidden) =>
+      wrap(async () => {
+        if (typeof hidden !== 'boolean') throw new Error('非表示にするかどうかの指定が正しくありません');
+        return await client().setParticipantHidden(str(userId, '参加者'), hidden);
+      }),
+
+    leagueSettings: () => wrap(() => client().leagueSettings()),
+
+    setPublicRanking: (hours) => wrap(async () => client().setLeagueSettings({ publicRankingHours: hoursOf(hours) })),
+
+    setApplyOpen: (hours) => wrap(async () => client().setLeagueSettings({ applyHours: hoursOf(hours) })),
 
     saveCsv: (entries) =>
       wrap(async () => {

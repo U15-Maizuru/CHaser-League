@@ -13,7 +13,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AdminClient } from '@league/invite/client';
 import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage, type SavedFile } from '../shared/ipc.js';
-import { RunnerAlert } from './alerts.js';
+import { ExpiryAlert, RunnerAlert } from './alerts.js';
 import { createHandlers } from './handlers.js';
 import { SettingsStore, type TokenCrypto } from './settings.js';
 import { PendingWatcher } from './watcher.js';
@@ -45,6 +45,8 @@ let store: SettingsStore;
 let watcher: PendingWatcher;
 /** 実行プログラムが止まったことを、1 回だけ知らせる */
 let runnerAlert: RunnerAlert;
+/** ランキングの公開・公開申請の受付が、期限の 1 日前になったことを、1 回だけ知らせる */
+let expiryAlert: ExpiryAlert;
 
 // 二重に起動すると、同じ設定ファイルを取り合う。2つ目は、開いているウィンドウを前に出すだけにする
 if (!SMOKE && !app.requestSingleInstanceLock()) {
@@ -70,11 +72,21 @@ async function boot(): Promise<void> {
     },
   });
 
+  expiryAlert = new ExpiryAlert({
+    onSoon: (key, hours) => {
+      if (store.poll.notify) {
+        const what = key === 'publicRanking' ? 'ランキングの公開' : '公開申請の受付';
+        notify(`${what}が、あと約 ${hours} 時間で終わります。続けるなら、「サーバー」で期限を延ばしてください`, () => showWindow('home'));
+      }
+    },
+  });
+
   watcher = new PendingWatcher({
     check: async () => {
       if (!store.configured) return null;
       const status = await new AdminClient({ baseUrl: store.url, token: store.secret!, timeoutMs: 15_000 }).status();
       runnerAlert.update(status.runner, status.now); // 実行プログラムの止まったことと、戻ったことを、1 回ずつ知らせる
+      expiryAlert.update(status.expires, status.now); // 公開と受付の期限の 1 日前を、1 回ずつ知らせる
       return status.pendingCount;
     },
     onCount: (count) => {
@@ -96,6 +108,7 @@ async function boot(): Promise<void> {
     saveFile,
     onSettingsChanged: () => {
       runnerAlert.reset();
+      expiryAlert.reset();
       watcher.start(store.poll.minutes, store.poll.notify);
     },
     checkNow: () => watcher.checkNow(),
@@ -283,7 +296,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   /** 画面の中の区切り (SubTabs の下線のタブ) と、どちらにするかの切り替え (.seg) */
   const TAB = '.tabs__item, .seg__item';
   // [メニュー, 区切り] の順。区切りがないものは、メニューだけ
-  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者'], ['グループ'], ['サーバー', '接続']];
+  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者'], ['グループ'], ['サーバー', '公開と受付'], ['サーバー', '接続']];
   for (const [i, [label, sub]] of shotsList.entries()) {
     let clicked = await click('.nav__item', label);
     if (clicked && sub) {

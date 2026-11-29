@@ -224,6 +224,27 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(5);
   });
 
+  it('公開と受付: 時間 (0〜720 の整数) だけをサーバーに送る。公開で名前を出さない: 真偽の値だけを送る', async () => {
+    const st = { always: false, until: null, active: false };
+    const t = setup({ respond: () => ({ json: { ok: true, publicRanking: st, apply: st, participants: [] } }) });
+    expect(await t.handlers.leagueSettings()).toEqual({ ok: true, value: { publicRanking: st, apply: st } });
+    await t.handlers.setPublicRanking(24);
+    await t.handlers.setApplyOpen(0);
+    await t.handlers.setParticipantHidden('u1', true);
+    expect(t.calls.map((c) => [c.method, c.url.replace('https://league.example/api/admin', ''), c.body ?? null])).toEqual([
+      ['GET', '/settings', null],
+      ['POST', '/settings', { publicRankingHours: 24 }],
+      ['POST', '/settings', { applyHours: 0 }],
+      ['POST', '/participants/u1/hidden', { hidden: true }],
+    ]);
+    for (const bad of [-1, 721, 1.5, '3']) {
+      expect(await t.handlers.setPublicRanking(bad as never)).toMatchObject({ ok: false });
+      expect(await t.handlers.setApplyOpen(bad as never)).toMatchObject({ ok: false });
+    }
+    expect(await t.handlers.setParticipantHidden('u1', 'x' as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(4);
+  });
+
   it('画面から来た値の型を確かめる (サーバーには送らない)', async () => {
     const t = setup();
     expect(await t.handlers.applications('x' as never)).toMatchObject({ ok: false });
