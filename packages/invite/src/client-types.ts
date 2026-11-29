@@ -127,6 +127,8 @@ export interface AdminStatus {
   };
   /** 提出を受け付けている言語 */
   languages: string[];
+  /** 試合を一時停止しているか */
+  paused: boolean;
   /** 時間を決めて始めた、ランキングの公開と公開申請の受付の期限 (ms)。始めていないもの・環境変数で常時のものは null (期限の 1 日前の通知に使う) */
   expires: { publicRanking: number | null; apply: number | null };
 }
@@ -143,6 +145,14 @@ export interface TimedState {
 
 /** 管理者が決められる、リーグの設定 */
 export interface LeagueSettings {
+  /** ログインも提出もない人を、対戦から外すまでの日数 */
+  activeWithinDays: number;
+  /** 管理アプリで決める前の値 (環境変数 LEAGUE_ACTIVE_DAYS か既定) */
+  defaultActiveWithinDays: number;
+  /** 試合を一時停止しているか (実行プログラムに、新しい試合を渡さない) */
+  paused: boolean;
+  /** リーグの画面の上に出しているお知らせ。出していなければ null (until: 期限 ms、null は消すまで) */
+  notice: { text: string; until: number | null } | null;
   /** ランキングを、ログインなしで見せるか */
   publicRanking: TimedState;
   /** 公開申請 (見知らぬ人が、ニックネーム案を出して、招待コードを申し込む) の受付 */
@@ -151,6 +161,10 @@ export interface LeagueSettings {
 
 /** リーグの設定を変えるときの指定 (渡したものだけ変える) */
 export interface LeagueSettingsInput {
+  /** 対戦から外すまでの日数 (1〜3650) */
+  activeWithinDays?: number;
+  /** 試合の一時停止 (true) / 再開 (false) */
+  paused?: boolean;
   /** ランキングを、ログインなしで見せる時間 (1〜720 時間。0 で、すぐにやめる) */
   publicRankingHours?: number;
   /** 公開申請を受け付ける時間 (1〜720 時間。0 で、すぐに閉じる) */

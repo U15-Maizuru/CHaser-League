@@ -111,7 +111,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 
 export const api = {
   /** ログイン不要。公開申請を受け付けているか */
-  info: () => call<{ publicRanking: boolean; applyOpen: boolean }>('GET', '/api/league/info'),
+  info: () => call<{ publicRanking: boolean; applyOpen: boolean; notice: string | null }>('GET', '/api/league/info'),
   /** website: 人には見えない罠の項目の値 (人はいつも空。ボットが埋めると、サーバーは受け付けた振りをして何も保存しない) */
   apply: (nickname: string, website: string) => call<{ receiptKey: string }>('POST', '/api/league/apply', { nickname, website }),
   applyStatus: (receiptKey: string) => call<ApplyStatus>('POST', '/api/league/apply/status', { receiptKey }),

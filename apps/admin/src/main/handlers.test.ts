@@ -227,7 +227,7 @@ describe('操作', () => {
   it('公開と受付: 時間 (0〜720 の整数) だけをサーバーに送る。公開で名前を出さない: 真偽の値だけを送る', async () => {
     const st = { always: false, until: null, active: false };
     const t = setup({ respond: () => ({ json: { ok: true, publicRanking: st, apply: st, participants: [] } }) });
-    expect(await t.handlers.leagueSettings()).toEqual({ ok: true, value: { publicRanking: st, apply: st } });
+    expect(await t.handlers.leagueSettings()).toMatchObject({ ok: true, value: { publicRanking: st, apply: st } });
     await t.handlers.setPublicRanking(24);
     await t.handlers.setApplyOpen(0);
     await t.handlers.setParticipantHidden('u1', true);
@@ -242,6 +242,25 @@ describe('操作', () => {
       expect(await t.handlers.setApplyOpen(bad as never)).toMatchObject({ ok: false });
     }
     expect(await t.handlers.setParticipantHidden('u1', 'x' as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(4);
+  });
+
+  it('運営の操作: 対戦から外すまでの日数・一時停止・お知らせ。型の違うものは、サーバーに送らない', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, paused: true } }) });
+    expect(await t.handlers.saveLeagueSettings(60)).toMatchObject({ ok: true, value: { paused: true } });
+    await t.handlers.setPaused(true);
+    await t.handlers.setNotice('メンテナンスをします', 3);
+    await t.handlers.setNotice('');
+    expect(t.calls.map((c) => [c.url.replace('https://league.example/api/admin', ''), c.body])).toEqual([
+      ['/settings', { activeWithinDays: 60 }],
+      ['/settings', { paused: true }],
+      ['/notice', { text: 'メンテナンスをします', hours: 3 }],
+      ['/notice', { text: '' }],
+    ]);
+    expect(await t.handlers.saveLeagueSettings(1.5)).toMatchObject({ ok: false });
+    expect(await t.handlers.setPaused('x' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setNotice(5 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setNotice('a', 1.5)).toMatchObject({ ok: false });
     expect(t.calls).toHaveLength(4);
   });
 

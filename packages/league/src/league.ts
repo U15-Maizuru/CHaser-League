@@ -136,6 +136,12 @@ export class League {
     }
   }
 
+  /** 対戦から外すまでの日数を変える (管理者の操作) */
+  setActiveWithinDays(days: number): void {
+    if (!Number.isInteger(days) || days < 1) throw new Error('activeWithinDays は 1 以上の整数にしてください');
+    this.config.activeWithinDays = days;
+  }
+
   /** 表示名を変える (管理者の操作。ニックネームの付け直し) */
   renameEntry(id: EntryId, name: string): void {
     const e = this.entries.get(id);

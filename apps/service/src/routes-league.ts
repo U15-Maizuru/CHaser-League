@@ -58,9 +58,9 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     message: { ok: false, error: '確かめる回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
   });
 
-  // ログインしていなくても使える: 画面が、申請の案内・公開ランキングの入口を出すか決めるため
+  // ログインしていなくても使える: 画面が、申請の案内・公開ランキングの入口・お知らせを出すため
   router.get('/info', (_req, res) => {
-    res.json({ ok: true, publicRanking: service.publicRanking.active, applyOpen: apply.open });
+    res.json({ ok: true, publicRanking: service.publicRanking.active, applyOpen: apply.open, notice: service.operations.noticeNow()?.text ?? null });
   });
 
   router.post(

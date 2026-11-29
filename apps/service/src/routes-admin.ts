@@ -5,7 +5,7 @@ import express, { type Router } from 'express';
 import type { AdminStatus, LeagueSettings } from '@league/invite';
 import type { ApplyService } from './apply.js';
 import type { CodeAdmin } from './codes.js';
-import type { LeagueService } from './core.js';
+import { ACTIVE_DAYS_MAX, type LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
 import type { ParticipantAdmin } from './participants.js';
 import { TimedSwitch, type TimedState } from './runtime-settings.js';
@@ -48,6 +48,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },
       load: st.load,
       languages: st.languages,
+      paused: st.paused,
       expires: { publicRanking: expiry(service.publicRanking.state()), apply: expiry(apply.openState()) },
     };
     res.json({ ok: true, ...status });
@@ -63,8 +64,15 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
-  // リーグの設定 (ランキングの公開・公開申請の受付)。変えた値は保存されて、再起動しても残る
-  const leagueSettings = (): LeagueSettings => ({ publicRanking: service.publicRanking.state(), apply: apply.openState() });
+  // リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・公開申請の受付)。変えた値は保存されて、再起動しても残る
+  const leagueSettings = (): LeagueSettings => ({
+    activeWithinDays: service.league.config.activeWithinDays,
+    defaultActiveWithinDays: service.defaultActiveWithinDays,
+    paused: service.operations.isPaused(),
+    notice: service.operations.noticeNow(),
+    publicRanking: service.publicRanking.state(),
+    apply: apply.openState(),
+  });
   router.get('/settings', (_req, res) => {
     res.json({ ok: true, ...leagueSettings() });
   });
@@ -74,12 +82,30 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     requireJson,
     handle((req, res) => {
       // 渡された設定だけ変える。どれかが正しくなければ、何も変えない (先に全部確かめる)
-      const body = (req.body ?? {}) as { publicRankingHours?: unknown; applyHours?: unknown };
-      if (body.publicRankingHours === undefined && body.applyHours === undefined) throw new UserError('変える設定がありません');
-      const publicHours = body.publicRankingHours === undefined ? undefined : TimedSwitch.checkHours(body.publicRankingHours, 'ランキングを公開する');
-      if (body.applyHours !== undefined) TimedSwitch.checkHours(body.applyHours, '申請を受け付ける');
+      const body = (req.body ?? {}) as { activeWithinDays?: unknown; paused?: unknown; publicRankingHours?: unknown; applyHours?: unknown };
+      const { activeWithinDays: days, paused, publicRankingHours, applyHours } = body;
+      if (days === undefined && paused === undefined && publicRankingHours === undefined && applyHours === undefined) throw new UserError('変える設定がありません');
+      if (paused !== undefined && typeof paused !== 'boolean') throw new UserError('一時停止するかどうかの指定が正しくありません');
+      if (days !== undefined && (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > ACTIVE_DAYS_MAX)) {
+        throw new UserError(`対戦から外すまでの日数は、1〜${ACTIVE_DAYS_MAX} の整数にしてください`);
+      }
+      const publicHours = publicRankingHours === undefined ? undefined : TimedSwitch.checkHours(publicRankingHours, 'ランキングを公開する');
+      if (applyHours !== undefined) TimedSwitch.checkHours(applyHours, '申請を受け付ける');
+      if (days !== undefined) service.setActiveWithinDays(days);
+      if (paused !== undefined) service.operations.setPaused(paused);
       if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
-      if (body.applyHours !== undefined) apply.setOpenHours(body.applyHours);
+      if (applyHours !== undefined) apply.setOpenHours(applyHours);
+      res.json({ ok: true, ...leagueSettings() });
+    }),
+  );
+
+  // リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (省略は、消すまで)
+  router.post(
+    '/notice',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { text?: unknown; hours?: unknown };
+      service.operations.setNotice(body.text, body.hours);
       res.json({ ok: true, ...leagueSettings() });
     }),
   );

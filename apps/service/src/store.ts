@@ -81,6 +81,18 @@ export interface StoredSettings {
   publicRankingUntil?: number;
   /** 公開申請を受け付ける期限 (ms) */
   applyOpenUntil?: number;
+  /** 試合を一時停止している */
+  paused?: true;
+  /** リーグの画面の上に出すお知らせ */
+  notice?: Notice;
+  /** 対戦から外すまでの日数 (環境変数 LEAGUE_ACTIVE_DAYS の代わりに使う) */
+  activeWithinDays?: number;
+}
+
+export interface Notice {
+  text: string;
+  /** 表示の期限 (ms)。null は、消すまで */
+  until: number | null;
 }
 
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;

@@ -203,6 +203,24 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     leagueSettings: () => wrap(() => client().leagueSettings()),
 
+    saveLeagueSettings: (activeWithinDays) =>
+      wrap(async () => {
+        if (typeof activeWithinDays !== 'number' || !Number.isInteger(activeWithinDays)) throw new Error('日数は、整数で入れてください');
+        return await client().setLeagueSettings({ activeWithinDays });
+      }),
+
+    setPaused: (paused) =>
+      wrap(async () => {
+        if (typeof paused !== 'boolean') throw new Error('一時停止するかどうかの指定が正しくありません');
+        return await client().setLeagueSettings({ paused });
+      }),
+
+    setNotice: (text, hours) =>
+      wrap(async () => {
+        if (hours !== undefined && (typeof hours !== 'number' || !Number.isInteger(hours))) throw new Error('時間は、整数で入れてください');
+        return await client().setNotice(str(text, 'お知らせ'), hours);
+      }),
+
     setPublicRanking: (hours) => wrap(async () => client().setLeagueSettings({ publicRankingHours: hoursOf(hours) })),
 
     setApplyOpen: (hours) => wrap(async () => client().setLeagueSettings({ applyHours: hoursOf(hours) })),

@@ -11,8 +11,11 @@ import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
 import { Profiles } from './profiles.js';
 import { RunnerQueue } from './runner-queue.js';
-import { TimedSwitch } from './runtime-settings.js';
+import { Operations, TimedSwitch } from './runtime-settings.js';
 import type { FileStore, Submission } from './store.js';
+
+/** 対戦から外すまでの日数の上限 */
+export const ACTIVE_DAYS_MAX = 3650;
 
 /** 提出の間隔と、1日の回数の上限 (1人あたり) */
 const SUBMIT_INTERVAL_MS = 30_000;
@@ -36,6 +39,10 @@ export class LeagueService {
   readonly profiles: Profiles;
   /** ランキングを、ログインなしで見せる (管理アプリで決めた期限まで) */
   readonly publicRanking: TimedSwitch;
+  /** 試合の一時停止と、リーグの画面の上に出すお知らせ (管理アプリ) */
+  readonly operations: Operations;
+  /** 対戦から外すまでの日数の、環境変数 (か既定) の値。管理アプリで決める前の値 */
+  readonly defaultActiveWithinDays: number;
   private readonly runner: RunnerQueue;
   private submits = new Map<string, number[]>();
   private usage = 0;
@@ -50,7 +57,12 @@ export class LeagueService {
     this.league = snapshot ? League.fromJSON(snapshot, config.league) : new League(config.league);
     this.profiles = new Profiles(store);
     this.publicRanking = new TimedSwitch(store, 'publicRankingUntil', now, false, 'ランキングの公開');
-    this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save() });
+    this.operations = new Operations(store, now);
+    this.defaultActiveWithinDays = this.league.config.activeWithinDays;
+    // 管理アプリで決めた日数は、環境変数より優先する
+    const savedDays = store.loadSettings().activeWithinDays;
+    if (savedDays !== undefined) this.league.setActiveWithinDays(savedDays);
+    this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save(), isPaused: () => this.operations.isPaused() });
   }
 
   /** リーグの状態を保存する (管理者の操作で、名前や状態を変えたあとにも呼ぶ) */
@@ -236,6 +248,16 @@ export class LeagueService {
     return { ...p, logs: own };
   }
 
+  /** 対戦から外すまでの日数を変える (1〜3650)。保存されて、再起動しても残る */
+  setActiveWithinDays(days: unknown): void {
+    if (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > ACTIVE_DAYS_MAX) {
+      throw new UserError(`対戦から外すまでの日数は、1〜${ACTIVE_DAYS_MAX} の整数にしてください`);
+    }
+    this.league.setActiveWithinDays(days);
+    this.store.saveSettings({ ...this.store.loadSettings(), activeWithinDays: days });
+    console.log(`[league] 管理アプリで、対戦から外すまでの日数を ${days} 日にしました`);
+  }
+
   /** 状況: 対戦の負荷・実行プログラム・ディスクの使用量 */
   status() {
     const now = this.now();
@@ -249,6 +271,7 @@ export class LeagueService {
       diskBytes: this.usage,
       load: this.league.loadStatus(now),
       ...this.runner.state(),
+      paused: this.operations.isPaused(),
       languages: this.config.languages,
     };
   }

@@ -106,6 +106,12 @@ export interface AdminBridge {
   setParticipantHidden(userId: string, hidden: boolean): Promise<Result<ParticipantView[]>>;
   /** サーバーの、リーグの設定 (ランキングの公開・公開申請の受付) */
   leagueSettings(): Promise<Result<LeagueSettings>>;
+  /** 対戦から外すまでの日数 (1〜3650) を変える */
+  saveLeagueSettings(activeWithinDays: number): Promise<Result<LeagueSettings>>;
+  /** 試合を一時停止する (true) / 再開する (false)。一時停止中は、実行プログラムに新しい試合を渡さない */
+  setPaused(paused: boolean): Promise<Result<LeagueSettings>>;
+  /** リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (1〜720)。省略は、消すまで */
+  setNotice(text: string, hours?: number): Promise<Result<LeagueSettings>>;
   /** ランキングを、ログインなしで見せる時間 (1〜720 時間)。0 で、すぐにやめる */
   setPublicRanking(hours: number): Promise<Result<LeagueSettings>>;
   /** 公開申請を受け付ける時間 (1〜720 時間)。0 で、すぐに閉じる */
@@ -155,6 +161,9 @@ export const METHODS = [
   'setParticipantExcluded',
   'setParticipantHidden',
   'leagueSettings',
+  'saveLeagueSettings',
+  'setPaused',
+  'setNotice',
   'setPublicRanking',
   'setApplyOpen',
   'saveCsv',

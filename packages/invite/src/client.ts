@@ -184,16 +184,22 @@ export class AdminClient {
     return (await this.call<{ entries: IssuedEntry[] }>('POST', '/codes/extend', options)).entries;
   }
 
-  /** リーグの設定 (ランキングの公開・公開申請の受付) */
+  /** リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・公開申請の受付) */
   async leagueSettings(): Promise<LeagueSettings> {
-    const r = await this.call<LeagueSettings>('GET', '/settings');
-    return { publicRanking: r.publicRanking, apply: r.apply };
+    const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('GET', '/settings');
+    return rest;
   }
 
   /** リーグの設定を変える (渡したものだけ)。どれかが正しくなければ、何も変えない */
   async setLeagueSettings(input: LeagueSettingsInput): Promise<LeagueSettings> {
-    const r = await this.call<LeagueSettings>('POST', '/settings', input);
-    return { publicRanking: r.publicRanking, apply: r.apply };
+    const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('POST', '/settings', input);
+    return rest;
+  }
+
+  /** リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (1〜720)。省略は、消すまで */
+  async setNotice(text: string, hours?: number): Promise<LeagueSettings> {
+    const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('POST', '/notice', { text, ...(hours !== undefined ? { hours } : {}) });
+    return rest;
   }
 
   /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false)。一覧を返す */

@@ -44,6 +44,8 @@ export function App() {
   const [applyOpen, setApplyOpen] = useState(false);
   // ランキングを、ログインしていない人にも見せているか (管理アプリで、期限つきで公開しているとき)
   const [publicRanking, setPublicRanking] = useState(false);
+  // 管理者のお知らせ (「メンテナンス中」など)。画面の上に出す
+  const [notice, setNotice] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -56,14 +58,26 @@ export function App() {
   }, []);
 
   useEffect(() => void reload(), [reload]);
+  // 公開の設定・受付・お知らせは、管理者が途中で切り替えるので、ときどき読み直す (画面が見えているときだけ)
   useEffect(() => {
-    api
-      .info()
-      .then((r) => {
-        setApplyOpen(r.applyOpen);
-        setPublicRanking(r.publicRanking);
-      })
-      .catch(() => undefined); // わからなければ、申請の入口を出さない
+    const load = () => {
+      if (document.visibilityState === 'hidden') return;
+      api
+        .info()
+        .then((r) => {
+          setApplyOpen(r.applyOpen);
+          setPublicRanking(r.publicRanking);
+          setNotice(r.notice);
+        })
+        .catch(() => undefined); // わからなければ、申請の入口などを出さない
+    };
+    load();
+    const timer = setInterval(load, 60_000);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', load);
+    };
   }, []);
   // 画面が変わるたびに、タブの名前を付け替える (ログインの確認中は、前の名前のまま)
   const { pathname } = useLocation();
@@ -122,6 +136,11 @@ export function App() {
         </button>
       </nav>
       <main className="main">
+        {notice ? (
+          <p className="league-notice" role="status">
+            {notice}
+          </p>
+        ) : null}
         {error ? (
           <div className="page">
             <div className="page__scroll">

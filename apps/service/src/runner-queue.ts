@@ -35,6 +35,8 @@ export interface RunnerQueueDeps {
   now: () => number;
   /** リーグの状態を保存する */
   save: () => void;
+  /** 試合を一時停止しているか (管理アプリ)。止めている間は、新しい試合を渡さない */
+  isPaused: () => boolean;
 }
 
 export class RunnerQueue {
@@ -78,6 +80,7 @@ export class RunnerQueue {
     this.lastClaim = { at: now, runnerId };
     // 実行プログラムは1台を想定し、同時に渡す試合は1つだけにする (負荷の見積もりも、その前提)
     if (this.inFlight) return { job: null, retryAfterMs: 30_000, reason: 'busy' };
+    if (this.d.isPaused()) return { job: null, retryAfterMs: 60_000, reason: 'paused' };
 
     for (;;) {
       const r = this.d.league.plan(now);

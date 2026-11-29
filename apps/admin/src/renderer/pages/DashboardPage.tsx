@@ -54,6 +54,7 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
   return (
     <>
       {runner.tone === 'stale' ? <Banner tone="warn">試合の実行プログラム (試合をするマシン) との{runner.text}。試合が進んでいないかもしれません。</Banner> : null}
+      {status.paused ? <Banner tone="warn">試合を一時停止しています。実行プログラムには、新しい試合を渡していません（「サーバー」→「試合」で再開）。</Banner> : null}
       {settings?.publicRanking.active ? (
         <Banner tone="warn">
           ランキングを、招待コードなしで公開中です（{settings.publicRanking.until === null ? '' : `${dateTime(settings.publicRanking.until)} まで`}）
@@ -66,6 +67,7 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
           {soon(status.expires.apply)}
         </Banner>
       ) : null}
+      {settings?.notice ? <Banner>画面にお知らせを出しています: {settings.notice.text}</Banner> : null}
       {status.pendingCount > 0 ? (
         <Banner>
           確認待ちの申請が {status.pendingCount} 件あります{' '}

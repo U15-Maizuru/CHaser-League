@@ -68,6 +68,10 @@ describe('参加者', () => {
     expect(league.plan(NOW + 89 * DAY_MS)).toMatchObject({ kind: 'pair' });
     expect(league.plan(NOW + 91 * DAY_MS)).toMatchObject({ kind: 'idle', reason: 'no-entries' });
     expect(() => new League({ activeWithinDays: 0 })).toThrow();
+    // あとから変えられる (管理者の操作)
+    league.setActiveWithinDays(100);
+    expect(league.plan(NOW + 91 * DAY_MS)).toMatchObject({ kind: 'pair' });
+    expect(() => league.setActiveWithinDays(0)).toThrow();
   });
 
   it('管理者の操作: 名前を付け直せる。停止を解くと、対戦に戻り、連続の失敗も数え直す', () => {
