@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Router } from 'express';
 import type { AdminStatus, LeagueSettings } from '@league/invite';
+import type { AgentState } from './agent-state.js';
 import type { ApplyService } from './apply.js';
 import { createBackup, parseBackup, restoreBackup, summarize } from './backup.js';
 import type { CodeAdmin } from './codes.js';
@@ -27,6 +28,8 @@ export interface AdminRouteDeps {
   ledger: ServerLedger;
   participants: ParticipantAdmin;
   token: string;
+  /** 保守プログラムからの報告 (メモリ) */
+  agent: AgentState;
   /** 完全バックアップの取得・復元に使う、データの置き場 */
   dataDir: string;
   now: () => number;
@@ -90,6 +93,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       issuedCount: codes.issuedCount(),
       applyOpen: apply.open,
       runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },
+      agent: { lastSeenAt: deps.agent.lastSeenAt(), agentId: deps.agent.agentId() },
       load: st.load,
       languages: st.languages,
       paused: st.paused,
@@ -146,6 +150,42 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
       if (applyHours !== undefined) apply.setOpenHours(applyHours);
       res.json({ ok: true, ...leagueSettings() });
+    }),
+  );
+
+  // 保守プログラム (常設の PC) からの報告 (定期的に届く)。返事に、「このバックアップで戻して」の依頼が入る
+  router.post(
+    '/agent/report',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...deps.agent.report(req.body) });
+    }),
+  );
+
+  // 管理アプリが見る、保守プログラムの状態 (バックアップの一覧・知らせ)。まだ報告がなければ null
+  router.get('/agent', (_req, res) => {
+    res.json({ ok: true, agent: deps.agent.current() });
+  });
+
+  // 保守プログラムの置き場のバックアップで、戻してほしいと頼む。保守プログラムが、次の報告のときに受け取って、戻す
+  router.post(
+    '/agent/restore-request',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, request: deps.agent.requestRestore((req.body as { name?: unknown } | undefined)?.name) });
+    }),
+  );
+
+  // 保守プログラムの設定。管理アプリから決めて、保守プログラムが読んで従う。まだ決めていなければ null
+  router.get('/watch', (_req, res) => {
+    res.json({ ok: true, watch: service.operations.watch() });
+  });
+
+  router.post(
+    '/watch',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, watch: service.operations.setWatch(req.body) });
     }),
   );
 

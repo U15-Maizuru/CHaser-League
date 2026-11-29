@@ -13,6 +13,7 @@ import express from 'express';
 import helmet from 'helmet';
 import type { Server } from 'socket.io';
 import { attachGameServer, listen, type Catalog, type GameServer } from '@blockly-chaser/server';
+import { AgentState } from './agent-state.js';
 import { ApplyService } from './apply.js';
 import { CodeAdmin } from './codes.js';
 import type { ServiceConfig } from './config.js';
@@ -81,6 +82,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
         ledger,
         participants,
         token: config.adminToken,
+        agent: new AgentState(now),
         dataDir: config.dataDir,
         now,
         ...(options.onRestored ? { onRestored: options.onRestored } : {}),

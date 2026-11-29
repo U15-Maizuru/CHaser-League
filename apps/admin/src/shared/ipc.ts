@@ -5,6 +5,7 @@
 
 import type {
   AdminStatus,
+  AgentView,
   ApplicationState,
   ApplicationView,
   BackupSummary,
@@ -20,11 +21,13 @@ import type {
   RankingRowView,
   RankingView,
   TimedState,
+  WatchSettings,
 } from '@league/invite/client';
 import type { BackupFileInfo } from '@league/ops';
 
 export type {
   AdminStatus,
+  AgentView,
   ApplicationState,
   ApplicationView,
   BackupFileInfo,
@@ -41,6 +44,7 @@ export type {
   RankingRowView,
   RankingView,
   TimedState,
+  WatchSettings,
 };
 
 /** 操作の結果。IPC で例外を投げると、メッセージに余計な文字が付くので、成功か失敗かを値で返す */
@@ -176,6 +180,13 @@ export interface AdminBridge {
   previewRestore(name: string): Promise<Result<RestorePreview>>;
   /** 復元する: いまの状態を、先にもう 1 度 PC にバックアップしてから、サーバーをバックアップの状態に置き換える。サーバーは、戻したデータを読み直す */
   restoreBackup(name: string): Promise<Result<RestorePreview>>;
+  /** 保守プログラム (常設の PC) の状態: 最後の報告・バックアップの一覧・知らせ。まだ報告がなければ null */
+  agentView(): Promise<Result<AgentView | null>>;
+  /** 保守プログラムの置き場のバックアップで、戻してほしいと頼む (保守プログラムが、次の報告のときに受け取って戻す) */
+  requestAgentRestore(name: string): Promise<Result<AgentView | null>>;
+  /** 保守プログラムの設定 (バックアップの間隔・個数・自動で戻すか)。まだ決めていなければ null */
+  watchSettings(): Promise<Result<WatchSettings | null>>;
+  setWatchSettings(input: WatchSettings): Promise<Result<WatchSettings>>;
   /** 今すぐ、確認待ちの件数を見に行く */
   checkNow(): Promise<void>;
   /**
@@ -234,6 +245,10 @@ export const METHODS = [
   'openBackupDir',
   'previewRestore',
   'restoreBackup',
+  'agentView',
+  'requestAgentRestore',
+  'watchSettings',
+  'setWatchSettings',
   'checkNow',
   'getPending',
 ] as const satisfies readonly (keyof AdminBridge)[];

@@ -48,6 +48,8 @@ let store: SettingsStore;
 let watcher: PendingWatcher;
 /** 実行プログラムが止まったことを、1 回だけ知らせる */
 let runnerAlert: RunnerAlert;
+/** 保守プログラム (常設の PC) からの報告が途絶えたときの知らせ。実行プログラムと同じ決まり (一度も通信がなければ、知らせない) */
+let agentAlert: RunnerAlert;
 /** ランキングの公開・公開申請の受付が、期限の 1 日前になったことを、1 回だけ知らせる */
 let expiryAlert: ExpiryAlert;
 
@@ -75,6 +77,15 @@ async function boot(): Promise<void> {
     },
   });
 
+  agentAlert = new RunnerAlert({
+    onStale: (minutes) => {
+      if (store.poll.notify) notify(`保守プログラム (常設の PC) からの報告が、${minutes} 分前から途絶えています。バックアップと自動復元が止まっているかもしれません`, () => showWindow('home'));
+    },
+    onRecovered: () => {
+      if (store.poll.notify) notify('保守プログラムからの報告が戻りました');
+    },
+  });
+
   expiryAlert = new ExpiryAlert({
     onSoon: (key, hours) => {
       if (store.poll.notify) {
@@ -90,6 +101,7 @@ async function boot(): Promise<void> {
       const adminClient = new AdminClient({ baseUrl: store.url, token: store.secret!, timeoutMs: 15_000 });
       const status = await adminClient.status();
       void maintainBackups(adminClient, status.empty);
+      agentAlert.update(status.agent, status.now); // 保守プログラムの報告が途絶えたことと、戻ったことを、1 回ずつ知らせる
       runnerAlert.update(status.runner, status.now); // 実行プログラムの止まったことと、戻ったことを、1 回ずつ知らせる
       expiryAlert.update(status.expires, status.now); // 公開と受付の期限の 1 日前を、1 回ずつ知らせる
       return status.pendingCount;
@@ -113,6 +125,7 @@ async function boot(): Promise<void> {
     saveFile,
     onSettingsChanged: () => {
       runnerAlert.reset();
+      agentAlert.reset();
       expiryAlert.reset();
       watcher.start(store.poll.minutes, store.poll.notify);
     },

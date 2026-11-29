@@ -436,3 +436,37 @@ describe('自動バックアップと復元', () => {
     expect(hasContent(FULL)).toBe(true);
   });
 });
+
+describe('保守プログラム (常設の PC)', () => {
+  const NAME = 'league-backup-20261123-120000.json';
+  const view = { agentId: 'station-1', lastSeenAt: 1, backups: [], notes: [], lastRestore: null, restoreRequest: null };
+  const respond = (c: Call) => {
+    if (c.url.endsWith('/agent/restore-request')) return { json: { ok: true, request: { name: (c.body as { name: string }).name, requestedAt: 1 } } };
+    if (c.url.endsWith('/agent')) return { json: { ok: true, agent: view } };
+    if (c.url.endsWith('/watch') && c.method === 'GET') return { json: { ok: true, watch: null } };
+    if (c.url.endsWith('/watch')) return { json: { ok: true, watch: c.body } };
+    return { status: 404, json: { ok: false } };
+  };
+
+  it('agentView: 保守プログラムの状態を見る', async () => {
+    const t = setup({ respond });
+    expect(await t.handlers.agentView()).toMatchObject({ ok: true, value: { agentId: 'station-1' } });
+  });
+
+  it('requestAgentRestore: バックアップの名前を送って、依頼を出す。名前が文字でなければ、送らない', async () => {
+    const t = setup({ respond });
+    expect((await t.handlers.requestAgentRestore(NAME)).ok).toBe(true);
+    expect(t.calls.find((c) => c.url.endsWith('/agent/restore-request'))?.body).toEqual({ name: NAME });
+    const before = t.calls.length;
+    expect((await t.handlers.requestAgentRestore(5 as never)).ok).toBe(false);
+    expect(t.calls.length).toBe(before);
+  });
+
+  it('watchSettings / setWatchSettings: 保守プログラムの設定を、サーバーで見る・決める', async () => {
+    const t = setup({ respond });
+    expect(await t.handlers.watchSettings()).toEqual({ ok: true, value: null });
+    const r = await t.handlers.setWatchSettings({ backupHours: 12, backupKeep: 10, autoRestore: false });
+    expect(r).toEqual({ ok: true, value: { backupHours: 12, backupKeep: 10, autoRestore: false } });
+    expect((await t.handlers.setWatchSettings(null as never)).ok).toBe(false);
+  });
+});

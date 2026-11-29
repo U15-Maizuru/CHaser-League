@@ -138,6 +138,8 @@ export interface AdminStatus {
   applyOpen: boolean;
   /** 試合を実行するプログラム (別のマシン) の状態。lastSeenAt: 最後に試合を問い合わせた時刻 (ms)。まだ通信がなければ null */
   runner: { lastSeenAt: number | null; runnerId: string | null; busy: boolean };
+  /** 保守プログラム (常設の PC) の状態。lastSeenAt: 最後に報告があった時刻 (ms)。まだ報告がなければ null */
+  agent: { lastSeenAt: number | null; agentId: string | null };
   /** 今日の負荷 */
   load: {
     gamesToday: number;
@@ -168,6 +170,73 @@ export interface TimedState {
   until: number | null;
   /** いま有効か */
   active: boolean;
+}
+
+/** 保守プログラム (常設の PC で、バックアップなどをするもの) の設定。管理アプリで決めて、保守プログラムが読んで従う */
+export interface WatchSettings {
+  /** 自動でバックアップを取る間隔 (時間)。0 は、自動で取らない */
+  backupHours: number;
+  /** バックアップを残す個数 */
+  backupKeep: number;
+  /** サーバーのデータが空になっていたら、最新のバックアップから自動で戻すか */
+  autoRestore: boolean;
+}
+
+/** 保守プログラムが、サーバーに知らせる、自分の置き場にあるバックアップ 1 つ */
+export interface AgentBackup {
+  /** ファイル名 (league-backup-YYYYMMDD-HHMMSS.json) */
+  name: string;
+  bytes: number;
+  /** 取った時刻 (ms) */
+  at: number;
+  /** 中身の件数 (戻す前の確認に出す)。読めなかったときは null */
+  summary: { submissions: number; applications: number; codes: number; pairs: number; includesPairs: boolean } | null;
+}
+
+/** 保守プログラムが、記録に残したこと (知らせ) */
+export interface AgentNote {
+  /** 時刻 (ms。保守プログラムの PC の時計) */
+  at: number;
+  message: string;
+}
+
+/** 保守プログラムが、最後に済ませた「このバックアップで戻して」の依頼の結果 */
+export interface AgentRestoreResult {
+  name: string;
+  ok: boolean;
+  message: string;
+  /** 済ませた時刻 (ms。保守プログラムの PC の時計) */
+  at: number;
+  /** 管理アプリの依頼で戻したとき、その依頼の識別子 (依頼の requestedAt をそのまま返す)。依頼に答えたことを、サーバーが確かめるのに使う。自動で戻したときは null */
+  requestedAt: number | null;
+}
+
+/** 保守プログラムからの報告 (定期的に送る) */
+export interface AgentReport {
+  /** 保守プログラムの名前 (ログ用。既定はマシンの名前) */
+  agentId: string;
+  /** 報告の形の版 */
+  protocol: number;
+  backups: AgentBackup[];
+  notes: AgentNote[];
+  lastRestore: AgentRestoreResult | null;
+}
+
+/** 報告への返事。戻してほしい依頼があれば、そのバックアップの名前 */
+export interface AgentReportReply {
+  restoreRequest: { name: string; requestedAt: number } | null;
+}
+
+/** 管理アプリが見る、保守プログラムの状態 */
+export interface AgentView {
+  agentId: string;
+  /** 最後に報告があった時刻 (サーバーの時計。ms) */
+  lastSeenAt: number;
+  backups: AgentBackup[];
+  notes: AgentNote[];
+  lastRestore: AgentRestoreResult | null;
+  /** 戻してほしいと頼んで、まだ済んでいないもの */
+  restoreRequest: { name: string; requestedAt: number } | null;
 }
 
 /** 管理者が決められる、リーグの設定 */

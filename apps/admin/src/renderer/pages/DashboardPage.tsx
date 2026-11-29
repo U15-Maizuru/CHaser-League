@@ -14,6 +14,16 @@ const ageText = (ms: number): string => {
   return `${Math.floor(m / 60)} 時間${m % 60} 分前`;
 };
 
+/** 保守プログラム (常設の PC) の状態 (ok: 報告がある / stale: 途絶えている / none: まだ報告がない) */
+export function agentState(status: AdminStatus): { tone: 'ok' | 'stale' | 'none'; text: string; since: string | null } {
+  const last = status.agent.lastSeenAt;
+  if (last === null) return { tone: 'none', text: 'まだ報告がありません', since: null };
+  const since = ageText(status.now - last);
+  return status.now - last >= RUNNER_STALE_MINUTES * 60_000
+    ? { tone: 'stale', text: `報告が途絶えています (最後の報告は ${since})`, since }
+    : { tone: 'ok', text: `報告があります (最後の報告は ${since})`, since };
+}
+
 /** 試合の実行プログラムとの通信の状態 (ok: 通信がある / stale: 途絶えている / none: まだ通信がない) */
 export function runnerState(status: AdminStatus): { tone: 'ok' | 'stale' | 'none'; text: string; since: string | null } {
   const last = status.runner.lastSeenAt;
@@ -51,8 +61,10 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
     if (until === null || until <= status.now || until - status.now > 24 * 3_600_000) return '';
     return ` あと約 ${Math.ceil((until - status.now) / 3_600_000)} 時間で終わります。続けるなら、「サーバー」で期限を延ばしてください。`;
   };
+  const agent = agentState(status);
   return (
     <>
+      {agent.tone === 'stale' ? <Banner tone="warn">保守プログラム (常設の PC) の{agent.text}。バックアップと自動復元が止まっているかもしれません。</Banner> : null}
       {runner.tone === 'stale' ? <Banner tone="warn">試合の実行プログラム (試合をするマシン) との{runner.text}。試合が進んでいないかもしれません。</Banner> : null}
       {status.paused ? <Banner tone="warn">試合を一時停止しています。実行プログラムには、新しい試合を渡していません（「サーバー」→「試合」で再開）。</Banner> : null}
       {settings?.publicRanking.active ? (
@@ -86,6 +98,7 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
   const settings = useLeagueSettings(30_000);
   const s = status.value;
   const runner = s ? runnerState(s) : null;
+  const agent = s ? agentState(s) : null;
 
   return (
     <section>
@@ -120,6 +133,13 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
               value={runner!.tone === 'none' ? '未接続' : runner!.tone === 'ok' ? (s.runner.busy ? '試合中' : '通信あり') : '途絶えています'}
               sub={runner!.since === null ? 'まだ通信がありません。試合は、実行プログラムが通信しないと進みません' : `最後の通信は ${runner!.since}`}
               tone={runner!.tone === 'ok' ? 'ok' : runner!.tone === 'stale' ? 'warn' : 'dim'}
+            />
+            <Stat
+              label="保守 (常設の PC)"
+              value={agent!.tone === 'none' ? '未接続' : agent!.tone === 'ok' ? '報告あり' : '途絶えています'}
+              sub={agent!.since === null ? 'まだ報告がありません。使わないときは、この PC でバックアップを取れます' : `${s.agent.agentId ?? ''} / 最後の報告: ${agent!.since}`}
+              tone={agent!.tone === 'ok' ? 'ok' : agent!.tone === 'stale' ? 'warn' : 'dim'}
+              onOpen={() => go('server')}
             />
             <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
             <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" onOpen={() => go('people')} />

@@ -330,6 +330,23 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return { name, summary: r.summary };
       }),
 
+    agentView: () => wrap(() => client().agent()),
+
+    requestAgentRestore: (name) =>
+      wrap(async () => {
+        const c = client();
+        await c.requestAgentRestore(str(name, 'バックアップ'));
+        return await c.agent();
+      }),
+
+    watchSettings: () => wrap(() => client().watchSettings()),
+
+    setWatchSettings: (input) =>
+      wrap(async () => {
+        if (!input || typeof input !== 'object') throw new Error('設定が正しくありません');
+        return await client().setWatchSettings({ backupHours: Number(input.backupHours), backupKeep: Number(input.backupKeep), autoRestore: input.autoRestore === true });
+      }),
+
     checkNow: () => deps.checkNow(),
 
     async getPending() {

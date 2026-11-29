@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { ActionMessages } from '../../components/ActionMessages';
 import { BackupSettingsForm } from '../../components/BackupSettingsForm';
 import { Card } from '../../components/Card';
 import { bridge, unwrap } from '../../bridge';
 import { bytesText, dateTime } from '../../format';
 import { useAction, useRemote } from '../../hooks';
+import { StationSection } from './StationSection';
 import { useConfirm } from '../../components/ConfirmProvider';
 
-/** この PC (管理アプリ) が取るバックアップと、そこからの復元 */
+/** B. この PC (管理アプリ) が取るバックアップと、そこからの復元 */
 function LocalBackups() {
   const confirm = useConfirm();
   const { error, message, run } = useAction();
@@ -94,7 +96,7 @@ function LocalBackups() {
         </p>
       </Card>
 
-      <Card title="自動で取る設定" description="サーバーのデータが空になっていたら (ディスクが消えたときなど)、最新のバックアップから自動で戻すこともできます。">
+      <Card title="自動で取る設定" description="常設の PC (A) でも取っているときは、二重になるので、間隔を 0 にして、自動で戻すを切ってかまいません。">
         <BackupSettingsForm
           value={s ? { hours: s.hours, keep: s.keep, autoRestore: s.autoRestore } : null}
           onSave={(v) =>
@@ -110,14 +112,37 @@ function LocalBackups() {
   );
 }
 
-/** データ: サーバーのデータのバックアップと復元 (この PC に取る) */
+const SIDES = [
+  { id: 'station', label: 'A. 常設の PC (保守プログラム)' },
+  { id: 'local', label: 'B. この PC (管理アプリ)' },
+] as const;
+type Side = (typeof SIDES)[number]['id'];
+
+/**
+ * データ: サーバーのデータのバックアップと復元。A (常設の PC の保守プログラム) か B (この PC の管理アプリ) で取る。
+ * 両方の設定を並べると、同じ形の入力が 2 つ並んで紛らわしいので、どちらか一方を出す。
+ * 最初は、保守プログラムから報告があれば A、なければ B を出す
+ */
 export function DataSection() {
+  const agent = useRemote(() => bridge.agentView(), [], 15_000);
+  const [picked, setPicked] = useState<Side | null>(null);
+  const side: Side | null = picked ?? (agent.loaded ? (agent.value ? 'station' : 'local') : null);
+
   return (
     <>
       <p className="lead">
-        サーバーのデータ (提出されたプログラム・レーティング・申請・台帳・設定) を、丸ごと取っておきます。ニックネームとプログラムが入るので、共有しないでください。
+        サーバーのデータ (提出されたプログラム・レーティング・申請・台帳・設定) を、丸ごと取っておきます。A か B のどちらか一方で足ります (両方でも使えます)。
+        ニックネームとプログラムが入るので、共有しないでください。
       </p>
-      <LocalBackups />
+      <div className="seg subtabs" role="tablist" aria-label="バックアップを取る場所">
+        {SIDES.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={t.id === side} className={t.id === side ? 'seg__item seg__item--on' : 'seg__item'} onClick={() => setPicked(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {side === 'station' ? <StationSection agent={agent} /> : null}
+      {side === 'local' ? <LocalBackups /> : null}
     </>
   );
 }
