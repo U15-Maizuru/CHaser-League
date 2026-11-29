@@ -1,5 +1,5 @@
 // リーグの画面から使う API (/api/league/*)。ログイン (招待コード) のあとは、署名つきクッキーのセッション。
-// ログインなしで使えるのは、ログイン・受付の状態 (/info)・公開申請 (/apply) だけ。
+// ログインなしで使えるのは、ログイン・受付の状態 (/info)・公開申請 (/apply) と、公開しているときのランキングだけ。
 
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -58,9 +58,9 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     message: { ok: false, error: '確かめる回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
   });
 
-  // ログインしていなくても使える: 画面が、申請の案内を出すか決めるため
+  // ログインしていなくても使える: 画面が、申請の案内・公開ランキングの入口・お知らせを出すため
   router.get('/info', (_req, res) => {
-    res.json({ ok: true, applyOpen: apply.open });
+    res.json({ ok: true, publicRanking: service.publicRanking.active, applyOpen: apply.open, notice: service.operations.noticeNow()?.text ?? null });
   });
 
   router.post(
@@ -139,8 +139,29 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   router.get('/me', auth, (_req, res) => {
     const s = me(res);
     service.touchUser(s.userId);
-    res.json({ ok: true, userId: s.userId, nickname: nicknameOf(s), languages: config.languages, entries: service.entriesOf(s.userId) });
+    res.json({
+      ok: true,
+      userId: s.userId,
+      nickname: nicknameOf(s),
+      languages: config.languages,
+      entries: service.entriesOf(s.userId),
+      profile: service.profiles.profileOf(s.userId),
+    });
   });
+
+  // 公開ランキングでの名前: 呼び名の候補と、本人の設定 (ニックネームを出してよいか・呼び名)
+  router.get('/me/codenames', auth, (_req, res) => {
+    res.json({ ok: true, candidates: service.profiles.codenameCandidates(me(res).userId) });
+  });
+
+  router.post(
+    '/me/profile',
+    auth,
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, profile: service.profiles.setProfile(me(res).userId, (req.body ?? {}) as { codename?: unknown; showNickname?: unknown }) });
+    }),
+  );
 
   router.get('/me/entries/:id/source', auth, (req, res) => {
     const sub = service.sourceOf(me(res).userId, String(req.params.id));
@@ -159,8 +180,11 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     }),
   );
 
-  router.get('/ranking', auth, (_req, res) => {
-    res.json({ ok: true, ...service.ranking() });
+  // ランキングは、管理アプリで公開している間だけ、ログインしていなくても見られる。
+  // ログインしている人には、ニックネーム。していない人 (公開) には、許可した人だけニックネーム、あとは呼び名
+  const rankingAuth = (req: Request, res: Response, next: NextFunction): void => (service.publicRanking.active ? next() : auth(req, res, next));
+  router.get('/ranking', rankingAuth, (req, res) => {
+    res.json({ ok: true, ...service.ranking({ publicView: sessionOf(req) === null }) });
   });
 
   router.get('/pairs', auth, (req, res) => {

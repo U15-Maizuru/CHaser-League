@@ -1,0 +1,29 @@
+import { expiryText } from '../format';
+
+/** 招待カード 1 枚ぶんの内容 */
+export interface InviteCardData {
+  serial: number;
+  nickname: string;
+  code: string;
+  expiresAt: number | null;
+}
+
+/**
+ * 印刷用の招待カード (切り取りやすいよう、点線で囲む)。window.print() で、このカードだけが紙に出る
+ * (ページのほかの部分は、`no-print` を付けておく)。一括発行の画面と、発行済みの一覧で使う
+ */
+export function InviteCards({ cards, serverUrl }: { cards: readonly InviteCardData[]; serverUrl: string }) {
+  return (
+    <div className="print-area cards">
+      {cards.map((e) => (
+        <article key={e.serial} className="ticket">
+          <h3>{e.nickname}</h3>
+          <p className="ticket__label">招待コード</p>
+          <p className="code">{e.code}</p>
+          <p className="small">有効期限: {expiryText(e.expiresAt)}</p>
+          <p className="small">{serverUrl}/league/ を開いて、このコードを入れてください。ほかの人に教えないでください。</p>
+        </article>
+      ))}
+    </div>
+  );
+}

@@ -43,7 +43,8 @@ function Rows({ rows, mine, ranked }: { rows: RankingRow[]; mine: Set<string>; r
   );
 }
 
-export function RankingPage({ me }: { me: Me }) {
+/** me が null のときは、ログインしていない人が見ている (管理アプリで公開しているときだけ) */
+export function RankingPage({ me }: { me: Me | null }) {
   const [data, setData] = useState<Ranking | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,7 +70,7 @@ export function RankingPage({ me }: { me: Me }) {
     };
   }, []);
 
-  const mine = new Set(me.entries.map((e) => e.id));
+  const mine = new Set(me?.entries.map((e) => e.id) ?? []);
 
   return (
     <div className="page">

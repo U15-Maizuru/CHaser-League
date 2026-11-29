@@ -4,6 +4,7 @@
 // ログインのとき、入力されたコードを、ここで引いて確かめる (verifyCode)。
 
 import {
+  PUBLIC_APPLY_GROUP,
   deriveCode,
   expiryEndMs,
   formatCode,
@@ -13,6 +14,7 @@ import {
   revoke,
   userIdOf,
   type GroupRecord,
+  type GroupView,
   type IssuedStatus,
   type IssuedView,
   type Ledger,
@@ -37,6 +39,8 @@ export interface AllocateOptions {
 }
 
 export type RevokeResult = 'revoked' | 'not-found' | 'already-revoked';
+export type GroupChange = 'ok' | 'not-found' | 'fixed' | 'taken';
+export type GroupDelete = 'ok' | 'not-found' | 'fixed' | 'has-members';
 
 export class ServerLedger {
   private readonly ledger: Ledger;
@@ -89,10 +93,10 @@ export class ServerLedger {
     return this.entries.get(serial)?.label ?? null;
   }
 
-  /** このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みの分が、すでに使っているか */
-  usesLabel(label: string): boolean {
+  /** このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みの分が、すでに使っているか。exceptSerial の項目は数えない */
+  usesLabel(label: string, exceptSerial?: number): boolean {
     const key = normalizeForMatch(label);
-    return this.ledger.entries.some((e) => e.revokedAt === undefined && normalizeForMatch(e.label) === key);
+    return this.ledger.entries.some((e) => e.serial !== exceptSerial && e.revokedAt === undefined && normalizeForMatch(e.label) === key);
   }
 
   // ---------------------------------------------------------------- グループ
@@ -105,6 +109,78 @@ export class ServerLedger {
   groupIdByName(name: string): number | undefined {
     const key = normalizeForMatch(name);
     return this.ledger.groups.find((g) => normalizeForMatch(g.name) === key)?.id;
+  }
+
+  /** このグループの既定の有効日数。公開申請のグループは、サーバーの設定 (publicDays) */
+  defaultDaysOf(id: number, publicDays: number): number | null {
+    if (id === PUBLIC_APPLY_GROUP) return publicDays;
+    return this.groupById(id)?.validityDays ?? null;
+  }
+
+  /** グループの一覧 (ID の順。公開申請のグループが先頭)。publicDays: 公開申請のグループの有効日数 (サーバーの設定) */
+  groupList(publicDays: number): GroupView[] {
+    return [...this.ledger.groups]
+      .sort((a, b) => a.id - b.id)
+      .map((g) => {
+        const mine = this.ledger.entries.filter((e) => e.group === g.id);
+        const fixed = g.id === PUBLIC_APPLY_GROUP;
+        return {
+          id: g.id,
+          name: g.name,
+          validityDays: fixed ? publicDays : g.validityDays,
+          createdAt: g.createdAt,
+          total: mine.length,
+          active: mine.filter((e) => e.revokedAt === undefined).length,
+          fixed,
+        };
+      });
+  }
+
+  /** グループの名前・有効日数を変える (名前の検査は、呼び出し側)。公開申請のグループは変えられない。ほかと同じ名前は断る。保存する */
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): GroupChange {
+    const g = this.groupById(id);
+    if (!g) return 'not-found';
+    if (id === PUBLIC_APPLY_GROUP) return 'fixed';
+    if (changes.name !== undefined) {
+      const other = this.groupIdByName(changes.name);
+      if (other !== undefined && other !== id) return 'taken';
+      g.name = changes.name;
+    }
+    if (changes.validityDays !== undefined) g.validityDays = changes.validityDays;
+    this.store.saveInviteLedger(this.ledger);
+    return 'ok';
+  }
+
+  /** グループを作る (名前の検査は、呼び出し側)。同じ名前があれば、作らず undefined。保存する */
+  createGroup(name: string, validityDays: number | null, now: number): GroupRecord | undefined {
+    if (this.groupIdByName(name) !== undefined) return undefined;
+    const g = this.addGroup(name, validityDays, now);
+    this.store.saveInviteLedger(this.ledger);
+    return g;
+  }
+
+  /** グループを消す。メンバー (失効したコードも含む) がいるグループと、公開申請のグループは、消せない。保存する */
+  deleteGroup(id: number): GroupDelete {
+    if (!this.groupById(id)) return 'not-found';
+    if (id === PUBLIC_APPLY_GROUP) return 'fixed';
+    if (this.ledger.entries.some((e) => e.group === id)) return 'has-members';
+    this.ledger.groups = this.ledger.groups.filter((g) => g.id !== id);
+    this.store.saveInviteLedger(this.ledger);
+    return 'ok';
+  }
+
+  /** 選んだ項目を、グループへ移す (呼び出し側が、通し番号とグループの有無を確かめてから呼ぶ)。移した数を返す。保存する */
+  moveEntries(serials: readonly number[], group: number): number {
+    let moved = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (e && e.group !== group) {
+        e.group = group;
+        moved += 1;
+      }
+    }
+    if (moved > 0) this.store.saveInviteLedger(this.ledger);
+    return moved;
   }
 
   private addGroup(name: string, validityDays: number | null, now: number): GroupRecord {
@@ -149,6 +225,33 @@ export class ServerLedger {
     return created;
   }
 
+  /** ニックネームを付け直す (検査は、呼び出し側)。保存する。台帳になければ false */
+  rename(serial: number, label: string): boolean {
+    const e = this.entries.get(serial);
+    if (!e) return false;
+    e.label = label;
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /**
+   * 期限を延ばす。失効していない項目だけ。いまより早くなる場合は、変えない (縮めない)。expiryDay = null は、期限なし。
+   * 期限は台帳にあるので、延ばしても、コードは変わらない。変えた項目を返す
+   */
+  extend(serials: readonly number[], expiryDay: number | null): LedgerEntry[] {
+    const changed: LedgerEntry[] = [];
+    for (const serial of serials) {
+      const e = this.entries.get(serial);
+      if (!e || e.revokedAt !== undefined) continue;
+      const later = e.expiryDay !== null && (expiryDay === null || expiryDay > e.expiryDay);
+      if (!later) continue;
+      e.expiryDay = expiryDay;
+      changed.push(e);
+    }
+    if (changed.length > 0) this.store.saveInviteLedger(this.ledger);
+    return changed;
+  }
+
   revoke(serial: number): RevokeResult {
     if (!this.entries.has(serial)) return 'not-found';
     if (!revoke(this.ledger, serial, this.now())) return 'already-revoked';
@@ -174,8 +277,18 @@ export class ServerLedger {
     return expiresAt !== null && this.now() >= expiresAt ? 'expired' : 'active';
   }
 
-  /** 発行済みのコードの一覧 (新しい順)。コードそのものは含まない */
-  issuedList(): IssuedView[] {
+  /** 発行した数 (失効・期限切れも含む) */
+  count(): number {
+    return this.ledger.entries.length;
+  }
+
+  /** 台帳の写し (バックアップ用)。コードも秘密鍵も入っていない */
+  snapshot(): Ledger {
+    return structuredClone(this.ledger);
+  }
+
+  /** 発行済みのコードの一覧 (新しい順)。コードそのものは含まない。プログラムが残っているか (hasProgram) は、リーグの側で足す */
+  issuedList(): Omit<IssuedView, 'hasProgram'>[] {
     return [...this.ledger.entries]
       .sort((a, b) => b.issuedAt - a.issuedAt || b.serial - a.serial)
       .map((e) => ({

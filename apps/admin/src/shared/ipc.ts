@@ -1,0 +1,192 @@
+// 画面 (renderer) とメインの間の取り決め。画面は、プリロードが渡す window.adminBridge だけを通して、メインに頼む。
+//
+// 合言葉 (管理 API のトークン) はメインだけが持つ。画面には、あるかどうか (hasToken) しか渡さない。
+// サーバーへの通信も、メインが行う (画面は、サーバーに直接つながらない)。
+
+import type {
+  AdminStatus,
+  ApplicationState,
+  ApplicationView,
+  BatchIssueOptions,
+  CodeView,
+  GroupView,
+  IssueResult,
+  IssuedEntry,
+  IssuedStatus,
+  IssuedView,
+  LeagueSettings,
+  ParticipantView,
+  RankingRowView,
+  RankingView,
+  TimedState,
+} from '@league/invite/client';
+
+export type {
+  AdminStatus,
+  ApplicationState,
+  ApplicationView,
+  BatchIssueOptions,
+  CodeView,
+  GroupView,
+  IssueResult,
+  IssuedEntry,
+  IssuedStatus,
+  IssuedView,
+  LeagueSettings,
+  ParticipantView,
+  RankingRowView,
+  RankingView,
+  TimedState,
+};
+
+/** 操作の結果。IPC で例外を投げると、メッセージに余計な文字が付くので、成功か失敗かを値で返す */
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
+
+export interface SettingsView {
+  serverUrl: string;
+  /** 合言葉が保存されているか (合言葉そのものは、画面に渡さない) */
+  hasToken: boolean;
+  /** 合言葉を、暗号化してディスクに保存できるか。できないときは、アプリを閉じると忘れる */
+  tokenPersisted: boolean;
+  /** 確認待ちの件数を、何分ごとに見に行くか */
+  pollMinutes: number;
+  /** 新しい申請があったとき、通知を出すか */
+  notify: boolean;
+}
+
+export interface SettingsInput {
+  serverUrl: string;
+  /** 省略すると、保存済みの合言葉をそのまま使う */
+  token?: string;
+  pollMinutes: number;
+  notify: boolean;
+}
+
+/** ファイルの保存の結果。null は、保存の画面で取り消したとき */
+export type SavedFile = { path: string } | null;
+
+export interface AdminBridge {
+  getSettings(): Promise<SettingsView>;
+  saveSettings(input: SettingsInput): Promise<Result<SettingsView>>;
+  /** 保存せずに、つながるかを確かめる。token を省略すると、保存済みの合言葉を使う */
+  testConnection(input: { serverUrl: string; token?: string }): Promise<Result<AdminStatus>>;
+
+  status(): Promise<Result<AdminStatus>>;
+  applications(state: ApplicationState | 'all'): Promise<Result<ApplicationView[]>>;
+  approve(id: string, nickname?: string): Promise<Result<ApplicationView>>;
+  reject(id: string, reason?: string): Promise<Result<ApplicationView>>;
+  issue(labels: string[], options?: BatchIssueOptions): Promise<Result<IssueResult>>;
+  /** グループの一覧 (公開申請のグループが先頭) */
+  groups(): Promise<Result<GroupView[]>>;
+  /** グループを作る。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定)。一覧を返す */
+  createGroup(name: string, validityDays?: number | null): Promise<Result<GroupView[]>>;
+  /** グループの名前・有効日数を変える (公開申請のグループは、変えられない)。一覧を返す */
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): Promise<Result<GroupView[]>>;
+  /** グループを消す (メンバーがいないものだけ)。一覧を返す */
+  deleteGroup(id: number): Promise<Result<GroupView[]>>;
+  /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */
+  moveCodes(serials: number[], group: number): Promise<Result<number>>;
+  /** 発行済みのコードの一覧 (新しい順。コードそのものは入らない) */
+  issued(): Promise<Result<IssuedView[]>>;
+  /** 発行済みのコードを、もう一度見る */
+  code(serial: number): Promise<Result<CodeView>>;
+  /** 選んだコードを、まとめて見る (招待カードの印刷用)。一度に 500 件まで */
+  codes(serials: number[]): Promise<Result<CodeView[]>>;
+  /**
+   * 選んだコードを、まとめて失効させて、その人たちのプログラムを消す (対戦とランキングからも外れる。元に戻せない)。
+   * すでに失効している人は、残っているプログラムだけを消す。revoked: 新しく失効させた数、erasedPrograms: 消したプログラムの数
+   */
+  revokeMany(serials: number[]): Promise<Result<{ revoked: number; erasedPrograms: number }>>;
+  /**
+   * 選んだコードの期限を延ばす (縮めない)。days も noExpiry もないときは、それぞれの人のグループの既定の有効日数で延ばす。
+   * 期限は台帳にあり、コードには入っていないので、延ばしても、コードは変わらない (配り直しは要らない)
+   */
+  extendCodes(options: { serials: number[]; days?: number; noExpiry?: boolean }): Promise<Result<IssuedEntry[]>>;
+  /** 参加者 (提出した人) の一覧 */
+  participants(): Promise<Result<ParticipantView[]>>;
+  /** ニックネームを付け直す (検査に通ったものだけ) */
+  renameParticipant(userId: string, nickname: string): Promise<Result<ParticipantView[]>>;
+  /** 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する (userId は、参加者の識別子) */
+  submitForParticipant(userId: string, language: string, source: string): Promise<Result<ParticipantView[]>>;
+  /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false) */
+  setParticipantHidden(userId: string, hidden: boolean): Promise<Result<ParticipantView[]>>;
+  /** サーバーの、リーグの設定 (ランキングの公開・公開申請の受付) */
+  leagueSettings(): Promise<Result<LeagueSettings>>;
+  /** 対戦から外すまでの日数 (1〜3650) を変える */
+  saveLeagueSettings(activeWithinDays: number): Promise<Result<LeagueSettings>>;
+  /** 試合を一時停止する (true) / 再開する (false)。一時停止中は、実行プログラムに新しい試合を渡さない */
+  setPaused(paused: boolean): Promise<Result<LeagueSettings>>;
+  /** リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (1〜720)。省略は、消すまで */
+  setNotice(text: string, hours?: number): Promise<Result<LeagueSettings>>;
+  /** ランキングを、ログインなしで見せる時間 (1〜720 時間)。0 で、すぐにやめる */
+  setPublicRanking(hours: number): Promise<Result<LeagueSettings>>;
+  /** 公開申請を受け付ける時間 (1〜720 時間)。0 で、すぐに閉じる */
+  setApplyOpen(hours: number): Promise<Result<LeagueSettings>>;
+  /** 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない */
+  setParticipantExcluded(userId: string, excluded: boolean): Promise<Result<ParticipantView[]>>;
+  /** 順位表 (ニックネームが出る) */
+  ranking(): Promise<Result<RankingView>>;
+  /** 順位表を、CSV (Excel 用の BOM つき) で保存する */
+  saveRankingCsv(): Promise<Result<SavedFile>>;
+  /** 発行したコードの一覧を、CSV (Excel 用の BOM つき) で保存する */
+  saveCsv(entries: IssuedEntry[]): Promise<Result<SavedFile>>;
+  /** 今すぐ、確認待ちの件数を見に行く */
+  checkNow(): Promise<void>;
+  /**
+   * いま分かっている確認待ちの件数 (取れていないときは null)。画面は、開いたときにこれで件数を取る
+   * (メインが押し出す onPending は、画面の準備前に届くと取りこぼすため)
+   */
+  getPending(): Promise<number | null>;
+
+  /** 確認待ちの件数が分かるたびに呼ばれる。件数が取れない (設定がない・つながらない) ときは null。解除する関数を返す */
+  onPending(callback: (count: number | null) => void): () => void;
+  /** 通知を押したときなど、メインが画面を切り替えてほしいとき */
+  onNavigate(callback: (page: NavigatePage) => void): () => void;
+}
+
+export type NavigatePage = 'home' | 'applications' | 'settings';
+
+/** メインに頼む操作の名前 (ipcMain.handle / ipcRenderer.invoke のチャンネルは 'admin:' + 名前) */
+export const METHODS = [
+  'getSettings',
+  'saveSettings',
+  'testConnection',
+  'status',
+  'applications',
+  'approve',
+  'reject',
+  'issue',
+  'groups',
+  'createGroup',
+  'updateGroup',
+  'deleteGroup',
+  'moveCodes',
+  'issued',
+  'code',
+  'codes',
+  'revokeMany',
+  'extendCodes',
+  'participants',
+  'renameParticipant',
+  'setParticipantExcluded',
+  'setParticipantHidden',
+  'submitForParticipant',
+  'leagueSettings',
+  'saveLeagueSettings',
+  'setPaused',
+  'setNotice',
+  'setPublicRanking',
+  'setApplyOpen',
+  'ranking',
+  'saveRankingCsv',
+  'saveCsv',
+  'checkNow',
+  'getPending',
+] as const satisfies readonly (keyof AdminBridge)[];
+
+export type Method = (typeof METHODS)[number];
+export type Handlers = Pick<AdminBridge, Method>;
+
+/** メインから画面へ送るイベントのチャンネル */
+export const EVENT_PENDING = 'admin-event:pending';
+export const EVENT_NAVIGATE = 'admin-event:navigate';

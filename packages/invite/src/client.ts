@@ -2,10 +2,25 @@
 // fetch だけを使うので、Node でもブラウザでも動く (ファイルや node: の部品は使わない)。
 // 型は client-types.ts、日時の表示と CSV は client-format.ts にある (ここから、まとめて出す)。
 
-import type { ApplicationState, ApplicationView, BatchIssueOptions, IssuedView, IssueResult } from './client-types.ts';
+import type {
+  AdminStatus,
+  ApplicationState,
+  ApplicationView,
+  BatchIssueOptions,
+  CodeView,
+  ExportData,
+  GroupView,
+  IssuedEntry,
+  IssuedView,
+  IssueResult,
+  LeagueSettings,
+  LeagueSettingsInput,
+  ParticipantView,
+  RankingView,
+} from './client-types.ts';
 
 export type * from './client-types.ts';
-export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime } from './client-format.ts';
+export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime, rankingToCsv, serialOfUserId, userIdOfSerial } from './client-format.ts';
 
 // ニックネームの検査の警告の文言 (label.ts は、Node の部品を使わないので、画面でも読み込める)
 export { WARNING_TEXT, normalizeForMatch } from './label.ts';
@@ -79,6 +94,7 @@ export class AdminClient {
     const body = {
       labels,
       ...(options.groupName !== undefined ? { groupName: options.groupName } : {}),
+      ...(options.group !== undefined ? { group: options.group } : {}),
       ...(options.days !== undefined ? { days: options.days } : {}),
       ...(options.noExpiry ? { noExpiry: true } : {}),
     };
@@ -86,9 +102,30 @@ export class AdminClient {
     return { entries: r.entries, warnings: r.warnings };
   }
 
-  /** 発行したコードを失効させる (そのコードのセッションも、すぐに使えなくなる) */
-  async revoke(serial: number): Promise<void> {
-    await this.call('POST', '/revoke', { serial });
+  /** サーバーの状況 (確認待ちの件数・実行プログラム・負荷など) */
+  async status(): Promise<AdminStatus> {
+    const { ok: _ok, ...rest } = await this.call<AdminStatus & { ok: boolean }>('GET', '/status');
+    return rest;
+  }
+
+  /**
+   * 発行したコードを失効させる (そのコードのセッションも、すぐに使えなくなる)。
+   * その人のプログラムも消え、対戦とランキングから外れる (元に戻せない)。消したプログラムの数を返す
+   */
+  async revoke(serial: number): Promise<{ erasedPrograms: number }> {
+    const r = await this.call<{ erasedPrograms: number }>('POST', '/revoke', { serial });
+    return { erasedPrograms: r.erasedPrograms };
+  }
+
+  /** 発行済みのコードを、もう一度見る (配ったコードをなくした人向け) */
+  async code(serial: number): Promise<CodeView> {
+    return (await this.call<{ code: CodeView }>('GET', `/codes/${serial}`)).code;
+  }
+
+  /** 台帳と申請の写し (バックアップ用。ニックネームが入る) */
+  async exportAll(): Promise<ExportData> {
+    const r = await this.call<ExportData>('GET', '/export');
+    return { ledger: r.ledger, applications: r.applications };
   }
 
   /** 公開申請の一覧 (古い順)。state で絞る */
@@ -104,6 +141,97 @@ export class AdminClient {
   /** 却下する。理由は、申請した人に見える */
   async reject(id: string, reason?: string): Promise<ApplicationView> {
     return (await this.call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/reject`, reason ? { reason } : {})).application;
+  }
+
+  /** グループの一覧 (ID の順。公開申請のグループが先頭) */
+  async groups(): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('GET', '/groups')).groups;
+  }
+
+  /** グループを作る。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定)。同じ名前があれば断る (409)。一覧を返す */
+  async createGroup(name: string, validityDays?: number | null): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('POST', '/groups', { name, ...(validityDays !== undefined ? { validityDays } : {}) })).groups;
+  }
+
+  /** グループの名前・有効日数を変える (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す */
+  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
+  }
+
+  /** グループを消す (メンバーがいないものだけ)。一覧を返す */
+  async deleteGroup(id: number): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}/delete`, {})).groups;
+  }
+
+  /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */
+  async moveCodes(serials: number[], group: number): Promise<number> {
+    return (await this.call<{ moved: number }>('POST', '/codes/move', { serials, group })).moved;
+  }
+
+  /**
+   * 選んだコードを、まとめて失効させて、その人たちのプログラムを消す (対戦とランキングからも外れる。元に戻せない)。
+   * すでに失効している人は、残っているプログラムだけを消す。revoked: 新しく失効させた数、erasedPrograms: 消したプログラムの数
+   */
+  async revokeMany(serials: number[]): Promise<{ revoked: number; erasedPrograms: number }> {
+    const r = await this.call<{ revoked: number; erasedPrograms: number }>('POST', '/codes/revoke', { serials });
+    return { revoked: r.revoked, erasedPrograms: r.erasedPrograms };
+  }
+
+  /**
+   * 選んだコードの期限を延ばす (縮めない)。days も noExpiry もないときは、それぞれの人のグループの既定の有効日数で延ばす。
+   * 期限は台帳にあり、コードには入っていないので、延ばしても、コードは変わらない (配り直しは要らない)。延ばしたものを返す
+   */
+  async extendCodes(options: { serials: number[]; days?: number; noExpiry?: boolean }): Promise<IssuedEntry[]> {
+    return (await this.call<{ entries: IssuedEntry[] }>('POST', '/codes/extend', options)).entries;
+  }
+
+  /** リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・公開申請の受付) */
+  async leagueSettings(): Promise<LeagueSettings> {
+    const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('GET', '/settings');
+    return rest;
+  }
+
+  /** リーグの設定を変える (渡したものだけ)。どれかが正しくなければ、何も変えない */
+  async setLeagueSettings(input: LeagueSettingsInput): Promise<LeagueSettings> {
+    const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('POST', '/settings', input);
+    return rest;
+  }
+
+  /** リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (1〜720)。省略は、消すまで */
+  async setNotice(text: string, hours?: number): Promise<LeagueSettings> {
+    const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('POST', '/notice', { text, ...(hours !== undefined ? { hours } : {}) });
+    return rest;
+  }
+
+  /** 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する (userId は、参加者の識別子)。一覧を返す */
+  async submitForParticipant(userId: string, input: { language: string; source: string }): Promise<ParticipantView[]> {
+    return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/submission`, input)).participants;
+  }
+
+  /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false)。一覧を返す */
+  async setParticipantHidden(userId: string, hidden: boolean): Promise<ParticipantView[]> {
+    return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/hidden`, { hidden })).participants;
+  }
+
+  /** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う */
+  async ranking(): Promise<RankingView> {
+    const r = await this.call<RankingView>('GET', '/ranking');
+    return { ranked: r.ranked, provisional: r.provisional };
+  }
+
+  /** 参加者 (提出した人) の一覧 */
+  async participants(): Promise<ParticipantView[]> {
+    return (await this.call<{ participants: ParticipantView[] }>('GET', '/participants')).participants;
+  }
+
+  /** ニックネームを付け直す (検査に通ったものだけ)。台帳・提出・棋譜の名前も変わる。一覧を返す */
+  async renameParticipant(userId: string, nickname: string): Promise<ParticipantView[]> {
+    return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/nickname`, { nickname })).participants;
+  }
+
+  /** 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない。一覧を返す */
+  async setParticipantExcluded(userId: string, excluded: boolean): Promise<ParticipantView[]> {
+    return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/excluded`, { excluded })).participants;
   }
 
   /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */

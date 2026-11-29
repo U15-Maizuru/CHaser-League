@@ -9,8 +9,13 @@ import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
 import type { ClaimResponse } from '@league/runner-protocol';
 import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
+import { Profiles } from './profiles.js';
 import { RunnerQueue } from './runner-queue.js';
+import { Operations, TimedSwitch } from './runtime-settings.js';
 import type { FileStore, Submission } from './store.js';
+
+/** 対戦から外すまでの日数の上限 */
+export const ACTIVE_DAYS_MAX = 3650;
 
 /** 提出の間隔と、1日の回数の上限 (1人あたり) */
 const SUBMIT_INTERVAL_MS = 30_000;
@@ -19,6 +24,8 @@ const SUBMIT_PER_DAY = 30;
 export type PublicEntry = Pick<Entry, 'id' | 'name' | 'rating' | 'rd' | 'status' | 'games' | 'wins' | 'draws' | 'losses' | 'createdAt'> & {
   language: BotLanguage | null;
   suspendedReason?: string;
+  /** 管理者が、代わりに提出したもの */
+  proxy?: true;
 };
 
 /** 画面に出す順位表。userId は出さない */
@@ -30,6 +37,14 @@ export interface ServiceRanking {
 
 export class LeagueService {
   readonly league: League;
+  /** 参加者ごとの設定 (公開用の呼び名・公開でニックネームを出すか・対戦から外すか) */
+  readonly profiles: Profiles;
+  /** ランキングを、ログインなしで見せる (管理アプリで決めた期限まで) */
+  readonly publicRanking: TimedSwitch;
+  /** 試合の一時停止と、リーグの画面の上に出すお知らせ (管理アプリ) */
+  readonly operations: Operations;
+  /** 対戦から外すまでの日数の、環境変数 (か既定) の値。管理アプリで決める前の値 */
+  readonly defaultActiveWithinDays: number;
   private readonly runner: RunnerQueue;
   private submits = new Map<string, number[]>();
   private usage = 0;
@@ -42,10 +57,18 @@ export class LeagueService {
   ) {
     const snapshot = store.loadLeague();
     this.league = snapshot ? League.fromJSON(snapshot, config.league) : new League(config.league);
-    this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save() });
+    this.profiles = new Profiles(store);
+    this.publicRanking = new TimedSwitch(store, 'publicRankingUntil', now, false, 'ランキングの公開');
+    this.operations = new Operations(store, now);
+    this.defaultActiveWithinDays = this.league.config.activeWithinDays;
+    // 管理アプリで決めた日数は、環境変数より優先する
+    const savedDays = store.loadSettings().activeWithinDays;
+    if (savedDays !== undefined) this.league.setActiveWithinDays(savedDays);
+    this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save(), isPaused: () => this.operations.isPaused() });
   }
 
-  private save(): void {
+  /** リーグの状態を保存する (管理者の操作で、名前や状態を変えたあとにも呼ぶ) */
+  save(): void {
     this.store.saveLeague(this.league.toJSON());
   }
 
@@ -73,6 +96,7 @@ export class LeagueService {
   }
 
   private publicEntry(e: Readonly<Entry>): PublicEntry {
+    const sub = this.store.submission(e.id);
     return {
       id: e.id,
       name: e.name,
@@ -84,8 +108,9 @@ export class LeagueService {
       draws: e.draws,
       losses: e.losses,
       createdAt: e.createdAt,
-      language: this.store.submission(e.id)?.language ?? null,
+      language: sub?.language ?? null,
       ...(e.suspendedReason ? { suspendedReason: e.suspendedReason } : {}),
+      ...(sub?.proxy ? { proxy: true as const } : {}),
     };
   }
 
@@ -98,13 +123,15 @@ export class LeagueService {
   /**
    * 提出する。nickname: 招待コードの発行のときに決まったニックネーム。これが表示名になる。
    * 参加者は名前を付けないので、input に name が入っていても使わない。
+   * proxy: 管理者が、本人の許可を得て、代わりに提出する (検査・頻度の制限は、本人の提出と同じ。本人のマイページに印が出る)
    */
-  submit(userId: string, input: { language?: unknown; source?: unknown }, nickname: string): PublicEntry {
+  submit(userId: string, input: { language?: unknown; source?: unknown }, nickname: string, proxy = false): PublicEntry {
     const now = this.now();
     if (typeof input.language !== 'string' || !this.config.languages.includes(input.language as BotLanguage)) {
       throw new UserError(`この言語は、いまは受け付けていません (受け付けている言語: ${this.config.languages.join(', ')})`);
     }
     const language = input.language as BotLanguage;
+    if (this.profiles.isExcluded(userId)) throw new UserError('管理者が、対戦とランキングから外しています。くわしくは、管理者に聞いてください', 403);
     if (typeof input.source !== 'string') throw new UserError('プログラムがありません');
     const problem = checkBotSource({ language, source: input.source });
     if (problem) throw new UserError(problem);
@@ -113,7 +140,7 @@ export class LeagueService {
     const version = this.league.allEntries().filter((e) => e.userId === userId).length + 1;
     const entryId = `${userId}.${version}`;
     // 先にプログラムを保存する (League に登録してから保存に失敗すると、プログラムのない参加者が残るため)
-    this.store.saveSubmission({ entryId, userId, name: nickname, language, source: input.source, createdAt: now });
+    this.store.saveSubmission({ entryId, userId, name: nickname, language, source: input.source, createdAt: now, ...(proxy ? { proxy: true as const } : {}) });
     const entry = this.league.submit({ id: entryId, userId, name: nickname, now });
     this.save();
     recent.push(now);
@@ -130,6 +157,40 @@ export class LeagueService {
     }
     if (recent.length >= SUBMIT_PER_DAY) throw new UserError(`提出は1日 ${SUBMIT_PER_DAY} 回までです`, 429);
     return recent;
+  }
+
+  /**
+   * この人のプログラムを消して、対戦とランキングから外す (招待コードを失効させるとき)。元に戻せない。
+   * 残すもの: リーグの記録 (レーティング・勝敗の数)・名前・試合の記録 (動き・結果。相手の記録でもあるため)。
+   * 消すもの: 提出したプログラム・試合の記録の中の、この人の Bot のログ。
+   * 何度呼んでもよい (消すものがなければ何もしない。提出のない人も、エラーにしない)。
+   * 先に退役させて保存してから、プログラムを消す (途中で止まっても、もう一度呼べば、続きを消せる)。消したプログラムの数を返す
+   */
+  erasePrograms(userId: string): number {
+    const entryIds = this.league
+      .allEntries()
+      .filter((e) => e.userId === userId)
+      .map((e) => e.id);
+    if (entryIds.length === 0) return 0;
+    for (const id of entryIds) this.league.retire(id);
+    this.save();
+    let programs = 0;
+    for (const id of entryIds) {
+      if (this.store.hasSubmission(id)) {
+        this.store.deleteSubmission(id);
+        programs += 1;
+      }
+    }
+    this.store.removePairLogs(new Set(entryIds));
+    if (programs > 0) console.log(`[league] ${userId} のプログラム ${programs} 件を消して、対戦とランキングから外しました`);
+    return programs;
+  }
+
+  /** プログラムが、まだサーバーに残っている人の ID */
+  usersWithPrograms(): Set<string> {
+    const users = new Set<string>();
+    for (const e of this.league.allEntries()) if (this.store.hasSubmission(e.id)) users.add(e.userId);
+    return users;
   }
 
   // ---------------------------------------------------------------- 実行プログラム (RunnerQueue に任せる)
@@ -149,10 +210,16 @@ export class LeagueService {
 
   // ---------------------------------------------------------------- 見る
 
-  /** 順位表。userId は返さない */
-  ranking(): ServiceRanking {
+  /**
+   * 順位表。userId は返さない。publicView: ログインしていない人が見る (公開) とき、ニックネームを出してよいと言っていない人
+   * (と、管理者が非表示にした人) は、公開用の呼び名にする
+   */
+  ranking(options: { publicView?: boolean } = {}): ServiceRanking {
     const r = this.league.ranking(this.now());
-    const strip = ({ userId: _userId, ...rest }: RankingResult['ranked'][number]): PublicRow => rest;
+    const strip = (row: RankingResult['ranked'][number]): PublicRow => {
+      const { userId, ...rest } = row;
+      return options.publicView ? { ...rest, name: this.profiles.publicNameOf(userId, row.name) } : rest;
+    };
     return { ranked: r.ranked.map(strip), provisional: r.provisional.map(strip) };
   }
 
@@ -186,6 +253,16 @@ export class LeagueService {
     return { ...p, logs: own };
   }
 
+  /** 対戦から外すまでの日数を変える (1〜3650)。保存されて、再起動しても残る */
+  setActiveWithinDays(days: unknown): void {
+    if (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > ACTIVE_DAYS_MAX) {
+      throw new UserError(`対戦から外すまでの日数は、1〜${ACTIVE_DAYS_MAX} の整数にしてください`);
+    }
+    this.league.setActiveWithinDays(days);
+    this.store.saveSettings({ ...this.store.loadSettings(), activeWithinDays: days });
+    console.log(`[league] 管理アプリで、対戦から外すまでの日数を ${days} 日にしました`);
+  }
+
   /** 状況: 対戦の負荷・実行プログラム・ディスクの使用量 */
   status() {
     const now = this.now();
@@ -199,6 +276,7 @@ export class LeagueService {
       diskBytes: this.usage,
       load: this.league.loadStatus(now),
       ...this.runner.state(),
+      paused: this.operations.isPaused(),
       languages: this.config.languages,
     };
   }

@@ -55,6 +55,9 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `nicknames.ts` | `NicknameRules`: ニックネームの検査 (形式・NG ワード・重複)。一括発行と公開申請で共通 |
 | `codes.ts` | `CodeAdmin`: 管理者による一括発行 (グループ名の検査)・失効 |
 | `apply.ts` | `ApplyService`: 公開申請 (申請・受付キーでの状態の確認・承認・却下・古い申請の削除) |
+| `participants.ts` | `ParticipantAdmin`: 参加者の一覧・ニックネームの付け直し・公開で名前を出さない・対戦から外す |
+| `profiles.ts` / `codename.ts` | 参加者ごとの設定 (公開用の呼び名・本人の許可・管理者の非表示と除外) と、呼び名の表 ([codenames.md](codenames.md)) |
+| `runtime-settings.ts` | 期限つきで有効にするもの (`TimedSwitch`: ランキングの公開・公開申請の受付) と、試合の一時停止・お知らせ (`Operations`)。`settings.json` に残す |
 | `session.ts` | ログインのセッション (署名つきのクッキー) |
 | `store.ts` / `config.ts` / `errors.ts` | ファイルへの保存・環境変数の読み込み・利用者に見せてよい失敗 (`UserError`) |
 
@@ -95,15 +98,17 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 | | 内容 |
 |---|---|
-| `GET /api/league/info` | ログイン不要。公開申請を受け付けているか (`applyOpen`) |
+| `GET /api/league/info` | ログイン不要。ランキングを公開しているか (`publicRanking`)・公開申請を受け付けているか (`applyOpen`)・お知らせ (`notice`)。画面は 1 分ごとに読み直す |
 | `POST /api/league/apply` `{nickname}` | ログイン不要。公開申請。受付キーを 1 回だけ返す。IP ごとに 15 分 5 回まで |
 | `POST /api/league/apply/status` `{receiptKey}` | ログイン不要。申請の状態 (確認待ち・却下と理由・承認ならコード)。IP ごとに 15 分 30 回まで |
 | `POST /api/league/login` `{code}` | 招待コードでログイン。IP ごとに 15 分 10 回まで |
 | `POST /api/league/logout` | |
-| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、ニックネーム (`nickname`。発行のときに決まったもの) |
+| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、ニックネーム (`nickname`。発行のときに決まったもの)、公開での名前の設定 (`profile`) |
+| `GET /api/league/me/codenames` | 公開用の呼び名の候補 (ほかの人が使っていないもの 4 つ) |
+| `POST /api/league/me/profile` `{codename?, showNickname?}` | 公開用の呼び名 (候補の表のもの) と、ニックネームを公開ランキングに出してよいか |
 | `GET /api/league/me/entries/:id/source` | 自分が提出したプログラム |
 | `POST /api/league/submissions` `{language, source}` | 提出。30秒に1回・1日30回まで。**名前を送っても使わず、ニックネームが表示名になる** |
-| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`)。`userId` は返さない |
+| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`)。`userId` は返さない。管理アプリで公開している間は、ログインなしでも見られる (そのときの名前は、許可した人だけニックネーム、ほかは呼び名) |
 | `GET /api/league/pairs?mine=1` | 最近の対戦 |
 | `GET /api/league/pairs/:id` | 2試合の記録 (棋譜)。Bot のログは本人のぶんだけ |
 | `GET /api/league/status` | 負荷の状況・実行プログラムの状態 (最後の問い合わせ・試合中か)・データの置き場の使用量 (`diskBytes`。永続ディスクが足りなくなる前に気づくための目安) |
@@ -113,9 +118,27 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 | | 内容 |
 |---|---|
-| `POST /api/admin/issue` `{labels, groupName?, days?, noExpiry?}` | 一括発行 (最大 500 人)。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは名前で選び、なければ作る (省くと、公開申請のグループ) |
-| `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。コードそのものは含まない) |
-| `POST /api/admin/revoke` `{serial}` | コードを失効させる (そのセッションも、すぐに使えなくなる)。すでに失効済みなら 409 |
+| `POST /api/admin/issue` `{labels, group?, groupName?, days?, noExpiry?}` | 一括発行 (最大 500 人)。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは ID (`group`) か名前 (`groupName`。なければ作る) で選ぶ (どちらもなければ、公開申請のグループ) |
+| `GET /api/admin/groups` | グループの一覧 (公開申請のグループが先頭。既定の有効日数・発行した数・有効な数つき) |
+| `POST /api/admin/groups` `{name, validityDays?}` | グループを作る (同じ名前は 409。有効日数を省くとサーバーの既定、`null` は期限なし) |
+| `POST /api/admin/groups/:id` `{name?, validityDays?}` | グループの名前・既定の有効日数を変える (公開申請のグループは 409) |
+| `POST /api/admin/groups/:id/delete` | グループを消す (メンバーがいる・公開申請のグループは 409) |
+| `POST /api/admin/codes/move` `{serials, group}` | 選んだコードを、既存のグループへ移す (公開申請のグループへは移せない) |
+| `POST /api/admin/codes/revoke` `{serials}` | 選んだコードを、まとめて失効させる (プログラムも消す。すでに失効している人は、残っているプログラムだけ消す) |
+| `POST /api/admin/codes/extend` `{serials, days?, noExpiry?}` | 選んだコードの期限を延ばす (縮めない。日数を省くと、それぞれのグループの既定)。コードは変わらない |
+| `GET /api/admin/participants` | 参加者 (提出した人) の一覧。ユーザーごとに、いちばん新しい提出の名前・成績・状態と、対戦から外しているか |
+| `POST /api/admin/participants/:userId/nickname` `{nickname}` | ニックネームの付け直し (検査を通ったものだけ)。台帳・リーグの表示名・提出・棋譜の名前を、まとめて変える |
+| `POST /api/admin/participants/:userId/submission` `{language, source}` | 代理提出 (本人の許可を得て預かったプログラムを、その人の提出として登録する)。表示名・検査・頻度の制限は本人の提出と同じ。失効したコードの人は 409。本人のマイページに「管理者が代理で提出」と出る (`proxy`) |
+| `POST /api/admin/participants/:userId/hidden` `{hidden}` | 公開ランキングで、ニックネームを出さない (本人の許可より優先)・出せるようにする |
+| `GET /api/admin/settings` / `POST /api/admin/settings` `{activeWithinDays?, paused?, publicRankingHours?, applyHours?}` | 対戦から外すまでの日数 (環境変数より優先)・試合の一時停止 (実行プログラムに新しい試合を渡さない)・ランキングの公開と公開申請の受付 (時間を決めて始める。1〜720 時間。0 ですぐにやめる。時間が来ると自動で戻る)。どれかが正しくなければ、何も変えない。`settings.json` に残る |
+| `GET /api/admin/ranking` | 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う |
+| `POST /api/admin/notice` `{text, hours?}` | リーグの画面の上に出すお知らせ (200 文字まで。空で消す。`hours` を省くと、消すまで出す) |
+| `POST /api/admin/participants/:userId/excluded` `{excluded}` | 対戦とランキングから外す・戻す。外している間は、提出し直しもできない (`profiles.json` に残る) |
+| `GET /api/admin/status` | 状況 (確認待ちの件数・発行数・申請の受付・実行プログラムの最後の問い合わせ・今日の負荷・言語・データの使用量)。管理アプリのホームと定期確認に使う。時間を決めて始めた公開と受付の期限 (`expires`。期限の 1 日前の通知に使う) |
+| `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。プログラムが残っているか `hasProgram`。コードそのものは含まない) |
+| `GET /api/admin/codes/:serial` | 発行済みのコードを、もう一度見る (配ったコードをなくした人向け。秘密鍵と台帳から作り直す) |
+| `POST /api/admin/revoke` `{serial}` | コードを失効させる (そのセッションも、すぐに使えなくなる)。**その人のプログラムと、棋譜の中の Bot のログも消し、対戦とランキングから外す** (元に戻せない。成績・名前・試合の動きは残る)。消した数を `erasedPrograms` で返す。すでに失効済みなら 409 |
+| `GET /api/admin/export` | 台帳と申請の写し (バックアップ用。ニックネームが入る。受付キーのハッシュ・コードは入らない) |
 | `GET /api/admin/applications?state=` | 公開申請の一覧 (`pending` / `approved` / `rejected`。省くと全部)。受付キーは入らない |
 | `POST /api/admin/applications/:id/approve` `{nickname?}` | 承認する (公開申請のグループに発行する)。`nickname` で直して承認もできる。承認・却下済みなら 409 |
 | `POST /api/admin/applications/:id/reject` `{reason?}` | 却下する。理由は申請した人に見える |
@@ -131,7 +154,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 ### 保存するもの (`LEAGUE_DATA_DIR`)
 `league.json` (League の状態)、`submissions/` (提出)、`pairs/` (棋譜、14日で消す)、
 `invite-ledger.json` (発行したコードの台帳。ニックネームとグループは入るが、コードは持たない)、
-`applications/` (公開申請。受付キーは持たず、秘密鍵つきのハッシュだけ)。
+`applications/` (公開申請。受付キーは持たず、秘密鍵つきのハッシュだけ)、`profiles.json` (参加者ごとの設定: 公開用の呼び名・本人の許可・管理者の非表示と除外)、`settings.json` (管理アプリで切り替えた、公開と受付の期限・一時停止・お知らせ・対戦から外すまでの日数)。
 
 **Render の無料枠では、これらはスピンダウンや再デプロイのたびに消える** (無料の Web サービスには永続ディスクがない)。
 永続ディスクの付く有料のインスタンスにして、`LEAGUE_DATA_DIR` をディスクの接続先にする ([deploy.md](deploy.md))。

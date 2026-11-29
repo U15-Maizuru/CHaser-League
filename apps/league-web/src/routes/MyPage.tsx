@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { api, type Me, type MyEntry, type PairSummary } from '../api';
+import { api, type Me, type MyEntry, type PairSummary, type Profile } from '../api';
 import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
 import { currentLang, t, tf } from '../i18n';
 
@@ -20,6 +20,7 @@ function Current({ entry }: { entry: MyEntry }) {
       <p className="league-current__name">{entry.name}</p>
       <p className="league-sub">
         {languageText(entry.language)} · {dateTime(entry.createdAt)}
+        {entry.proxy ? ` ${t('(管理者が代理で提出)')}` : ''}
       </p>
       {entry.suspendedReason ? (
         <p className="notice" role="status">
@@ -54,6 +55,9 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [pairs, setPairs] = useState<PairSummary[] | null>(null);
+  const [profile, setProfile] = useState<Profile>(me.profile);
+  const [candidates, setCandidates] = useState<string[] | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -88,6 +92,24 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
   };
 
   const mine = new Set(me.entries.map((e) => e.id));
+
+  const changeProfile = async (input: { codename?: string; showNickname?: boolean }) => {
+    setProfileError(null);
+    try {
+      setProfile((await api.setProfile(input)).profile);
+      setCandidates(null);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const loadCandidates = async () => {
+    setProfileError(null);
+    try {
+      setCandidates((await api.codenames()).candidates);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   return (
     <div className="page">
@@ -157,7 +179,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
           )}
         </section>
 
-        {/* 4. たまにしか見ないもの: 過去のプログラム (たたんでおく) */}
+        {/* 4. たまにしか見ないもの: 過去のプログラム・公開での名前 (たたんでおく) */}
         {past.length > 0 ? (
           <details className="card league-card league-details">
             <summary>
@@ -178,6 +200,36 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
             </ul>
           </details>
         ) : null}
+
+        <details className="card league-card league-details">
+          <summary>{t('公開ランキングでの名前')}</summary>
+          <p className="league-sub">{t('ログインしていない人にも見せるランキング (大会のときなど) では、ふだんは、この呼び名で出ます。')}</p>
+          <p>
+            {t('公開での呼び名')}: <strong>{profile.codename}</strong>{' '}
+            <button type="button" className="btn" onClick={() => void loadCandidates()}>
+              {t('別の呼び名にする')}
+            </button>
+          </p>
+          {candidates ? (
+            <div className="league-candidates" role="group" aria-label={t('呼び名を選んでください')}>
+              {candidates.map((c) => (
+                <button key={c} type="button" className="btn" onClick={() => void changeProfile({ codename: c })}>
+                  {c}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <label className="league-check">
+            <input type="checkbox" checked={profile.showNickname} onChange={(e) => void changeProfile({ showNickname: e.target.checked })} />
+            <span>{t('ニックネームも、公開のランキングに出してよい')}</span>
+          </label>
+          {profile.hidden ? <p className="league-sub">{t('管理者の設定で、いまは、公開では呼び名のままです。')}</p> : null}
+          {profileError ? (
+            <p className="notice" role="alert">
+              {profileError}
+            </p>
+          ) : null}
+        </details>
 
         <div className="league-actions">
           <button className="btn" onClick={onLogout}>

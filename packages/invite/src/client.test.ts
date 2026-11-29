@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AdminClient, AdminError, csvField, entriesToCsv, expiryText, jstDate, jstDateTime } from './client.ts';
+import { AdminClient, AdminError, csvField, entriesToCsv, expiryText, jstDate, jstDateTime, rankingToCsv } from './client.ts';
 
 /** fetch のふりをする。calls に、送られた要求が入る */
 function fake(respond: (url: string, init: RequestInit) => Response | Promise<Response> | Error) {
@@ -79,5 +79,11 @@ describe('表示・CSV', () => {
     expect(csv).toContain('たろう,AAAAA-BBBBB,2026-12-20\r\n');
     expect(csv).toContain('"は,な",CCCCC-DDDDD,期限なし\r\n');
     expect(csv.endsWith('\r\n')).toBe(true);
+  });
+
+  it('順位表の CSV: BOM つき。順位のついた人、暫定の人の順。レーティングは整数にする', () => {
+    const row = (rank: number, name: string, rating: number) => ({ rank, id: name, name, rating, rd: 50, score: 0, games: 3, wins: 2, draws: 0, losses: 1 });
+    const csv = rankingToCsv({ ranked: [row(1, 'たろう', 1612.4)], provisional: [row(0, 'は,な', 1500)] });
+    expect(csv.split('\r\n')).toEqual(['﻿順位,名前,レーティング,試合,勝ち,引き分け,負け', '1,たろう,1612,3,2,0,1', '(暫定),"は,な",1500,3,2,0,1', '']);
   });
 });

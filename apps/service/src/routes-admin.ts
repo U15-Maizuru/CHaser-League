@@ -2,27 +2,219 @@
 // 招待コードの一括発行・一覧・失効と、公開申請の承認・却下。
 
 import express, { type Router } from 'express';
+import type { AdminStatus, LeagueSettings } from '@league/invite';
 import type { ApplyService } from './apply.js';
 import type { CodeAdmin } from './codes.js';
+import { ACTIVE_DAYS_MAX, type LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
+import type { ParticipantAdmin } from './participants.js';
+import { TimedSwitch, type TimedState } from './runtime-settings.js';
+import { UserError } from './errors.js';
 
-export function adminRouter(deps: { codes: CodeAdmin; apply: ApplyService; token: string }): Router {
-  const { codes, apply } = deps;
+/** 時間を決めて有効にしているものの期限 (ms)。環境変数で常時、または有効でなければ null */
+function expiry(state: TimedState): number | null {
+  return state.active && !state.always ? state.until : null;
+}
+import type { ServerLedger } from './server-ledger.js';
+
+export interface AdminRouteDeps {
+  codes: CodeAdmin;
+  apply: ApplyService;
+  service: LeagueService;
+  ledger: ServerLedger;
+  participants: ParticipantAdmin;
+  token: string;
+}
+
+export function adminRouter(deps: AdminRouteDeps): Router {
+  const { codes, apply, service, ledger, participants } = deps;
   const router = express.Router();
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、招待コードが入る
     next();
   });
+  // 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する。
+  // プログラムは最大 100KB なので、ほかより大きな本文を受ける (リーグの画面からの提出と同じ上限)
+  router.post(
+    '/participants/:userId/submission',
+    express.json({ limit: '256kb' }),
+    requireJson,
+    handle((req, res) => {
+      const entry = participants.submitFor(String(req.params.userId), (req.body ?? {}) as { language?: unknown; source?: unknown });
+      res.status(201).json({ ok: true, entry, participants: participants.list() });
+    }),
+  );
+
   router.use(express.json({ limit: '64kb' })); // 一括発行は、最大 500 人ぶんのニックネームが入る
+
+  // 管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う
+  router.get('/status', (_req, res) => {
+    const st = service.status();
+    const status: AdminStatus = {
+      now: st.now,
+      diskBytes: st.diskBytes,
+      pendingCount: apply.pendingCount(),
+      issuedCount: codes.issuedCount(),
+      applyOpen: apply.open,
+      runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },
+      load: st.load,
+      languages: st.languages,
+      paused: st.paused,
+      expires: { publicRanking: expiry(service.publicRanking.state()), apply: expiry(apply.openState()) },
+    };
+    res.json({ ok: true, ...status });
+  });
 
   // 一括発行 (講習会で配る、など)。ニックネームは、その場でサーバーの台帳に登録される。応答に、コードが入る
   router.post(
     '/issue',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { labels?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown };
-      res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { groupName: body.groupName, days: body.days, noExpiry: body.noExpiry }) });
+      const body = (req.body ?? {}) as { labels?: unknown; group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown };
+      res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { group: body.group, groupName: body.groupName, days: body.days, noExpiry: body.noExpiry }) });
+    }),
+  );
+
+  // リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・公開申請の受付)。変えた値は保存されて、再起動しても残る
+  const leagueSettings = (): LeagueSettings => ({
+    activeWithinDays: service.league.config.activeWithinDays,
+    defaultActiveWithinDays: service.defaultActiveWithinDays,
+    paused: service.operations.isPaused(),
+    notice: service.operations.noticeNow(),
+    publicRanking: service.publicRanking.state(),
+    apply: apply.openState(),
+  });
+  router.get('/settings', (_req, res) => {
+    res.json({ ok: true, ...leagueSettings() });
+  });
+
+  router.post(
+    '/settings',
+    requireJson,
+    handle((req, res) => {
+      // 渡された設定だけ変える。どれかが正しくなければ、何も変えない (先に全部確かめる)
+      const body = (req.body ?? {}) as { activeWithinDays?: unknown; paused?: unknown; publicRankingHours?: unknown; applyHours?: unknown };
+      const { activeWithinDays: days, paused, publicRankingHours, applyHours } = body;
+      if (days === undefined && paused === undefined && publicRankingHours === undefined && applyHours === undefined) throw new UserError('変える設定がありません');
+      if (paused !== undefined && typeof paused !== 'boolean') throw new UserError('一時停止するかどうかの指定が正しくありません');
+      if (days !== undefined && (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > ACTIVE_DAYS_MAX)) {
+        throw new UserError(`対戦から外すまでの日数は、1〜${ACTIVE_DAYS_MAX} の整数にしてください`);
+      }
+      const publicHours = publicRankingHours === undefined ? undefined : TimedSwitch.checkHours(publicRankingHours, 'ランキングを公開する');
+      if (applyHours !== undefined) TimedSwitch.checkHours(applyHours, '申請を受け付ける');
+      if (days !== undefined) service.setActiveWithinDays(days);
+      if (paused !== undefined) service.operations.setPaused(paused);
+      if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
+      if (applyHours !== undefined) apply.setOpenHours(applyHours);
+      res.json({ ok: true, ...leagueSettings() });
+    }),
+  );
+
+  // 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う
+  router.get('/ranking', (_req, res) => {
+    res.json({ ok: true, ...service.ranking() });
+  });
+
+  // リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (省略は、消すまで)
+  router.post(
+    '/notice',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { text?: unknown; hours?: unknown };
+      service.operations.setNotice(body.text, body.hours);
+      res.json({ ok: true, ...leagueSettings() });
+    }),
+  );
+
+  // グループの一覧 (公開申請のグループが先頭。発行した数・有効な数つき)
+  router.get('/groups', (_req, res) => {
+    res.json({ ok: true, groups: codes.groups() });
+  });
+
+  // グループを作る・名前と有効日数を変える・消す (メンバーがいないものだけ)。ID は、画面には出さない
+  const groupId = (raw: string): number => (/^[0-9]{1,9}$/.test(raw) ? Number(raw) : Number.NaN);
+  router.post(
+    '/groups',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown };
+      res.status(201).json({ ok: true, groups: codes.createGroup(body.name, body.validityDays) });
+    }),
+  );
+  router.post(
+    '/groups/:id',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown };
+      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays }) });
+    }),
+  );
+  router.post(
+    '/groups/:id/delete',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, groups: codes.deleteGroup(groupId(String(req.params.id))) });
+    }),
+  );
+
+  // 選んだコードを、既存のグループへ移す
+  router.post(
+    '/codes/move',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { serials?: unknown; group?: unknown };
+      res.json({ ok: true, moved: codes.moveCodes(body.serials, body.group) });
+    }),
+  );
+
+  // 選んだコードを、まとめて失効させる (その人たちのプログラムも消す。すでに失効している人は、残っているプログラムだけを消す)
+  router.post(
+    '/codes/revoke',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...codes.revokeMany((req.body as { serials?: unknown } | undefined)?.serials) });
+    }),
+  );
+
+  // 選んだコードの期限を延ばす (期限は台帳にあるので、延ばしても、コードは変わらない)
+  router.post(
+    '/codes/extend',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...codes.extendCodes((req.body ?? {}) as { serials?: unknown; days?: unknown; noExpiry?: unknown }) });
+    }),
+  );
+
+  // 参加者 (提出した人) の一覧と、ニックネームの付け直し・対戦から外す
+  router.get('/participants', (_req, res) => {
+    res.json({ ok: true, participants: participants.list() });
+  });
+
+  router.post(
+    '/participants/:userId/nickname',
+    requireJson,
+    handle((req, res) => {
+      participants.rename(String(req.params.userId), (req.body as { nickname?: unknown } | undefined)?.nickname);
+      res.json({ ok: true, participants: participants.list() });
+    }),
+  );
+
+  router.post(
+    '/participants/:userId/hidden',
+    requireJson,
+    handle((req, res) => {
+      participants.setHidden(String(req.params.userId), (req.body as { hidden?: unknown } | undefined)?.hidden);
+      res.json({ ok: true, participants: participants.list() });
+    }),
+  );
+
+  router.post(
+    '/participants/:userId/excluded',
+    requireJson,
+    handle((req, res) => {
+      participants.setExcluded(String(req.params.userId), (req.body as { excluded?: unknown } | undefined)?.excluded);
+      res.json({ ok: true, participants: participants.list() });
     }),
   );
 
@@ -31,14 +223,27 @@ export function adminRouter(deps: { codes: CodeAdmin; apply: ApplyService; token
     res.json({ ok: true, issued: codes.issuedList() });
   });
 
+  // 発行済みのコードを、もう一度見る (配ったコードをなくした人向け)
+  router.get(
+    '/codes/:serial',
+    handle((req, res) => {
+      res.json({ ok: true, code: codes.codeOf(req.params.serial) });
+    }),
+  );
+
+  // 失効は、その人のプログラムを消して、対戦とランキングから外すことまで含む (消した数を erasedPrograms に数える)
   router.post(
     '/revoke',
     requireJson,
     handle((req, res) => {
-      codes.revoke((req.body as { serial?: unknown } | undefined)?.serial);
-      res.json({ ok: true });
+      res.json({ ok: true, ...codes.revoke((req.body as { serial?: unknown } | undefined)?.serial) });
     }),
   );
+
+  // 台帳と申請の写し (バックアップ用)。ニックネームが入る。受付キーのハッシュは入らない
+  router.get('/export', (_req, res) => {
+    res.json({ ok: true, ledger: ledger.snapshot(), applications: apply.list('all') });
+  });
 
   // 公開申請の一覧 (受付キーは入らない)。?state=pending / approved / rejected (ないときは全部)
   router.get('/applications', (req, res) => {

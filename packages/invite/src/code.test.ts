@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { serialOfUserId } from './client-format.ts';
 import { DAY_MS, deriveCode, expiryDayOf, expiryEndMs, formatCode, normalizeCode, userIdOf } from './code.ts';
 
 const SECRET = randomBytes(32);
@@ -15,6 +16,11 @@ describe('期限と ID', () => {
   it('ユーザー ID は、通し番号から決まる', () => {
     expect(userIdOf(1)).toBe('u00001');
     expect(userIdOf(1)).not.toBe(userIdOf(2));
+  });
+
+  it('ユーザー ID から、通し番号に戻せる。形が違うものは null', () => {
+    for (const n of [1, 36, 12345, 0xffffff]) expect(serialOfUserId(userIdOf(n))).toBe(n);
+    for (const bad of ['', 'u1', 'x00001', 'u0000A', 'u-0001', 'u000001']) expect(serialOfUserId(bad), bad).toBeNull();
   });
 });
 

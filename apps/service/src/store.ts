@@ -5,6 +5,8 @@
 //   pairs/<id>.json        1ペア (2試合) の記録とログ。League の保存期間を過ぎたら消す
 //   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
 //   applications/<id>.json 公開申請 (ニックネーム案と、承認の状態)。受付キーそのものは持たず、ハッシュだけ
+//   profiles.json          参加者ごとの設定 (公開用の呼び名・ニックネームを公開で出してよいか・管理者の非表示と除外)
+//   settings.json          管理アプリで決めた、実行中に切り替える設定 (ランキングの公開・申請の受付の期限など)
 //
 // 書き込みは、一時ファイルに書いてから置き換える (途中で止まっても、壊れたファイルが残らない)。
 
@@ -22,6 +24,8 @@ export interface Submission {
   language: BotLanguage;
   source: string;
   createdAt: number;
+  /** 管理者が、本人の許可を得て、代わりに提出したもの */
+  proxy?: true;
 }
 
 export interface StoredGame {
@@ -59,6 +63,38 @@ export interface Application {
   /** 承認したときの、台帳の通し番号 */
   serial?: number;
   warnings: LabelWarning[];
+}
+
+/** 参加者ごとの設定 */
+export interface Profile {
+  /** 公開用の呼び名 (色 + 動物)。最初に使うときに割り当てる */
+  codename?: string;
+  /** 本人が、ニックネームを公開ランキングに出してよいと言っているか (既定は出さない) */
+  showNickname?: boolean;
+  /** 管理者が、公開ランキングでニックネームを出さないようにしているか (本人の許可より優先) */
+  hidden?: boolean;
+  /** 管理者が、対戦とランキングから外している (外している間は、提出し直しもできない) */
+  excluded?: true;
+}
+
+/** 管理アプリから変えられる設定 (settings.json)。ないものは、既定 (環境変数) の値 */
+export interface StoredSettings {
+  /** ランキングを、ログインなしで見せる期限 (ms) */
+  publicRankingUntil?: number;
+  /** 公開申請を受け付ける期限 (ms) */
+  applyOpenUntil?: number;
+  /** 試合を一時停止している */
+  paused?: true;
+  /** リーグの画面の上に出すお知らせ */
+  notice?: Notice;
+  /** 対戦から外すまでの日数 (環境変数 LEAGUE_ACTIVE_DAYS の代わりに使う) */
+  activeWithinDays?: number;
+}
+
+export interface Notice {
+  text: string;
+  /** 表示の期限 (ms)。null は、消すまで */
+  until: number | null;
 }
 
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -107,6 +143,63 @@ export class FileStore {
   submission(entryId: string): Submission | null {
     if (!SAFE_ID.test(entryId)) return null;
     return this.read<Submission>(this.file('submissions', entryId));
+  }
+
+  hasSubmission(entryId: string): boolean {
+    return SAFE_ID.test(entryId) && fs.existsSync(this.file('submissions', entryId));
+  }
+
+  deleteSubmission(entryId: string): void {
+    if (SAFE_ID.test(entryId)) fs.rmSync(this.file('submissions', entryId), { force: true });
+  }
+
+  /**
+   * 棋譜を 1 つずつ読んで、change が true を返したものだけ書き直す。書き直した数を返す。
+   * 棋譜は、書かれた時刻 (mtime) で古いものを消すので、書き直しても、時刻は元のままにする (消える日が延びないように)
+   */
+  private rewritePairs(change: (p: StoredPair) => boolean): number {
+    const dir = path.join(this.dir, 'pairs');
+    let changed = 0;
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith('.json')) continue;
+      const file = path.join(dir, name);
+      const p = this.read<StoredPair>(file);
+      if (!p || !change(p)) continue;
+      const { atime, mtime } = fs.statSync(file);
+      this.write(file, p);
+      fs.utimesSync(file, atime, mtime);
+      changed += 1;
+    }
+    return changed;
+  }
+
+  /** 提出したプログラムの、表示名を付け直す (ニックネームの付け直し) */
+  renameSubmission(entryId: string, name: string): void {
+    const s = this.submission(entryId);
+    if (s) this.saveSubmission({ ...s, name });
+  }
+
+  /** 棋譜の中の、参加者の表示名を付け直す (entryId → 新しい名前)。書き直した数を返す */
+  renamePairNames(names: ReadonlyMap<string, string>): number {
+    return this.rewritePairs((p) => {
+      let touched = false;
+      for (const [id, name] of names) {
+        if (id in p.names && p.names[id] !== name) {
+          p.names[id] = name;
+          touched = true;
+        }
+      }
+      return touched;
+    });
+  }
+
+  /** 棋譜から、この参加者たちの Bot のログを消す (プログラムを消すとき。試合の動きと結果は、相手の記録でもあるので残す) */
+  removePairLogs(entryIds: ReadonlySet<string>): number {
+    return this.rewritePairs((p) => {
+      const ids = Object.keys(p.logs).filter((id) => entryIds.has(id));
+      for (const id of ids) delete p.logs[id];
+      return ids.length > 0;
+    });
   }
 
   savePair(p: StoredPair): void {
@@ -168,6 +261,23 @@ export class FileStore {
       return total;
     };
     return walk(this.dir);
+  }
+
+  loadSettings(): StoredSettings {
+    return this.read<StoredSettings>(path.join(this.dir, 'settings.json')) ?? {};
+  }
+
+  saveSettings(settings: StoredSettings): void {
+    this.write(path.join(this.dir, 'settings.json'), settings);
+  }
+
+  /** 参加者ごとの設定 (userId → 設定) */
+  loadProfiles(): Record<string, Profile> {
+    return this.read<Record<string, Profile>>(path.join(this.dir, 'profiles.json')) ?? {};
+  }
+
+  saveProfiles(profiles: Record<string, Profile>): void {
+    this.write(path.join(this.dir, 'profiles.json'), profiles);
   }
 
   /** 招待コードの台帳 (なければ、通し番号がランダムな位置から始まる空の台帳) */

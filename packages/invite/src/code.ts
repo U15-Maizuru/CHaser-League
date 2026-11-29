@@ -11,6 +11,7 @@
 // 注意: コードは「合言葉」と同じで、知っている人はそのユーザーとして振る舞える。
 
 import { createHmac } from 'node:crypto';
+import { userIdOfSerial } from './client-format.ts';
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // I L O U を使わない (Crockford)
 const CODE_CHARS = 10;
@@ -43,10 +44,8 @@ export function expiryEndMs(expiryDay: number): number {
   return EPOCH_JST_MS + (expiryDay + 1) * DAY_MS;
 }
 
-/** ユーザーの識別子。コード1つにつき1ユーザー */
-export function userIdOf(serial: number): string {
-  return `u${serial.toString(36).padStart(5, '0')}`;
-}
+/** ユーザーの識別子。コード1つにつき1ユーザー (画面でも使うので、client-format.ts にある) */
+export const userIdOf = userIdOfSerial;
 
 function checkSecret(secret: Buffer | string): Buffer {
   const key = typeof secret === 'string' ? Buffer.from(secret, 'base64') : secret;

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { api } from '../api';
 import { t } from '../i18n';
 
-export function Login({ onLogin, applyOpen }: { onLogin: () => void; applyOpen: boolean }) {
+export function Login({ onLogin, applyOpen, publicRanking }: { onLogin: () => void; applyOpen: boolean; publicRanking: boolean }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,6 +58,13 @@ export function Login({ onLogin, applyOpen }: { onLogin: () => void; applyOpen: 
           <p>
             <Link to="/apply" className="btn">
               {t('招待コードをもらう (申請する)')}
+            </Link>
+          </p>
+        ) : null}
+        {publicRanking ? (
+          <p>
+            <Link to="/ranking" className="btn">
+              {t('ランキングを見る')}
             </Link>
           </p>
         ) : null}

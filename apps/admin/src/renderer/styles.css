@@ -1,0 +1,968 @@
+:root {
+  --bg: #f5f7fb;
+  --surface: #ffffff;
+  --text: #1c2430;
+  --muted: #5d6b7e;
+  --border: #d5dbe5;
+  --accent: #0b5fff;
+  --accent-text: #ffffff;
+  --danger: #c62828;
+  --warn: #9a5b00;
+  --ok: #1b7a3a;
+  --nav: #101a2c;
+  --nav-text: #dfe6f3;
+  /* カード・表の、ごく薄い影 (背景から少し浮かせて、区切りを見やすく) */
+  --shadow: 0 1px 2px rgba(16, 26, 44, 0.06), 0 1px 1px rgba(16, 26, 44, 0.04);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1522;
+    --surface: #182033;
+    --text: #e8edf6;
+    --muted: #9aa8bd;
+    --border: #2b3650;
+    --accent: #5b8cff;
+    --accent-text: #0b1020;
+    --danger: #ff7b72;
+    --warn: #e0a94c;
+    --ok: #5fcf85;
+    --nav: #0a101c;
+    --shadow: none;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.6 'Yu Gothic UI', 'Hiragino Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+#root {
+  height: 100%;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 188px 1fr;
+  height: 100%;
+}
+
+.nav {
+  background: var(--nav);
+  color: var(--nav-text);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 8px;
+}
+
+.nav__title {
+  font-size: 15px;
+  margin: 4px 8px 12px;
+}
+
+.nav__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav__item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.nav__item--active {
+  background: rgba(255, 255, 255, 0.16);
+  font-weight: 700;
+}
+
+.nav__item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.nav__foot {
+  margin: auto 8px 4px;
+  font-size: 12px;
+  color: #9fb0cc;
+}
+
+.badge {
+  background: #ff5252;
+  color: #fff;
+  border-radius: 999px;
+  min-width: 22px;
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.main {
+  overflow: auto;
+  padding: 18px 24px 32px;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.page-head h2 {
+  margin: 0 auto 0 0;
+  font-size: 20px;
+}
+
+h3 {
+  margin: 0 0 6px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 880px;
+}
+
+.card > p,
+.card > h3 {
+  margin: 0;
+}
+
+/* カードの中の、単独のボタンは、横いっぱいに伸ばさない */
+.card > .btn {
+  align-self: flex-start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field--short {
+  width: 150px;
+}
+
+.row {
+  display: flex;
+  gap: 18px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-bottom: 6px;
+}
+
+/* 説明の文は、横に長くしない (読みやすい長さで折り返す)。画面・区切りの説明は .lead、カードの説明は .card__desc */
+.lead,
+.card__desc,
+.note {
+  max-width: 44em;
+}
+
+.lead {
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+
+.card > .card__desc {
+  margin-top: -6px;
+}
+
+/* 一覧の上の、操作の帯。絞り込みなどは左、「読み直す」は右の端 (.toolbar__end) に置く */
+.toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+
+.toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.toolbar .input {
+  width: auto;
+}
+
+.toolbar .input--search {
+  width: 260px;
+}
+
+.toolbar__end {
+  margin-left: auto;
+}
+
+.input {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 10px;
+  width: 100%;
+}
+
+.input:focus-visible,
+.btn:focus-visible,
+.nav__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.input--search {
+  width: 220px;
+}
+
+.textarea {
+  resize: vertical;
+  font-family: inherit;
+}
+
+.btn {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.btn--danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* 注意: 影響はあるが、あとで戻せる操作 (一時停止・対戦から外す・公開しない など)。赤 (元に戻せない) とは、色で区別する */
+.btn--warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.btn--solid-warn {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* 危険な操作の、実行ボタン (確認の画面で、塗りつぶして目立たせる) */
+.btn--solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  font-weight: 700;
+}
+
+.inline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* 確認の画面 */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 16, 28, 0.55);
+}
+
+.dialog {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 20px 22px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.dialog h3 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+.dialog__body p {
+  margin: 0 0 8px;
+}
+
+.dialog__message {
+  white-space: pre-wrap;
+}
+
+.dialog__body ul {
+  margin: 0 0 10px;
+  padding-left: 1.3em;
+}
+
+.dialog__body li {
+  margin-bottom: 4px;
+}
+
+.dialog__names {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-height: 9em;
+  overflow: auto;
+}
+
+.dialog__buttons {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+/* 一覧の、選んだ件数の操作の帯 */
+.selection-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+/* 小さいボタン (表の行を開く など) */
+.btn--mini {
+  font-size: 12px;
+  padding: 0 8px;
+  line-height: 20px;
+  border-radius: 5px;
+}
+
+/* まとめての操作: 左に「何についての操作か」、右に操作 */
+.bulk {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 14px;
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.bulk__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* 押すと開く行 */
+.row--openable {
+  cursor: pointer;
+}
+
+.row--open td {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.col-open {
+  width: 1%;
+  text-align: right;
+}
+
+/* 開いた行の中: 1 人の対応を、目的ごとの 3 つに分ける */
+.person {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  padding: 4px 0;
+  cursor: auto;
+}
+
+.person__part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.person__part h4 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.person__part .facts {
+  margin: 0;
+  gap: 4px 14px;
+}
+
+.person__part p {
+  margin: 0;
+}
+
+.col-check {
+  width: 2.2em;
+  text-align: center;
+}
+
+/* 横に並べる操作の中の、ラベルつきの入力 (ラベルと入力を、1 行に) */
+.inline label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.input--short {
+  width: 7em;
+}
+
+.inline .input {
+  width: auto;
+}
+
+.inline .input--search {
+  width: 260px;
+}
+
+.inline .input--short {
+  width: 7em;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.seg__item {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 0;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.seg__item--on {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* 枠と角の丸みは、外側に付ける (表そのものは、線をまとめると角が丸くならないので) */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.table-wrap > .table {
+  border: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.table th {
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--muted) 7%, var(--surface));
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* 行を目で追いやすく (横に長い表で、どの行か見失わない) */
+.table tbody tr:not(.row--detail):not(.row--open):hover td {
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+}
+
+/* 表の中のボタンは、ひと回り小さく (行の高さをそろえ、中身より目立たせない) */
+.table .btn:not(.btn--mini) {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+/* 行の下に開く、その行の詳細 (コードを見る など) */
+.row--detail td {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.row--detail .code--big {
+  font-size: 20px;
+}
+
+.row--dim td {
+  color: var(--muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.status {
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  color: var(--muted);
+}
+
+.status--active {
+  color: var(--ok);
+}
+
+.status--revoked {
+  color: var(--danger);
+}
+
+.status--expired {
+  color: var(--muted);
+}
+
+/* お知らせの帯: 入力欄やカードと見分けがつくよう、色を敷いて、左に太い線を引く */
+.notice {
+  --tone: var(--accent);
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
+  border-left: 4px solid var(--tone);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tone) 7%, var(--surface));
+  margin: 0 0 8px;
+}
+
+.notice--error {
+  --tone: var(--danger);
+  color: var(--danger);
+}
+
+.pre {
+  white-space: pre-wrap;
+}
+
+.warn {
+  color: var(--warn);
+  font-size: 13px;
+  margin: 2px 0 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Courier New', monospace;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+.code--big {
+  font-size: 22px;
+  margin: 0;
+}
+
+/* ホームの、数字のカード */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+/* 押せるカード (ほかの画面へ) */
+.stat--link {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* ボタンは、中身を縦の中央に置くので、ふつうのカードと同じように、上から並べる */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.stat--link:hover,
+.stat--link:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.quick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+
+.stat__label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stat__value {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 2px 0;
+}
+
+.stat__sub {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stat--ok .stat__value {
+  color: var(--ok);
+}
+
+.stat--warn {
+  border-color: var(--warn);
+}
+
+.stat--warn .stat__value {
+  color: var(--warn);
+}
+
+.stat--dim .stat__value {
+  color: var(--muted);
+}
+
+/* 画面の中の区切り (見出しの下) */
+.subtabs {
+  margin: 0 0 14px;
+}
+
+.notice--warn {
+  --tone: var(--warn);
+}
+
+/* 画面の中の区切り (SubTabs): 下線のタブ。画面の中の「どちらにするか」(.seg) とは、形を変える */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+
+.tabs__item {
+  font: inherit;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  padding: 8px 14px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tabs__item:hover {
+  color: var(--text);
+}
+
+.tabs__item--on {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 700;
+}
+
+.tabs__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 18px;
+  margin: 0 0 12px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* 印刷用カード: 画面でも見られる。切り取りやすいよう、点線で囲む */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.ticket {
+  border: 1.5px dashed var(--muted);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: var(--surface);
+  break-inside: avoid;
+}
+
+.ticket h3 {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+
+.ticket__label {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ticket .code {
+  font-size: 20px;
+  margin: 0 0 6px;
+}
+
+.ticket p {
+  margin: 0 0 2px;
+}
+
+@media print {
+  /* 印刷では、カードだけを出す (メニューや操作は出さない)。紙は白地・黒字にする */
+  html,
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .app {
+    display: block;
+    height: auto;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .main {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .ticket {
+    background: #fff;
+    border-color: #000;
+  }
+
+  .ticket__label,
+  .ticket .small {
+    color: #333;
+  }
+}
+
+/* ---- 代理提出 (3 つの手順) ---- */
+.step__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.step__head h3 {
+  margin: 0;
+}
+
+.step__no {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  text-align: center;
+  line-height: 26px;
+}
+
+.step__no--done {
+  background: var(--ok);
+}
+
+.step__picked,
+.step__summary {
+  margin: 0;
+}
+
+.step__permit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.details__body {
+  margin-top: 6px;
+}
+
+.pick {
+  max-height: 288px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.pick__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: var(--surface);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.pick__row:last-child {
+  border-bottom: 0;
+}
+
+.pick__row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.pick__row--on,
+.pick__row--on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.pick__row:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+
+.pick__main {
+  font-weight: 600;
+}
+
+.pick__meta {
+  text-align: right;
+}
+
+.drop {
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+}
+
+.drop--over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.preview {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--muted) 8%, var(--surface));
+  font: 12px/1.5 ui-monospace, Consolas, 'Courier New', monospace;
+  white-space: pre;
+}
+
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.checklist .todo {
+  color: var(--muted);
+}

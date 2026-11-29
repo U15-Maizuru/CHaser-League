@@ -7,6 +7,7 @@
 //   invite remote applications [--state S]             申請の一覧
 //   invite remote approve --id ID [--nickname X]       承認する (ニックネームを直して承認もできる)
 //   invite remote reject  --id ID [--reason X]         却下する (理由は申請した人に見える)
+//   invite remote export  [--out FILE]                 台帳と申請の写し (バックアップ用)
 //
 // 接続先は --url か環境変数 LEAGUE_URL、合言葉は環境変数 LEAGUE_ADMIN_TOKEN か --token-file。
 
@@ -36,11 +37,13 @@ export const REMOTE_USAGE = `招待コードの発行・失効・一覧と、公
                                 省略すると、公開申請のグループに入る。
                                 --days を省略すると、グループの既定の有効日数 (新しいグループ・公開申請のグループは、サーバーの既定)
   list                          発行したコードの一覧 (コードそのものは出ない)
-  revoke --serial N             発行したコードを失効させる (そのコードのセッションも、すぐに使えなくなる)
+  revoke --serial N             発行したコードを失効させる (そのコードのセッションも、すぐに使えなくなる)。
+                                その人のプログラムも消え、対戦とランキングから外れる (元に戻せない)
   pending                       確認待ちの公開申請の一覧
   applications [--state S]      公開申請の一覧 (S: pending / approved / rejected / all。既定 all)
   approve --id ID [--nickname X]  承認する。本人が受付キーで状態を確かめると、招待コードが出る。--nickname で、直してから承認する
   reject --id ID [--reason X]     却下する (理由は、申請した人に見える)
+  export [--out FILE]           台帳と申請の写し (JSON)。ニックネームが入るので、リポジトリには入れない
 
 共通オプション:
   --url URL                     サーバーの URL (環境変数 LEAGUE_URL でも可。例 https://example.onrender.com)
@@ -141,8 +144,8 @@ export async function runRemote(argv: string[], ctx: RemoteContext): Promise<num
       case 'revoke': {
         const serial = Number(values.serial);
         if (values.serial === undefined || !Number.isInteger(serial)) throw new Error('--serial N を指定してください (`remote list` で見られます)');
-        await client.revoke(serial);
-        ctx.out(`通し番号 ${serial} を失効させました。\n`);
+        const { erasedPrograms } = await client.revoke(serial);
+        ctx.out(`通し番号 ${serial} を失効させました。${erasedPrograms > 0 ? `プログラム ${erasedPrograms} 件を消しました。` : ''}\n`);
         return 0;
       }
       case 'pending':
@@ -160,6 +163,14 @@ export async function runRemote(argv: string[], ctx: RemoteContext): Promise<num
       case 'reject': {
         const a = await client.reject(idOf(), values.reason);
         ctx.out(`却下しました: ${a.nickname}\n`);
+        return 0;
+      }
+      case 'export': {
+        const json = JSON.stringify(await client.exportAll(), null, 2) + '\n';
+        if (values.out) {
+          fs.writeFileSync(values.out, json, 'utf8');
+          ctx.err(`写しを保存しました: ${values.out} (ニックネームが入っています。リポジトリには入れないでください)\n`);
+        } else ctx.out(json);
         return 0;
       }
       default:

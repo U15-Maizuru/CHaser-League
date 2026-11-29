@@ -11,6 +11,8 @@ export interface MyEntry {
   rd: number;
   status: 'active' | 'suspended' | 'retired';
   suspendedReason?: string;
+  /** 管理者が、代わりに提出したもの */
+  proxy?: boolean;
   games: number;
   wins: number;
   draws: number;
@@ -25,6 +27,17 @@ export interface Me {
   nickname: string;
   languages: Language[];
   entries: MyEntry[];
+  /** 公開ランキング (ログインなし) での名前の設定 */
+  profile: Profile;
+}
+
+export interface Profile {
+  /** 公開用の呼び名 (色 + 動物)。ニックネームを出さないとき、代わりに出る */
+  codename: string;
+  /** ニックネームも、公開のランキングに出してよいか (本人が決める。既定は出さない) */
+  showNickname: boolean;
+  /** 管理者が、公開ではニックネームを出さないようにしているか (本人の許可より優先) */
+  hidden: boolean;
 }
 
 export interface RankingRow {
@@ -100,11 +113,13 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 
 export const api = {
   /** ログイン不要。公開申請を受け付けているか */
-  info: () => call<{ applyOpen: boolean }>('GET', '/api/league/info'),
+  info: () => call<{ publicRanking: boolean; applyOpen: boolean; notice: string | null }>('GET', '/api/league/info'),
   /** website: 人には見えない罠の項目の値 (人はいつも空。ボットが埋めると、サーバーは受け付けた振りをして何も保存しない) */
   apply: (nickname: string, website: string) => call<{ receiptKey: string }>('POST', '/api/league/apply', { nickname, website }),
   applyStatus: (receiptKey: string) => call<ApplyStatus>('POST', '/api/league/apply/status', { receiptKey }),
   login: (code: string) => call<{ userId: string }>('POST', '/api/league/login', { code }),
+  codenames: () => call<{ candidates: string[] }>('GET', '/api/league/me/codenames'),
+  setProfile: (input: { codename?: string; showNickname?: boolean }) => call<{ profile: Profile }>('POST', '/api/league/me/profile', input),
   logout: () => call('POST', '/api/league/logout', {}),
   me: () => call<Me>('GET', '/api/league/me'),
   source: (entryId: string) =>
