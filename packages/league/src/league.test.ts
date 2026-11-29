@@ -73,23 +73,6 @@ describe('参加者', () => {
     expect(league.plan(NOW + 91 * DAY_MS)).toMatchObject({ kind: 'pair' });
     expect(() => league.setActiveWithinDays(0)).toThrow();
   });
-
-  it('管理者の操作: 名前を付け直せる。停止を解くと、対戦に戻り、連続の失敗も数え直す', () => {
-    const league = setup(['a', 'b']);
-    league.renameEntry('a', 'あ');
-    expect(league.entry('a')?.name).toBe('あ');
-    league.suspend('a', '管理者が止めた');
-    (league.entry('a') as Entry).consecutiveFailures = 3;
-    expect(league.plan(NOW)).toMatchObject({ kind: 'idle' });
-    league.resume('a');
-    expect(league.entry('a')).toMatchObject({ status: 'active', consecutiveFailures: 0 });
-    expect(league.entry('a')?.suspendedReason).toBeUndefined();
-    expect(league.plan(NOW)).toMatchObject({ kind: 'pair' });
-    // 退役は、戻さない
-    league.retire('b');
-    league.resume('b');
-    expect(league.entry('b')?.status).toBe('retired');
-  });
 });
 
 describe('対戦の選び方', () => {
@@ -114,6 +97,28 @@ describe('対戦の選び方', () => {
     league.submit({ id: 'a2', userId: 'u-a', name: 'a2', now: NOW }); // a は退役、a2 が有効
     const plan = nextPlan(league, NOW);
     expect(new Set([plan.a, plan.b])).toEqual(new Set(['a2', 'b']));
+  });
+
+  it('組み込みの AI も、参加者と同じように、試合でレーティングが動く (固定の物差しではない)', () => {
+    const league = setup(['p']);
+    league.addAnchor({ id: 'anchor1', name: '基準', rating: 1400, now: NOW });
+    const plan = nextPlan(league, NOW);
+    expect(new Set([plan.a, plan.b])).toEqual(new Set(['p', 'anchor1']));
+    league.applyPairResult(plan, games(plan, plan.a === 'p' ? 'a' : 'b'), NOW + MIN);
+    expect(league.entry('anchor1')!.rating).toBeLessThan(1400); // 参加者に負けたので下がる
+    expect((league.entry('p') as Entry).rating).toBeGreaterThan(1500);
+  });
+
+  it('参加者がいなくても、組み込みの AI どうしで対戦して、レーティングが動く', () => {
+    const league = setup([]);
+    league.addAnchor({ id: 'anchor1', name: 'A', rating: 1400, now: NOW });
+    league.addAnchor({ id: 'anchor2', name: 'B', rating: 1400, now: NOW });
+    const plan = nextPlan(league, NOW);
+    expect(new Set([plan.a, plan.b])).toEqual(new Set(['anchor1', 'anchor2']));
+    league.applyPairResult(plan, games(plan, 'a'), NOW + MIN);
+    expect(league.entry(plan.a)!.rating).toBeGreaterThan(1400);
+    expect(league.entry(plan.b)!.rating).toBeLessThan(1400);
+    expect(league.ranking(NOW + MIN).anchors).toHaveLength(2);
   });
 });
 
@@ -266,11 +271,70 @@ describe('ランキング', () => {
     expect(a.score).toBeCloseTo(a.rating - 2 * a.rd, 6);
   });
 
-  it('退役・停止した提出は、順位に載らない', () => {
+  it('退役・停止した提出と、基準 Bot は、順位に載らない', () => {
     const league = played();
     league.suspend('b', 'test');
+    league.addAnchor({ id: 'anchor', name: '基準', rating: 1500, now: NOW });
     const ids = [...league.ranking(NOW + 10 * MIN).ranked, ...league.ranking(NOW + 10 * MIN).provisional].map((x) => x.id);
     expect(ids).not.toContain('b');
+    expect(ids).not.toContain('anchor');
+  });
+});
+
+describe('管理者の操作: 名前の変更と復帰', () => {
+  it('renameEntry: 表示名だけ変わる。基準 Bot の名前は変えない', () => {
+    const league = setup(['a']);
+    league.addAnchor({ id: 'anchor.x', name: 'X', rating: 1400, now: NOW });
+    league.renameEntry('a', 'あたらしい名前');
+    league.renameEntry('anchor.x', '勝手な名前');
+    expect(league.entry('a')?.name).toBe('あたらしい名前');
+    expect(league.entry('anchor.x')?.name).toBe('X');
+  });
+
+  it('resume: 停止を解いて、対戦に戻す。停止していないものは変えない', () => {
+    const league = setup(['a', 'b']);
+    league.suspend('a', '管理者が外した');
+    expect(league.plan(NOW)).toMatchObject({ kind: 'idle', reason: 'no-entries' });
+    league.resume('a');
+    expect(league.entry('a')).toMatchObject({ status: 'active', consecutiveFailures: 0 });
+    expect(league.entry('a')?.suspendedReason).toBeUndefined();
+    expect(league.plan(NOW)).toMatchObject({ kind: 'pair' });
+    league.retire('b');
+    league.resume('b'); // 退役は戻さない
+    expect(league.entry('b')?.status).toBe('retired');
+  });
+});
+
+describe('基準 Bot', () => {
+  it('ensureAnchor: なければ定義の値で作り、あれば名前だけ更新する (起動のたびに呼べる。試合で動いた値は、定義に戻さない)', () => {
+    const league = setup(['a']);
+    league.ensureAnchor({ id: 'anchor.x', name: 'X', rating: 1400, now: NOW });
+    const again = league.ensureAnchor({ id: 'anchor.x', name: 'X2', rating: 1450, now: NOW + MIN });
+    expect(again).toMatchObject({ name: 'X2', rating: 1400, fixed: true, status: 'active' }); // 定義の値 (1450) には変えない
+    expect(league.allEntries().filter((e) => e.fixed)).toHaveLength(1);
+    expect(() => league.ensureAnchor({ id: 'a', name: 'a', rating: 1500, now: NOW })).toThrow(); // 参加者の ID とは混ぜない
+    // 参加者が1人でも、基準 Bot となら対戦できる。試合で動いた値は、次の ensureAnchor で定義の値に戻らない
+    const r = league.plan(NOW);
+    expect(r.kind).toBe('pair');
+    if (r.kind !== 'pair') return;
+    league.applyPairResult(r.plan, games(r.plan, r.plan.a === 'a' ? 'a' : 'b'), NOW); // 参加者 a が勝つ
+    const moved = league.entry('anchor.x')!.rating;
+    expect(moved).toBeLessThan(1400);
+    league.ensureAnchor({ id: 'anchor.x', name: 'X2', rating: 1450, now: NOW + 2 * MIN });
+    expect(league.entry('anchor.x')!.rating).toBe(moved);
+  });
+
+  it('定義から消えた基準 Bot は退役する。ランキングには、基準 Bot が別枠で載り、順位はつかない', () => {
+    const league = setup(['a']);
+    league.ensureAnchor({ id: 'anchor.x', name: 'X', rating: 1400, now: NOW });
+    league.ensureAnchor({ id: 'anchor.y', name: 'Y', rating: 1600, now: NOW });
+    const r = league.ranking(NOW);
+    expect(r.anchors.map((x) => x.id)).toEqual(['anchor.y', 'anchor.x']); // レーティングの高い順
+    expect(r.anchors.every((x) => x.rank === 0)).toBe(true);
+    expect([...r.ranked, ...r.provisional].map((x) => x.id)).not.toContain('anchor.x');
+    league.retireMissingAnchors(new Set(['anchor.y']));
+    expect(league.ranking(NOW).anchors.map((x) => x.id)).toEqual(['anchor.y']);
+    expect(league.entry('anchor.x')?.status).toBe('retired');
   });
 });
 

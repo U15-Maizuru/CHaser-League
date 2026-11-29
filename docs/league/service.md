@@ -38,6 +38,7 @@ pnpm --filter @league/service test        # 統合テスト (実行プログラ�
 | `LEAGUE_APPLY_REVEAL_DAYS` | | 承認してから、受付キーでコードを見られる日数 (既定 7) |
 | `LEAGUE_ACTIVE_DAYS` | | ログインも提出もない人を、対戦から外すまでの日数 (既定 30、最大 3650)。登録は残り、ログインか再提出で戻る |
 | `LEAGUE_LANGUAGES` | | 提出を受け付ける言語 (`javascript`, `python`)。既定は `javascript` |
+| `LEAGUE_ANCHORS` | | `off` で、組み込みの AI (基準 Bot、[anchors.md](anchors.md)) を使わない。既定は使う (5 体が対戦相手になる。Python で動くので、実行プログラムに Python のイメージが要る) |
 | `LEAGUE_WEB_DIST` | | リーグの画面のビルドの場所。既定は `apps/league-web/dist` |
 | `PORT` | | 既定 3000 |
 | `NODE_ENV=production` | | クッキーを https だけで送る |

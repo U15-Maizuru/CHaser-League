@@ -11,6 +11,8 @@ export interface Entry {
   rd: number;
   /** レーティングを最後に更新した時刻 (RD の増加を計算する基準) */
   ratedAt: number;
+  /** 組み込みの Bot (AI) か。レーティングは、参加者と同じように試合で動く。違いは、名前の付け直し・停止・対戦から外れることがない点だけ */
+  fixed: boolean;
   status: EntryStatus;
   suspendedReason?: string;
   createdAt: number;
@@ -93,6 +95,8 @@ export interface RankingResult {
   ranked: RankingRow[];
   /** 試合数が足りない人 (暫定)。順位はつけない */
   provisional: RankingRow[];
+  /** 組み込みの Bot (AI)。レーティングは試合で動く。順位はつけず、別枠で並べて見せる */
+  anchors: RankingRow[];
 }
 
 export interface LoadStatus {

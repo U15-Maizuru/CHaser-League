@@ -37,6 +37,7 @@ export class ParticipantAdmin {
     const profiles = this.service.profiles;
     const latest = new Map<string, Readonly<Entry>>();
     for (const e of this.service.league.allEntries()) {
+      if (e.fixed) continue; // 組み込みの AI は、参加者ではない
       const cur = latest.get(e.userId);
       if (!cur || e.createdAt > cur.createdAt) latest.set(e.userId, e);
     }

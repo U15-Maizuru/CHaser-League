@@ -1,6 +1,7 @@
 // Web サービスの設定。すべて環境変数から読む (Render の Environment に設定する)。
 
 import path from 'node:path';
+import { ANCHORS, type AnchorBot } from '@league/anchors';
 import { BOT_LANGUAGES, DEFAULT_THINK_BUDGET_MS, DEFAULT_TURN_MS, type BotLanguage } from '@league/driver';
 import { DEFAULT_CONFIG, type LeagueConfig } from '@league/league';
 
@@ -25,6 +26,13 @@ export interface ServiceConfig {
   applyMaxPending: number;
   /** 承認してから、受付キーでコードを見られる日数 */
   applyRevealDays: number;
+  /**
+   * 基準 Bot (組み込みの AI)。参加者の目盛りと、対戦相手になる。
+   * 動かすのは Python なので、試合を動かすマシンに Python の Bot のイメージが要る (提出を受け付ける言語とは別)
+   */
+  anchors: readonly AnchorBot[];
+  /** 基準 Bot を使うか (環境変数 LEAGUE_ANCHORS=off で、使わない) */
+  anchorsEnabled: boolean;
   /** 提出を受け付ける言語 */
   languages: BotLanguage[];
   /** https のときだけ送るクッキーにする (本番) */
@@ -82,6 +90,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
     applyMode,
     applyMaxPending: positive('LEAGUE_APPLY_MAX_PENDING', 200, 10_000),
     applyRevealDays: positive('LEAGUE_APPLY_REVEAL_DAYS', 7, 365),
+    anchors: ANCHORS,
+    anchorsEnabled: env.LEAGUE_ANCHORS !== 'off',
     languages: parseLanguages(env.LEAGUE_LANGUAGES),
     secureCookies: env.NODE_ENV === 'production',
     sessionDays: 7,

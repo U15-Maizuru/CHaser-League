@@ -4,6 +4,7 @@
 //   RunnerQueue     試合の実行プログラムとのやりとり (試合を渡す・結果を確かめて反映する)        runner-queue.ts
 // ここには、提出の受け付け・順位表・対戦の記録と状況を置く。
 
+import { anchorEntryId, type AnchorBot } from '@league/anchors';
 import { checkBotSource, type BotLanguage } from '@league/driver';
 import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
 import type { ClaimResponse } from '@league/runner-protocol';
@@ -37,6 +38,8 @@ export interface ServiceRanking {
 
 export class LeagueService {
   readonly league: League;
+  /** 基準 Bot (参加者の ID → 定義) */
+  private readonly anchors = new Map<string, AnchorBot>();
   /** 参加者ごとの設定 (公開用の呼び名・公開でニックネームを出すか・対戦から外すか) */
   readonly profiles: Profiles;
   /** ランキングを、ログインなしで見せる (管理アプリで決めた期限まで) */
@@ -64,7 +67,31 @@ export class LeagueService {
     // 管理アプリで決めた日数は、環境変数より優先する
     const savedDays = store.loadSettings().activeWithinDays;
     if (savedDays !== undefined) this.league.setActiveWithinDays(savedDays);
-    this.runner = new RunnerQueue({ league: this.league, store, config, now, save: () => this.save(), isPaused: () => this.operations.isPaused() });
+    for (const a of config.anchors) this.anchors.set(anchorEntryId(a.id), a);
+    this.syncAnchors();
+    this.save();
+    this.runner = new RunnerQueue({
+      league: this.league,
+      store,
+      config,
+      now,
+      save: () => this.save(),
+      isPaused: () => this.operations.isPaused(),
+      anchors: this.anchors,
+    });
+  }
+
+  /**
+   * 基準 Bot の登録を、いまの設定 (使うか) と定義に合わせる (起動のたびに呼ぶ)。なければ定義のレーティングで作り、あれば名前だけ合わせる。
+   * 使わないとき・定義から消えたものは、退役させる (成績は残る)
+   */
+  private syncAnchors(): void {
+    if (this.config.anchorsEnabled) {
+      for (const [id, a] of this.anchors) this.league.ensureAnchor({ id, name: a.name, rating: a.rating, now: this.now() });
+      this.league.retireMissingAnchors(new Set(this.anchors.keys()));
+    } else {
+      this.league.retireMissingAnchors(new Set());
+    }
   }
 
   /** リーグの状態を保存する (管理者の操作で、名前や状態を変えたあとにも呼ぶ) */

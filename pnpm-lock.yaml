@@ -203,6 +203,9 @@ importers:
       '@blockly-chaser/server':
         specifier: workspace:*
         version: link:../server
+      '@league/anchors':
+        specifier: workspace:*
+        version: link:../../packages/anchors
       '@league/driver':
         specifier: workspace:*
         version: link:../../packages/driver
