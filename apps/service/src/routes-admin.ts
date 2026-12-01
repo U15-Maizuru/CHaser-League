@@ -192,16 +192,25 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/groups',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown };
-      res.status(201).json({ ok: true, groups: codes.createGroup(body.name, body.validityDays) });
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown };
+      res.status(201).json({ ok: true, groups: codes.createGroup(body.name, body.validityDays, body.loginKeep) });
     }),
   );
   router.post(
     '/groups/:id',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown };
-      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays }) });
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown };
+      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays, loginKeep: body.loginKeep }) });
+    }),
+  );
+  // このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに)
+  router.post(
+    '/groups/:id/cut-sessions',
+    requireJson,
+    handle((req, res) => {
+      codes.cutGroupSessions(groupId(String(req.params.id)));
+      res.json({ ok: true });
     }),
   );
   router.post(
@@ -219,6 +228,25 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     handle((req, res) => {
       const body = (req.body ?? {}) as { serials?: unknown; group?: unknown };
       res.json({ ok: true, moved: codes.moveCodes(body.serials, body.group) });
+    }),
+  );
+
+  // 選んだ人だけの、ログインを残す長さ (loginKeep: 'browser' か日数。null は、グループに従う)。次にログインしたときから効く
+  router.post(
+    '/codes/login-keep',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { serials?: unknown; loginKeep?: unknown };
+      res.json({ ok: true, changed: codes.setLoginKeep(body.serials, body.loginKeep) });
+    }),
+  );
+
+  // 選んだ人をログアウトさせる (コードもプログラムも、そのまま。その人は、コードでもう一度ログインする)
+  router.post(
+    '/codes/cut-sessions',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, cut: codes.cutSessions((req.body as { serials?: unknown } | undefined)?.serials) });
     }),
   );
 

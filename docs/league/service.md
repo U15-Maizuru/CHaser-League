@@ -99,7 +99,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 - 対戦の記録は、審判の記録を画面の中で最初から再生し直して、盤面のコマにする (`apps/league-web/src/replay.ts`)。
 
 ### API (画面から)
-ログインのあとは、署名つきのクッキー (`HttpOnly`、`SameSite=Lax`、7日。コードの期限が先ならそこまで) を使う。POST は JSON だけ。
+ログインのあとは、署名つきのクッキー (`HttpOnly`、`SameSite=Lax`、既定 7日。コードの期限が先ならそこまで) を使う。覚えておく長さは、**一人ずつの設定 → グループの設定 → 既定 (7日)** の順で決まる (「ブラウザを閉じるまで」は、クッキーに期限を付けず、サーバーでも 12 時間で切る)。クッキーには発行の時刻 (`iat`) が入り、毎回の確認で、失効と「ログアウトさせる」の印 (人・グループ) と比べる ([invite.md](invite.md#ログインを残す長さとログアウトさせる))。POST は JSON だけ。
 
 | | 内容 |
 |---|---|
@@ -125,11 +125,14 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 |---|---|
 | `POST /api/admin/issue` `{labels, group?, groupName?, days?, noExpiry?}` | 一括発行 (最大 500 人)。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは ID (`group`) か名前 (`groupName`。なければ作る) で選ぶ (どちらもなければ、公開申請のグループ) |
 | `GET /api/admin/groups` | グループの一覧 (公開申請のグループが先頭。既定の有効日数・発行した数・有効な数つき) |
-| `POST /api/admin/groups` `{name, validityDays?}` | グループを作る (同じ名前は 409。有効日数を省くとサーバーの既定、`null` は期限なし) |
-| `POST /api/admin/groups/:id` `{name?, validityDays?}` | グループの名前・既定の有効日数を変える (公開申請のグループは 409) |
+| `POST /api/admin/groups` `{name, validityDays?, loginKeep?}` | グループを作る (同じ名前は 409。有効日数を省くとサーバーの既定、`null` は期限なし。`loginKeep`: `"browser"` か 1〜30 の日数) |
+| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?}` | グループの名前・既定の有効日数・ログインを残す長さを変える (`loginKeep: null` は「決めない」。公開申請のグループは 409) |
+| `POST /api/admin/groups/:id/cut-sessions` | このグループの全員をログアウトさせる (コードもプログラムも、そのまま) |
 | `POST /api/admin/groups/:id/delete` | グループを消す (メンバーがいる・公開申請のグループは 409) |
 | `POST /api/admin/codes/move` `{serials, group}` | 選んだコードを、既存のグループへ移す (公開申請のグループへは移せない) |
 | `POST /api/admin/codes/revoke` `{serials}` | 選んだコードを、まとめて失効させる (プログラムも消す。すでに失効している人は、残っているプログラムだけ消す) |
+| `POST /api/admin/codes/login-keep` `{serials, loginKeep}` | 選んだ人だけのログインを残す長さを決める (`null`: グループに従う)。次にログインしたときから効く |
+| `POST /api/admin/codes/cut-sessions` `{serials}` | 選んだ人をログアウトさせる (失効した人は数えない)。ログアウトさせた数を `cut` で返す |
 | `POST /api/admin/codes/extend` `{serials, days?, noExpiry?}` | 選んだコードの期限を延ばす (縮めない。日数を省くと、それぞれのグループの既定)。コードは変わらない |
 | `GET /api/admin/participants` | 参加者 (提出した人) の一覧。ユーザーごとに、いちばん新しい提出の名前・成績・状態と、対戦から外しているか |
 | `POST /api/admin/participants/:userId/nickname` `{nickname}` | ニックネームの付け直し (検査を通ったものだけ)。台帳・リーグの表示名・提出・棋譜の名前を、まとめて変える |

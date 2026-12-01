@@ -3,14 +3,13 @@
 
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { DAY_MS } from '@league/league';
 import type { ApplyService } from './apply.js';
 import type { ServiceConfig } from './config.js';
 import type { LeagueService } from './core.js';
 import { UserError } from './errors.js';
 import { handle, requireJson } from './http.js';
 import type { ServerLedger } from './server-ledger.js';
-import { SESSION_COOKIE, readCookie, type Session, type SessionSigner } from './session.js';
+import { SESSION_COOKIE, readCookie, sessionTerms, type Session, type SessionSigner } from './session.js';
 
 export interface LeagueRouteDeps {
   service: LeagueService;
@@ -86,8 +85,8 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
 
   const sessionOf = (req: Request): Session | null => {
     const s = signer.verify(readCookie(req.headers.cookie, SESSION_COOKIE), deps.now());
-    // 失効させたコードのセッションは、その時点で使えなくする
-    return s && !ledger.isRevoked(s.serial) ? s : null;
+    // 失効させたコードと、「ログアウトさせる」より前のセッションは、その時点で使えなくする
+    return s && ledger.isSessionValid(s.serial, s.iat) ? s : null;
   };
   const auth = (req: Request, res: Response, next: NextFunction): void => {
     const s = sessionOf(req);
@@ -118,13 +117,15 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
         throw new UserError(msg, 401);
       }
       const now = deps.now();
-      const exp = Math.min(now + config.sessionDays * DAY_MS, r.expiresAt ?? Number.POSITIVE_INFINITY);
-      res.cookie(SESSION_COOKIE, signer.sign({ userId: r.userId, serial: r.serial, exp }), {
+      // 覚えておく長さは、この人の設定 → グループの設定 → サーバーの既定。共用のパソコン用の「ブラウザを閉じるまで」は、Cookie に期限を付けない
+      const terms = sessionTerms(ledger.loginKeepOf(r.serial), config.sessionDays);
+      const exp = Math.min(now + terms.ttlMs, r.expiresAt ?? Number.POSITIVE_INFINITY);
+      res.cookie(SESSION_COOKIE, signer.sign({ userId: r.userId, serial: r.serial, exp, iat: now }), {
         httpOnly: true,
         sameSite: 'lax',
         secure: config.secureCookies,
         path: '/',
-        maxAge: exp - now,
+        ...(terms.persistent ? { maxAge: exp - now } : {}),
       });
       service.touchUser(r.userId);
       res.json({ ok: true, userId: r.userId });

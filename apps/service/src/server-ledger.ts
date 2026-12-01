@@ -19,6 +19,7 @@ import {
   type IssuedView,
   type Ledger,
   type LedgerEntry,
+  type LoginKeep,
 } from '@league/invite';
 import type { FileStore } from './store.js';
 
@@ -88,6 +89,24 @@ export class ServerLedger {
     return this.entries.get(serial)?.revokedAt !== undefined;
   }
 
+  /**
+   * このログイン (発行の時刻 iat) を、まだ使ってよいか。失効していなくて、「ログアウトさせる」の印 (この人・このグループ) より新しいこと。
+   * ログインのたびに呼ぶので、台帳 (メモリ) を 2 回引くだけにしている
+   */
+  isSessionValid(serial: number, iat: number): boolean {
+    const e = this.entries.get(serial);
+    if (!e || e.revokedAt !== undefined) return false;
+    const since = Math.max(e.sessionsSince ?? 0, this.groupById(e.group)?.sessionsSince ?? 0);
+    return iat >= since;
+  }
+
+  /** この人のログインを残す長さ (一人ずつの設定 → グループの設定)。どちらもなければ undefined (サーバーの既定) */
+  loginKeepOf(serial: number): LoginKeep | undefined {
+    const e = this.entries.get(serial);
+    if (!e) return undefined;
+    return e.loginKeep ?? this.groupById(e.group)?.loginKeep;
+  }
+
   /** ニックネーム (ランキングに出る名前)。台帳になければ null */
   labelOf(serial: number): string | null {
     return this.entries.get(serial)?.label ?? null;
@@ -132,12 +151,13 @@ export class ServerLedger {
           total: mine.length,
           active: mine.filter((e) => e.revokedAt === undefined).length,
           fixed,
+          ...(g.loginKeep !== undefined ? { loginKeep: g.loginKeep } : {}),
         };
       });
   }
 
   /** グループの名前・有効日数を変える (名前の検査は、呼び出し側)。公開申請のグループは変えられない。ほかと同じ名前は断る。保存する */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): GroupChange {
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null }): GroupChange {
     const g = this.groupById(id);
     if (!g) return 'not-found';
     if (id === PUBLIC_APPLY_GROUP) return 'fixed';
@@ -147,14 +167,18 @@ export class ServerLedger {
       g.name = changes.name;
     }
     if (changes.validityDays !== undefined) g.validityDays = changes.validityDays;
+    // null は「決めない (サーバーの既定に戻す)」
+    if (changes.loginKeep === null) delete g.loginKeep;
+    else if (changes.loginKeep !== undefined) g.loginKeep = changes.loginKeep;
     this.store.saveInviteLedger(this.ledger);
     return 'ok';
   }
 
   /** グループを作る (名前の検査は、呼び出し側)。同じ名前があれば、作らず undefined。保存する */
-  createGroup(name: string, validityDays: number | null, now: number): GroupRecord | undefined {
+  createGroup(name: string, validityDays: number | null, now: number, loginKeep?: LoginKeep): GroupRecord | undefined {
     if (this.groupIdByName(name) !== undefined) return undefined;
     const g = this.addGroup(name, validityDays, now);
+    if (loginKeep !== undefined) g.loginKeep = loginKeep;
     this.store.saveInviteLedger(this.ledger);
     return g;
   }
@@ -252,6 +276,44 @@ export class ServerLedger {
     return changed;
   }
 
+  /** 選んだ人だけのログインを残す長さを決める (null: 決めない = グループに従う)。呼び出し側が、通し番号を確かめてから呼ぶ。変えた数を返す。保存する */
+  setLoginKeep(serials: readonly number[], keep: LoginKeep | null): number {
+    let changed = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (!e) continue;
+      if (keep === null ? e.loginKeep === undefined : e.loginKeep === keep) continue;
+      if (keep === null) delete e.loginKeep;
+      else e.loginKeep = keep;
+      changed += 1;
+    }
+    if (changed > 0) this.store.saveInviteLedger(this.ledger);
+    return changed;
+  }
+
+  /** 選んだ人を、いまの時刻でログアウトさせる (その人は、コードでもう一度ログインする。コードもプログラムも、そのまま)。保存する */
+  cutSessions(serials: readonly number[]): number {
+    const now = this.now();
+    let cut = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (!e || e.revokedAt !== undefined) continue;
+      e.sessionsSince = now;
+      cut += 1;
+    }
+    if (cut > 0) this.store.saveInviteLedger(this.ledger);
+    return cut;
+  }
+
+  /** このグループの全員を、いまの時刻でログアウトさせる (印はグループに 1 つ。講習会の終わりに使う)。グループがなければ false。保存する */
+  cutGroupSessions(id: number): boolean {
+    const g = this.groupById(id);
+    if (!g) return false;
+    g.sessionsSince = this.now();
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
   revoke(serial: number): RevokeResult {
     if (!this.entries.has(serial)) return 'not-found';
     if (!revoke(this.ledger, serial, this.now())) return 'already-revoked';
@@ -299,6 +361,7 @@ export class ServerLedger {
         issuedAt: e.issuedAt,
         expiresAt: this.expiresAt(e),
         ...(e.revokedAt !== undefined ? { revokedAt: e.revokedAt } : {}),
+        ...(e.loginKeep !== undefined ? { loginKeep: e.loginKeep } : {}),
         status: this.status(e),
       }));
   }

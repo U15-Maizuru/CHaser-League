@@ -201,6 +201,31 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(6);
   });
 
+  it('ログインを残す長さ (グループ・一人ずつ) と、ログアウトさせる', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, groups: [], changed: 2, cut: 3 } }) });
+    await t.handlers.createGroup('A', 7, 'browser');
+    expect(t.calls[0]).toMatchObject({ url: 'https://league.example/api/admin/groups', body: { name: 'A', validityDays: 7, loginKeep: 'browser' } });
+    await t.handlers.updateGroup(1, { loginKeep: null });
+    expect(t.calls[1]).toMatchObject({ url: 'https://league.example/api/admin/groups/1', body: { loginKeep: null } });
+    expect(await t.handlers.cutGroupSessions(1)).toEqual({ ok: true, value: null });
+    expect(t.calls[2]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/groups/1/cut-sessions' });
+    expect(await t.handlers.setLoginKeep([5, 6], 3)).toEqual({ ok: true, value: 2 });
+    expect(t.calls[3]).toMatchObject({ url: 'https://league.example/api/admin/codes/login-keep', body: { serials: [5, 6], loginKeep: 3 } });
+    await t.handlers.setLoginKeep([5], null);
+    expect(t.calls[4]!.body).toEqual({ serials: [5], loginKeep: null });
+    expect(await t.handlers.cutSessions([5, 6])).toEqual({ ok: true, value: 3 });
+    expect(t.calls[5]).toMatchObject({ url: 'https://league.example/api/admin/codes/cut-sessions', body: { serials: [5, 6] } });
+    // 形が違うものは、送らない
+    expect(await t.handlers.createGroup('A', 7, 'x' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.updateGroup(1, { loginKeep: 0 as never })).toMatchObject({ ok: false });
+    expect(await t.handlers.cutGroupSessions('1' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setLoginKeep([5], 31 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setLoginKeep([5], undefined as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setLoginKeep([], 1)).toMatchObject({ ok: false });
+    expect(await t.handlers.cutSessions('x' as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(6);
+  });
+
   it('選んだコードの、まとめての失効 (プログラムも消える)・まとめての再表示 (招待カードの印刷用)・一覧', async () => {
     const t = setup({
       respond: (c) =>

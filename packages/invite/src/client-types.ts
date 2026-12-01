@@ -2,6 +2,7 @@
 
 import type { LabelWarning } from './label.ts';
 import type { Ledger } from './ledger.ts';
+import type { LoginKeep } from './login-keep.ts';
 
 export interface IssuedEntry {
   serial: number;
@@ -51,6 +52,8 @@ export interface GroupView {
   active: number;
   /** 公開申請のグループ。名前・有効日数の変更、削除、ここへ移すことは、できない */
   fixed: boolean;
+  /** ログインを残す長さ (一人ずつの設定がなければ、これ)。ないときは、サーバーの既定 */
+  loginKeep?: LoginKeep;
 }
 
 export type IssuedStatus = 'active' | 'revoked' | 'expired';
@@ -67,6 +70,8 @@ export interface IssuedView {
   status: IssuedStatus;
   /** 提出したプログラムが、サーバーに残っているか (失効させると消える) */
   hasProgram: boolean;
+  /** この人だけのログインを残す長さ (グループの設定より優先)。ないときは、グループに従う */
+  loginKeep?: LoginKeep;
 }
 
 /** 順位表の 1 行 */

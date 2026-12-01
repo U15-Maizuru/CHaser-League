@@ -1,7 +1,7 @@
 // 画面から頼まれる操作の中身。Electron に依存しない (ファイルの保存・タイマーは、受け取った部品を使う) ので、テストできる。
 // 本サーバーとの通信は、@league/invite の AdminClient (CLI の `invite remote` と同じもの) を使う。
 
-import { AdminClient, AdminError, entriesToCsv, rankingToCsv, type AdminStatus } from '@league/invite/client';
+import { AdminClient, AdminError, entriesToCsv, isLoginKeep, rankingToCsv, type AdminStatus } from '@league/invite/client';
 import { fetchBackupUnlessEmpty, hasContent, type BackupManager } from '@league/ops';
 import type { BackupStatus, Handlers, Result, SavedFile } from '../shared/ipc.js';
 import { SettingsStore, normalizeServerUrl } from './settings.js';
@@ -140,11 +140,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     groups: () => wrap(() => client().groups()),
 
-    createGroup: (name, validityDays) =>
+    createGroup: (name, validityDays, loginKeep) =>
       wrap(async () => {
         if (typeof name !== 'string') throw new Error('グループの名前が正しくありません');
         if (validityDays !== undefined && validityDays !== null && (typeof validityDays !== 'number' || !Number.isInteger(validityDays))) throw new Error('有効日数は、整数か、期限なしにしてください');
-        return await client().createGroup(name, validityDays);
+        if (loginKeep !== undefined && !isLoginKeep(loginKeep)) throw new Error('ログインを残す長さが正しくありません');
+        return await client().createGroup(name, validityDays, loginKeep);
       }),
 
     updateGroup: (id, changes) =>
@@ -153,7 +154,19 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         const c = changes ?? {};
         if (c.name !== undefined && typeof c.name !== 'string') throw new Error('グループの名前が正しくありません');
         if (c.validityDays !== undefined && c.validityDays !== null && (typeof c.validityDays !== 'number' || !Number.isInteger(c.validityDays))) throw new Error('有効日数は、整数か、期限なしにしてください');
-        return await client().updateGroup(id, { ...(c.name !== undefined ? { name: c.name } : {}), ...(c.validityDays !== undefined ? { validityDays: c.validityDays } : {}) });
+        if (c.loginKeep !== undefined && c.loginKeep !== null && !isLoginKeep(c.loginKeep)) throw new Error('ログインを残す長さが正しくありません');
+        return await client().updateGroup(id, {
+          ...(c.name !== undefined ? { name: c.name } : {}),
+          ...(c.validityDays !== undefined ? { validityDays: c.validityDays } : {}),
+          ...(c.loginKeep !== undefined ? { loginKeep: c.loginKeep } : {}),
+        });
+      }),
+
+    cutGroupSessions: (id) =>
+      wrap(async () => {
+        if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error('グループが正しくありません');
+        await client().cutGroupSessions(id);
+        return null;
       }),
 
     deleteGroup: (id) =>
@@ -167,6 +180,14 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         if (typeof group !== 'number' || !Number.isInteger(group)) throw new Error('移す先のグループが正しくありません');
         return await client().moveCodes(serialList(serials, 5000), group);
       }),
+
+    setLoginKeep: (serials, loginKeep) =>
+      wrap(async () => {
+        if (loginKeep !== null && !isLoginKeep(loginKeep)) throw new Error('ログインを残す長さが正しくありません');
+        return await client().setLoginKeep(serialList(serials, 5000), loginKeep);
+      }),
+
+    cutSessions: (serials) => wrap(async () => await client().cutSessions(serialList(serials, 5000))),
 
     issued: () => wrap(() => client().issued()),
 

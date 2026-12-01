@@ -26,8 +26,11 @@ import type {
   RankingView,
   WatchSettings,
 } from './client-types.ts';
+import type { LoginKeep } from './login-keep.ts';
 
 export type * from './client-types.ts';
+export type { LoginKeep } from './login-keep.ts';
+export { LOGIN_KEEP_DAYS_MAX, isLoginKeep } from './login-keep.ts';
 export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime, rankingToCsv, serialOfUserId, userIdOfSerial } from './client-format.ts';
 
 // ニックネームの検査の警告の文言 (label.ts は、Node の部品を使わないので、画面でも読み込める)
@@ -194,18 +197,33 @@ export class AdminClient {
   }
 
   /** グループを作る。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定)。同じ名前があれば断る (409)。一覧を返す */
-  async createGroup(name: string, validityDays?: number | null): Promise<GroupView[]> {
-    return (await this.call<{ groups: GroupView[] }>('POST', '/groups', { name, ...(validityDays !== undefined ? { validityDays } : {}) })).groups;
+  async createGroup(name: string, validityDays?: number | null, loginKeep?: LoginKeep): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('POST', '/groups', { name, ...(validityDays !== undefined ? { validityDays } : {}), ...(loginKeep !== undefined ? { loginKeep } : {}) })).groups;
   }
 
-  /** グループの名前・有効日数を変える (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す */
-  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): Promise<GroupView[]> {
+  /** グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定) を変える (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す */
+  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null }): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
+  }
+
+  /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
+  async cutGroupSessions(id: number): Promise<void> {
+    await this.call('POST', `/groups/${id}/cut-sessions`, {});
   }
 
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
   async deleteGroup(id: number): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}/delete`, {})).groups;
+  }
+
+  /** 選んだ人だけの、ログインを残す長さを決める (null: 決めない = グループに従う)。次にログインしたときから効く。変えた数を返す */
+  async setLoginKeep(serials: number[], loginKeep: LoginKeep | null): Promise<number> {
+    return (await this.call<{ changed: number }>('POST', '/codes/login-keep', { serials, loginKeep })).changed;
+  }
+
+  /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま。その人は、コードでもう一度ログインする)。ログアウトさせた数を返す */
+  async cutSessions(serials: number[]): Promise<number> {
+    return (await this.call<{ cut: number }>('POST', '/codes/cut-sessions', { serials })).cut;
   }
 
   /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */

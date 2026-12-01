@@ -295,6 +295,15 @@
 }
 
 /* 管理者のお知らせ (画面の上に出す) */
+.login-badge {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--c-surface-2);
+  border-bottom: 1px solid var(--c-border, currentColor);
+  font-size: 0.9em;
+  text-align: right;
+}
+
 .league-notice {
   margin: 0;
   padding: var(--sp-2) var(--sp-3);

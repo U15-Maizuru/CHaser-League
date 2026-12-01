@@ -55,6 +55,24 @@ describe('台帳', () => {
     expect(() => loadLedger(ledgerFile)).toThrow('形式');
   });
 
+  it('ログインを残す長さ・ログアウトさせる印は、なくてもよい (古い台帳もそのまま読める)。あるなら、形を確かめる', () => {
+    const fresh = emptyLedger();
+    expect(checkLedgerShape(fresh)).toBeNull();
+    const withKeep = structuredClone(fresh);
+    withKeep.groups[0]!.loginKeep = 'browser';
+    withKeep.groups[0]!.sessionsSince = 5;
+    withKeep.entries.push({ serial: 1, label: 'x', group: PUBLIC_APPLY_GROUP, expiryDay: null, issuedAt: 1, loginKeep: 3, sessionsSince: 9 });
+    expect(checkLedgerShape(withKeep)).toBeNull();
+    for (const bad of [0, 31, 1.5, 'forever']) {
+      const g = structuredClone(fresh);
+      (g.groups[0] as { loginKeep?: unknown }).loginKeep = bad;
+      expect(checkLedgerShape(g), `グループ ${String(bad)}`).toContain('ログインを残す長さ');
+      const e = structuredClone(withKeep);
+      (e.entries[0] as { loginKeep?: unknown }).loginKeep = bad;
+      expect(checkLedgerShape(e), `項目 ${String(bad)}`).toContain('ログインを残す長さ');
+    }
+  });
+
   it('グループの記録が正しくない台帳は、読まない', () => {
     const fresh = emptyLedger();
     expect(fresh.groups).toEqual([{ id: PUBLIC_APPLY_GROUP, name: PUBLIC_APPLY_GROUP_NAME, createdAt: 0, validityDays: null }]);

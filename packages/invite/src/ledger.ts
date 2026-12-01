@@ -5,6 +5,7 @@ import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MAX_SERIAL, PUBLIC_APPLY_GROUP, PUBLIC_APPLY_GROUP_NAME } from './code.ts';
+import { isLoginKeep, type LoginKeep } from './login-keep.ts';
 
 export interface LedgerEntry {
   serial: number;
@@ -14,6 +15,10 @@ export interface LedgerEntry {
   expiryDay: number | null;
   issuedAt: number;
   revokedAt?: number;
+  /** この人だけのログインを残す長さ (グループの設定より優先)。なければ、グループの設定に従う */
+  loginKeep?: LoginKeep;
+  /** この時刻 (ms) より前に作ったログインは、使えない (管理者が「ログアウトさせる」を押した時刻) */
+  sessionsSince?: number;
 }
 
 /**
@@ -28,6 +33,10 @@ export interface GroupRecord {
   createdAt: number;
   /** このグループの既定の有効日数 (一括発行と、期限の延長の既定)。null は、期限なし。公開申請のグループは、サーバーの設定を使う (ここは null) */
   validityDays: number | null;
+  /** このグループのログインを残す長さ (一人ずつの設定がなければ、これ)。なければ、サーバーの既定 */
+  loginKeep?: LoginKeep;
+  /** この時刻 (ms) より前に作った、このグループの全員のログインは、使えない */
+  sessionsSince?: number;
 }
 
 export interface Ledger {
@@ -63,11 +72,13 @@ export function checkLedgerShape(value: unknown): string | null {
   for (const g of l.groups) {
     const ok = g && Number.isInteger(g.id) && g.id >= 0 && typeof g.name === 'string' && g.name !== '' && typeof g.createdAt === 'number' && (g.validityDays === null || Number.isInteger(g.validityDays));
     if (!ok || ids.has(g.id)) return '台帳のグループの記録が正しくありません';
+    if (g.loginKeep !== undefined && !isLoginKeep(g.loginKeep)) return '台帳のグループの、ログインを残す長さが正しくありません';
     ids.add(g.id);
   }
   if ([...ids].some((id) => id >= (l.nextGroupId as number))) return '台帳のグループの番号が正しくありません';
   if (!ids.has(PUBLIC_APPLY_GROUP)) return '台帳に、公開申請のグループの記録がありません';
   if (l.entries.some((e) => !ids.has(e.group))) return '台帳に、グループの記録がない項目があります';
+  if (l.entries.some((e) => e.loginKeep !== undefined && !isLoginKeep(e.loginKeep))) return '台帳の項目の、ログインを残す長さが正しくありません';
   return null;
 }
 
