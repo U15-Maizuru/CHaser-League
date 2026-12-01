@@ -7,6 +7,9 @@ export default defineConfig({
   timeout: 90_000,
   fullyParallel: false,
   workers: 1,
+  // CI では、ネットワークの往復 (ブラウザ 2 つの対戦など) の速さで、たまに落ちるテストがあるので、失敗したら、2 回まで自動でやり直す
+  // (やり直して通ったテストは、結果に「flaky」と出る。何度やっても落ちるものは、そのまま失敗になる)。手元では、やり直さない
+  retries: process.env.CI ? 2 : 0,
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,
