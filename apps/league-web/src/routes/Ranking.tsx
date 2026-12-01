@@ -1,3 +1,4 @@
+import { LoginBadge } from './LoginBadge';
 import { useEffect, useState } from 'react';
 import { api, type AnchorRow, type Me, type Ranking, type RankingRow } from '../api';
 import { ratingText } from '../format';
@@ -93,6 +94,7 @@ export function RankingPage({ me }: { me: Me | null }) {
     <div className="page">
       <header className="page__head league-head">
         <h1 className="page-title">{t('ランキング')}</h1>
+        {me ? <LoginBadge me={me} /> : null}
       </header>
       <div className="page__scroll league-stack">
         {error ? <p className="notice">{error}</p> : null}

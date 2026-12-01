@@ -3,19 +3,20 @@
 
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { DAY_MS } from '@league/league';
 import type { ApplyService } from './apply.js';
 import type { ServiceConfig } from './config.js';
 import type { LeagueService } from './core.js';
 import { UserError } from './errors.js';
 import { handle, requireJson } from './http.js';
+import type { NameRequests } from './name-requests.js';
 import type { ServerLedger } from './server-ledger.js';
-import { SESSION_COOKIE, readCookie, type Session, type SessionSigner } from './session.js';
+import { SESSION_COOKIE, readCookie, sessionTerms, type Session, type SessionSigner } from './session.js';
 
 export interface LeagueRouteDeps {
   service: LeagueService;
   ledger: ServerLedger;
   apply: ApplyService;
+  nameRequests: NameRequests;
   signer: SessionSigner;
   config: ServiceConfig;
   now: () => number;
@@ -26,7 +27,7 @@ export interface LeagueRouteDeps {
 }
 
 export function leagueRouter(deps: LeagueRouteDeps): Router {
-  const { service, ledger, apply, signer, config } = deps;
+  const { service, ledger, apply, nameRequests, signer, config } = deps;
   const router = express.Router();
   router.use(express.json({ limit: '256kb' }));
   router.use((_req, res, next) => {
@@ -86,8 +87,8 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
 
   const sessionOf = (req: Request): Session | null => {
     const s = signer.verify(readCookie(req.headers.cookie, SESSION_COOKIE), deps.now());
-    // 失効させたコードのセッションは、その時点で使えなくする
-    return s && !ledger.isRevoked(s.serial) ? s : null;
+    // 失効させたコードと、「ログアウトさせる」より前のセッションは、その時点で使えなくする
+    return s && ledger.isSessionValid(s.serial, s.iat) ? s : null;
   };
   const auth = (req: Request, res: Response, next: NextFunction): void => {
     const s = sessionOf(req);
@@ -98,6 +99,8 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   const me = (res: Response): Session => res.locals.session as Session;
   /** この人のニックネーム (台帳のラベル)。ログインできた人には、必ずある */
   const nicknameOf = (s: Session): string => ledger.labelOf(s.serial) ?? s.userId;
+  /** 画面に出す、この人の名前 (仮ID のままなら、呼び名) */
+  const shownNameOf = (s: Session): string => service.displayName(s.userId, nicknameOf(s));
 
   router.post(
     '/login',
@@ -112,19 +115,23 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
         const msg =
           r.reason === 'expired'
             ? '招待コードの期限が切れています'
-            : r.reason === 'revoked'
+            : r.reason === 'temp-expired'
+              ? '仮のIDの期限が過ぎています。ニックネームを決めるために、管理者に伝えてください'
+              : r.reason === 'revoked'
               ? 'この招待コードは使えなくなりました'
               : '招待コードが違います。入力を確かめてください。それでもだめなときは、管理者に伝えてください (サーバー側の都合で、コードが使えなくなっていることもあります)';
         throw new UserError(msg, 401);
       }
       const now = deps.now();
-      const exp = Math.min(now + config.sessionDays * DAY_MS, r.expiresAt ?? Number.POSITIVE_INFINITY);
-      res.cookie(SESSION_COOKIE, signer.sign({ userId: r.userId, serial: r.serial, exp }), {
+      // 覚えておく長さは、この人の設定 → グループの設定 → サーバーの既定。共用のパソコン用の「ブラウザを閉じるまで」は、Cookie に期限を付けない
+      const terms = sessionTerms(ledger.loginKeepOf(r.serial), config.sessionDays);
+      const exp = Math.min(now + terms.ttlMs, r.expiresAt ?? Number.POSITIVE_INFINITY);
+      res.cookie(SESSION_COOKIE, signer.sign({ userId: r.userId, serial: r.serial, exp, iat: now }), {
         httpOnly: true,
         sameSite: 'lax',
         secure: config.secureCookies,
         path: '/',
-        maxAge: exp - now,
+        ...(terms.persistent ? { maxAge: exp - now } : {}),
       });
       service.touchUser(r.userId);
       res.json({ ok: true, userId: r.userId });
@@ -142,12 +149,38 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     res.json({
       ok: true,
       userId: s.userId,
-      nickname: nicknameOf(s),
+      nickname: shownNameOf(s),
+      // 仮のニックネーム (仮ID) のまま。名前が決まるまで、ニックネームの代わりに呼び名が出る
+      provisional: ledger.isProvisional(s.serial),
+      // 出したニックネームの申請 (確認待ち・却下)。なければ null
+      nameRequest: nameRequests.stateOf(s.serial),
       languages: config.languages,
       entries: service.entriesOf(s.userId),
       profile: service.profiles.profileOf(s.userId),
     });
   });
+
+  // ニックネームを決める (最初の 1 回) ・付け直す: 申し込む。管理者が承認するまで、いまの名前 (仮IDのままなら、呼び名) のまま。確認待ちの前の申請は、置き換わる
+  router.post(
+    '/me/nickname',
+    auth,
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { nickname?: unknown };
+      res.json({ ok: true, nameRequest: nameRequests.request(me(res).serial, body.nickname) });
+    }),
+  );
+
+  // 出した申請を取り下げる (確認待ち・却下の、どちらも消す)
+  router.post(
+    '/me/nickname/cancel',
+    auth,
+    requireJson,
+    handle((_req, res) => {
+      nameRequests.cancel(me(res).serial);
+      res.json({ ok: true });
+    }),
+  );
 
   // 公開ランキングでの名前: 呼び名の候補と、本人の設定 (ニックネームを出してよいか・呼び名)
   router.get('/me/codenames', auth, (_req, res) => {
@@ -166,7 +199,7 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   router.get('/me/entries/:id/source', auth, (req, res) => {
     const sub = service.sourceOf(me(res).userId, String(req.params.id));
     if (!sub) return void res.status(404).json({ ok: false });
-    res.json({ ok: true, entryId: sub.entryId, name: sub.name, language: sub.language, source: sub.source, createdAt: sub.createdAt });
+    res.json({ ok: true, entryId: sub.entryId, name: service.displayName(me(res).userId, sub.name), language: sub.language, source: sub.source, createdAt: sub.createdAt });
   });
 
   router.post(

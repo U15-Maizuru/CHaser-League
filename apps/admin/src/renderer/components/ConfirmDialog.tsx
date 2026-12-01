@@ -21,6 +21,8 @@ export function ConfirmDialog(props: {
   cancelLabel?: string;
   level?: ConfirmLevel;
   busy?: boolean;
+  /** 実行のボタンを押せなくする (入力が足りないとき) */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -45,7 +47,7 @@ export function ConfirmDialog(props: {
           <button type="button" className="btn" ref={cancelRef} disabled={props.busy} onClick={props.onCancel}>
             {props.cancelLabel ?? 'やめる'}
           </button>
-          <button type="button" className={BUTTON_CLASS[props.level ?? 'normal']} disabled={props.busy} onClick={props.onConfirm}>
+          <button type="button" className={BUTTON_CLASS[props.level ?? 'normal']} disabled={props.busy || props.confirmDisabled} onClick={props.onConfirm}>
             {props.busy ? '実行しています…' : props.confirmLabel}
           </button>
         </div>

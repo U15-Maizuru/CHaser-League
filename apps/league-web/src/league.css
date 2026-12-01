@@ -294,7 +294,20 @@
   margin: var(--sp-2) 0;
 }
 
+.login-badge__sub {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+/* 設定の中の小見出し */
+.league-h3 {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: 1em;
+  font-weight: 700;
+}
+
 /* 管理者のお知らせ (画面の上に出す) */
+
 .league-notice {
   margin: 0;
   padding: var(--sp-2) var(--sp-3);

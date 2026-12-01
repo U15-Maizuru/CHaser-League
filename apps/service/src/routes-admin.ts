@@ -12,6 +12,7 @@ import type { CodeAdmin } from './codes.js';
 import { MAX_DEVICES, type DeviceRegistry } from './devices.js';
 import { ACTIVE_DAYS_MAX, type LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
+import type { NameRequests } from './name-requests.js';
 import type { ParticipantAdmin } from './participants.js';
 import { TimedSwitch } from './runtime-settings.js';
 import { UserError } from './errors.js';
@@ -24,6 +25,8 @@ export interface AdminRouteDeps {
   service: LeagueService;
   ledger: ServerLedger;
   participants: ParticipantAdmin;
+  /** 本人が出した、ニックネームの申請 */
+  nameRequests: NameRequests;
   /** 管理に使うスマホの登録 */
   devices: DeviceRegistry;
   token: string;
@@ -37,7 +40,7 @@ export interface AdminRouteDeps {
 }
 
 export function adminRouter(deps: AdminRouteDeps): Router {
-  const { codes, apply, service, ledger, participants } = deps;
+  const { codes, apply, service, ledger, participants, nameRequests } = deps;
   const router = express.Router();
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
@@ -92,8 +95,8 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/issue',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { labels?: unknown; group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown };
-      res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { group: body.group, groupName: body.groupName, days: body.days, noExpiry: body.noExpiry }) });
+      const body = (req.body ?? {}) as { labels?: unknown; group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown; provisional?: unknown; provisionalDays?: unknown };
+      res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { group: body.group, groupName: body.groupName, days: body.days, noExpiry: body.noExpiry, provisional: body.provisional, provisionalDays: body.provisionalDays }) });
     }),
   );
 
@@ -192,16 +195,25 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/groups',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown };
-      res.status(201).json({ ok: true, groups: codes.createGroup(body.name, body.validityDays) });
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown };
+      res.status(201).json({ ok: true, groups: codes.createGroup(body.name, body.validityDays, body.loginKeep) });
     }),
   );
   router.post(
     '/groups/:id',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown };
-      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays }) });
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown };
+      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays, loginKeep: body.loginKeep }) });
+    }),
+  );
+  // このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに)
+  router.post(
+    '/groups/:id/cut-sessions',
+    requireJson,
+    handle((req, res) => {
+      codes.cutGroupSessions(groupId(String(req.params.id)));
+      res.json({ ok: true });
     }),
   );
   router.post(
@@ -219,6 +231,25 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     handle((req, res) => {
       const body = (req.body ?? {}) as { serials?: unknown; group?: unknown };
       res.json({ ok: true, moved: codes.moveCodes(body.serials, body.group) });
+    }),
+  );
+
+  // 選んだ人だけの、ログインを残す長さ (loginKeep: 'browser' か日数。null は、グループに従う)。次にログインしたときから効く
+  router.post(
+    '/codes/login-keep',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { serials?: unknown; loginKeep?: unknown };
+      res.json({ ok: true, changed: codes.setLoginKeep(body.serials, body.loginKeep) });
+    }),
+  );
+
+  // 選んだ人をログアウトさせる (コードもプログラムも、そのまま。その人は、コードでもう一度ログインする)
+  router.post(
+    '/codes/cut-sessions',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, cut: codes.cutSessions((req.body as { serials?: unknown } | undefined)?.serials) });
     }),
   );
 
@@ -269,6 +300,37 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     handle((req, res) => {
       participants.setExcluded(String(req.params.userId), (req.body as { excluded?: unknown } | undefined)?.excluded);
       res.json({ ok: true, participants: participants.list() });
+    }),
+  );
+
+  // 本人が出した、ニックネームの申請 (確認待ち。古い順)。承認・直して承認・却下。警告のないものは、まとめて承認できる
+  router.get('/name-requests', (_req, res) => {
+    res.json({ ok: true, requests: nameRequests.list() });
+  });
+
+  router.post(
+    '/name-requests/approve-all',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...nameRequests.approveAll((req.body as { serials?: unknown } | undefined)?.serials) });
+    }),
+  );
+
+  router.post(
+    '/name-requests/:serial/approve',
+    requireJson,
+    handle((req, res) => {
+      nameRequests.approve(Number(req.params.serial), (req.body as { nickname?: unknown } | undefined)?.nickname);
+      res.json({ ok: true, requests: nameRequests.list() });
+    }),
+  );
+
+  router.post(
+    '/name-requests/:serial/reject',
+    requireJson,
+    handle((req, res) => {
+      nameRequests.reject(Number(req.params.serial), (req.body as { reason?: unknown } | undefined)?.reason);
+      res.json({ ok: true, requests: nameRequests.list() });
     }),
   );
 

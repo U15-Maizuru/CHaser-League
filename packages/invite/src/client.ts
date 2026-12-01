@@ -20,14 +20,19 @@ import type {
   IssueResult,
   LeagueSettings,
   LeagueSettingsInput,
+  NameRequestBulkResult,
+  NameRequestView,
   DeviceView,
   PairCodeView,
   ParticipantView,
   RankingView,
   WatchSettings,
 } from './client-types.ts';
+import type { LoginKeep } from './login-keep.ts';
 
 export type * from './client-types.ts';
+export type { LoginKeep } from './login-keep.ts';
+export { LOGIN_KEEP_DAYS_MAX, isLoginKeep } from './login-keep.ts';
 export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime, rankingToCsv, serialOfUserId, userIdOfSerial } from './client-format.ts';
 
 // ニックネームの検査の警告の文言 (label.ts は、Node の部品を使わないので、画面でも読み込める)
@@ -105,6 +110,8 @@ export class AdminClient {
       ...(options.group !== undefined ? { group: options.group } : {}),
       ...(options.days !== undefined ? { days: options.days } : {}),
       ...(options.noExpiry ? { noExpiry: true } : {}),
+      ...(options.provisional ? { provisional: true } : {}),
+      ...(options.provisional && options.provisionalDays !== undefined ? { provisionalDays: options.provisionalDays } : {}),
     };
     const r = await this.call<IssueResult>('POST', '/issue', body);
     return { entries: r.entries, warnings: r.warnings };
@@ -188,24 +195,60 @@ export class AdminClient {
     return (await this.call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/reject`, reason ? { reason } : {})).application;
   }
 
+  /** 本人が出した、ニックネームの申請 (確認待ち。古い順) */
+  async nameRequests(): Promise<NameRequestView[]> {
+    return (await this.call<{ requests: NameRequestView[] }>('GET', '/name-requests')).requests;
+  }
+
+  /** 申請を承認する。nickname を渡すと、直して承認する (検査を通ったものだけ)。名前が決まる (仮ID の印と仮IDの期限が外れ、記録の名前もまとめて変わる) */
+  async approveNameRequest(serial: number, nickname?: string): Promise<void> {
+    await this.call('POST', `/name-requests/${serial}/approve`, nickname !== undefined ? { nickname } : {});
+  }
+
+  /** 申請を却下する。理由は、本人に見える */
+  async rejectNameRequest(serial: number, reason?: string): Promise<void> {
+    await this.call('POST', `/name-requests/${serial}/reject`, reason ? { reason } : {});
+  }
+
+  /** 警告のない申請を、まとめて承認する (serials を渡すと、その中の警告のないもの)。警告のあるものと、もう使われているものは、承認しない */
+  async approveAllNameRequests(serials?: number[]): Promise<NameRequestBulkResult> {
+    const r = await this.call<NameRequestBulkResult>('POST', '/name-requests/approve-all', serials ? { serials } : {});
+    return { approved: r.approved, skipped: r.skipped };
+  }
+
   /** グループの一覧 (ID の順。公開申請のグループが先頭) */
   async groups(): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('GET', '/groups')).groups;
   }
 
   /** グループを作る。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定)。同じ名前があれば断る (409)。一覧を返す */
-  async createGroup(name: string, validityDays?: number | null): Promise<GroupView[]> {
-    return (await this.call<{ groups: GroupView[] }>('POST', '/groups', { name, ...(validityDays !== undefined ? { validityDays } : {}) })).groups;
+  async createGroup(name: string, validityDays?: number | null, loginKeep?: LoginKeep): Promise<GroupView[]> {
+    return (await this.call<{ groups: GroupView[] }>('POST', '/groups', { name, ...(validityDays !== undefined ? { validityDays } : {}), ...(loginKeep !== undefined ? { loginKeep } : {}) })).groups;
   }
 
-  /** グループの名前・有効日数を変える (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す */
-  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): Promise<GroupView[]> {
+  /** グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定) を変える (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す */
+  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null }): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
+  }
+
+  /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
+  async cutGroupSessions(id: number): Promise<void> {
+    await this.call('POST', `/groups/${id}/cut-sessions`, {});
   }
 
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
   async deleteGroup(id: number): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}/delete`, {})).groups;
+  }
+
+  /** 選んだ人だけの、ログインを残す長さを決める (null: 決めない = グループに従う)。次にログインしたときから効く。変えた数を返す */
+  async setLoginKeep(serials: number[], loginKeep: LoginKeep | null): Promise<number> {
+    return (await this.call<{ changed: number }>('POST', '/codes/login-keep', { serials, loginKeep })).changed;
+  }
+
+  /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま。その人は、コードでもう一度ログインする)。ログアウトさせた数を返す */
+  async cutSessions(serials: number[]): Promise<number> {
+    return (await this.call<{ cut: number }>('POST', '/codes/cut-sessions', { serials })).cut;
   }
 
   /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */

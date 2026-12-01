@@ -20,6 +20,9 @@ import type {
   IssuedStatus,
   IssuedView,
   LeagueSettings,
+  LoginKeep,
+  NameRequestBulkResult,
+  NameRequestView,
   PairCodeView,
   ParticipantView,
   RankingRowView,
@@ -47,6 +50,9 @@ export type {
   IssuedStatus,
   IssuedView,
   LeagueSettings,
+  LoginKeep,
+  NameRequestBulkResult,
+  NameRequestView,
   PairCodeView,
   ParticipantView,
   RankingRowView,
@@ -121,14 +127,20 @@ export interface AdminBridge {
   issue(labels: string[], options?: BatchIssueOptions): Promise<Result<IssueResult>>;
   /** グループの一覧 (公開申請のグループが先頭) */
   groups(): Promise<Result<GroupView[]>>;
-  /** グループを作る。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定)。一覧を返す */
-  createGroup(name: string, validityDays?: number | null): Promise<Result<GroupView[]>>;
-  /** グループの名前・有効日数を変える (公開申請のグループは、変えられない)。一覧を返す */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): Promise<Result<GroupView[]>>;
+  /** グループを作る。validityDays: 既定のコードの期限 (日数。null: 期限なし。省略: サーバーの既定)。一覧を返す */
+  createGroup(name: string, validityDays?: number | null, loginKeep?: LoginKeep): Promise<Result<GroupView[]>>;
+  /** グループの名前・コードの期限・ログインを残す長さ (null: 決めない) を変える (公開申請のグループは、変えられない)。一覧を返す */
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null }): Promise<Result<GroupView[]>>;
+  /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
+  cutGroupSessions(id: number): Promise<Result<null>>;
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
   deleteGroup(id: number): Promise<Result<GroupView[]>>;
   /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */
   moveCodes(serials: number[], group: number): Promise<Result<number>>;
+  /** 選んだ人だけの、ログインを残す長さを決める (null: 決めない = グループに従う)。次にログインしたときから効く。変えた数を返す */
+  setLoginKeep(serials: number[], loginKeep: LoginKeep | null): Promise<Result<number>>;
+  /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま)。ログアウトさせた数を返す */
+  cutSessions(serials: number[]): Promise<Result<number>>;
   /** 発行済みのコードの一覧 (新しい順。コードそのものは入らない) */
   issued(): Promise<Result<IssuedView[]>>;
   /** 発行済みのコードを、もう一度見る */
@@ -145,6 +157,14 @@ export interface AdminBridge {
    * 期限は台帳にあり、コードには入っていないので、延ばしても、コードは変わらない (配り直しは要らない)
    */
   extendCodes(options: { serials: number[]; days?: number; noExpiry?: boolean }): Promise<Result<IssuedEntry[]>>;
+  /** 本人が出した、ニックネームの申請 (確認待ち。古い順) */
+  nameRequests(): Promise<Result<NameRequestView[]>>;
+  /** 申請を承認する。nickname を渡すと、直して承認する (検査を通ったものだけ) */
+  approveNameRequest(serial: number, nickname?: string): Promise<Result<null>>;
+  /** 申請を却下する。理由は、本人に見える */
+  rejectNameRequest(serial: number, reason?: string): Promise<Result<null>>;
+  /** 警告のない申請を、まとめて承認する (serials を渡すと、その中のもの) */
+  approveAllNameRequests(serials?: number[]): Promise<Result<NameRequestBulkResult>>;
   /** 参加者 (提出した人) の一覧 */
   participants(): Promise<Result<ParticipantView[]>>;
   /** ニックネームを付け直す (検査に通ったものだけ) */
@@ -230,13 +250,20 @@ export const METHODS = [
   'groups',
   'createGroup',
   'updateGroup',
+  'cutGroupSessions',
   'deleteGroup',
   'moveCodes',
+  'setLoginKeep',
+  'cutSessions',
   'issued',
   'code',
   'codes',
   'revokeMany',
   'extendCodes',
+  'nameRequests',
+  'approveNameRequest',
+  'rejectNameRequest',
+  'approveAllNameRequests',
   'participants',
   'renameParticipant',
   'setParticipantExcluded',

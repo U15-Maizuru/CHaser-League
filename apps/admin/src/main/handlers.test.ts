@@ -144,6 +144,14 @@ describe('操作', () => {
       { labels: ['たろう'], noExpiry: true, groupName: '講習会' },
       { labels: ['たろう'] }, // 文字でないものは、送らない
     ]);
+    await t.handlers.issue(['A-01'], { groupName: '講習会', provisional: true }); // 仮ID
+    expect(t.calls.at(-1)!.body).toEqual({ labels: ['A-01'], groupName: '講習会', provisional: true });
+    await t.handlers.issue(['A-02'], { groupName: '講習会', provisional: true, provisionalDays: 7 }); // 仮IDの期限
+    expect(t.calls.at(-1)!.body).toEqual({ labels: ['A-02'], groupName: '講習会', provisional: true, provisionalDays: 7 });
+    await t.handlers.issue(['A-03'], { groupName: '講習会', provisional: true, provisionalDays: null }); // 期限なし
+    expect(t.calls.at(-1)!.body).toMatchObject({ provisionalDays: null });
+    await t.handlers.issue(['はと'], { groupName: '講習会', provisionalDays: 7 }); // 仮IDでなければ、送らない
+    expect(t.calls.at(-1)!.body).toEqual({ labels: ['はと'], groupName: '講習会' });
     const ng = await t.handlers.issue(['うざい']);
     expect(ng).toMatchObject({ ok: false, status: 400, error: expect.stringContaining('1 人目「うざい」') });
   });
@@ -198,6 +206,57 @@ describe('操作', () => {
     expect(await t.handlers.setParticipantExcluded('u1', 'x' as never)).toMatchObject({ ok: false });
     expect(await t.handlers.extendCodes({ serials: [1], days: 1.5 })).toMatchObject({ ok: false });
     expect(await t.handlers.moveCodes([1], 'x' as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(6);
+  });
+
+  it('ニックネームの申請 (本人が出したもの): 一覧・承認・直して承認・却下・まとめて承認', async () => {
+    const t = setup({ respond: (c) => ({ json: c.url.endsWith('/approve-all') ? { ok: true, approved: 2, skipped: [{ serial: 7, requested: 'x', reason: 'r' }] } : { ok: true, requests: [] } }) });
+    expect(await t.handlers.nameRequests()).toEqual({ ok: true, value: [] });
+    expect(t.calls[0]).toMatchObject({ method: 'GET', url: 'https://league.example/api/admin/name-requests' });
+    expect(await t.handlers.approveNameRequest(5)).toEqual({ ok: true, value: null });
+    expect(t.calls[1]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/name-requests/5/approve', body: {} });
+    await t.handlers.approveNameRequest(5, 'はやて');
+    expect(t.calls[2]!.body).toEqual({ nickname: 'はやて' });
+    expect(await t.handlers.rejectNameRequest(5, '別の名前に')).toEqual({ ok: true, value: null });
+    expect(t.calls[3]).toMatchObject({ url: 'https://league.example/api/admin/name-requests/5/reject', body: { reason: '別の名前に' } });
+    await t.handlers.rejectNameRequest(5);
+    expect(t.calls[4]!.body).toEqual({});
+    expect(await t.handlers.approveAllNameRequests()).toEqual({ ok: true, value: { approved: 2, skipped: [{ serial: 7, requested: 'x', reason: 'r' }] } });
+    expect(t.calls[5]).toMatchObject({ url: 'https://league.example/api/admin/name-requests/approve-all', body: {} });
+    await t.handlers.approveAllNameRequests([1, 2]);
+    expect(t.calls[6]!.body).toEqual({ serials: [1, 2] });
+    // 形が違うものは、送らない
+    expect(await t.handlers.approveNameRequest('5' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.approveNameRequest(5, 3 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.rejectNameRequest(1.5)).toMatchObject({ ok: false });
+    expect(await t.handlers.rejectNameRequest(5, 3 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.approveAllNameRequests([])).toMatchObject({ ok: false });
+    expect(await t.handlers.approveAllNameRequests(['1'] as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(7);
+  });
+
+  it('ログインを残す長さ (グループ・一人ずつ) と、ログアウトさせる', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, groups: [], changed: 2, cut: 3 } }) });
+    await t.handlers.createGroup('A', 7, 'browser');
+    expect(t.calls[0]).toMatchObject({ url: 'https://league.example/api/admin/groups', body: { name: 'A', validityDays: 7, loginKeep: 'browser' } });
+    await t.handlers.updateGroup(1, { loginKeep: null });
+    expect(t.calls[1]).toMatchObject({ url: 'https://league.example/api/admin/groups/1', body: { loginKeep: null } });
+    expect(await t.handlers.cutGroupSessions(1)).toEqual({ ok: true, value: null });
+    expect(t.calls[2]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/groups/1/cut-sessions' });
+    expect(await t.handlers.setLoginKeep([5, 6], 3)).toEqual({ ok: true, value: 2 });
+    expect(t.calls[3]).toMatchObject({ url: 'https://league.example/api/admin/codes/login-keep', body: { serials: [5, 6], loginKeep: 3 } });
+    await t.handlers.setLoginKeep([5], null);
+    expect(t.calls[4]!.body).toEqual({ serials: [5], loginKeep: null });
+    expect(await t.handlers.cutSessions([5, 6])).toEqual({ ok: true, value: 3 });
+    expect(t.calls[5]).toMatchObject({ url: 'https://league.example/api/admin/codes/cut-sessions', body: { serials: [5, 6] } });
+    // 形が違うものは、送らない
+    expect(await t.handlers.createGroup('A', 7, 'x' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.updateGroup(1, { loginKeep: 0 as never })).toMatchObject({ ok: false });
+    expect(await t.handlers.cutGroupSessions('1' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setLoginKeep([5], 31 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setLoginKeep([5], undefined as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setLoginKeep([], 1)).toMatchObject({ ok: false });
+    expect(await t.handlers.cutSessions('x' as never)).toMatchObject({ ok: false });
     expect(t.calls).toHaveLength(6);
   });
 

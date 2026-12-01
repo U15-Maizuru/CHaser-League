@@ -1,12 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CodeView, GroupView, IssuedStatus, IssuedView, ParticipantView } from '../../shared/ipc';
+import { ActionMenu, MenuItem, MenuSeparator } from '../components/ActionMenu';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner, Card } from '../components/Card';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useConfirm } from '../components/ConfirmProvider';
 import { InviteCards } from '../components/InviteCards';
 import { bridge, errorText, unwrap } from '../bridge';
-import { dateTime, expiryText } from '../format';
+import { LOGIN_KEEP_OPTIONS, dateTime, expiryText, loginKeepOfValue } from '../format';
 import { useAction } from '../hooks';
 import { battleText, filterPeople, hasProgramOf, joinPeople, type CodeFilter, type PersonRow } from './peopleLogic';
 
@@ -20,9 +21,9 @@ const NAMES_SHOWN = 12;
  * 目的で、置き場所を分ける。
  * - 表: 見て、探して、選ぶだけ (行にボタンを並べない)。
  * - 1 人の対応 (日ごろの問い合わせ): 行を押して開いた中で。名前・招待コード・プログラムと対戦の 3 つに分け、状態とできることを並べる。
- * - 何人かにまとめて (講習会の前後): 行にチェックを入れて、上の帯から。招待コードの操作と、グループの操作に分ける。
+ * - 何人かにまとめて (講習会の前後): 行にチェックを入れて、画面の下に固定した帯から。常に見えるのは印刷と 4 つのメニュー (期限・グループ・ログイン・その他)。入力は、メニューの中。
  * 押せない操作は、出さない。
- * 選んだ人への操作は、行にチェックを入れて、上の帯から (期限の延長・招待カードの印刷・グループを移す・失効)。
+ * 選んだ人への操作は、行にチェックを入れて、下の帯から (招待カードの印刷・期限の延長・グループを移す・ログイン・失効)。
  * 失効は、その人のプログラムも消す (対戦とランキングからも外れる。元に戻せない)。確認の画面で、起きることを見せてから行う
  */
 export function PeopleList({
@@ -62,9 +63,11 @@ export function PeopleList({
   const [busy, setBusy] = useState<string | null>(null);
   /** ニックネームを直している行 */
   const [editing, setEditing] = useState<{ userId: string; value: string } | null>(null);
-  // 期限の延長の入力。日数が空なら、それぞれの人のグループの既定の有効日数で延ばす
+  // 期限の延長の入力。日数が空なら、それぞれの人のグループの既定のコードの期限 (日数)で延ばす
   const [extendDays, setExtendDays] = useState('');
   const [extendNoExpiry, setExtendNoExpiry] = useState(false);
+  // 選んだ人のログインを残す長さ ('' は「決めない」= グループに従う)
+  const [keepTo, setKeepTo] = useState('');
   // 選んだ人を移す先のグループ (ID。'' は、まだ選んでいない)
   const [moveTo, setMoveTo] = useState('');
   // 印刷用の招待カード (出しているあいだは、ほかの画面を隠す)
@@ -197,7 +200,7 @@ export function PeopleList({
   const extend = () =>
     run(async () => {
       const days = extendDays.trim() === '' ? null : Number(extendDays);
-      const how = extendNoExpiry ? '期限なし' : days === null ? 'それぞれの人のグループの既定の有効日数' : `今日から ${days} 日`;
+      const how = extendNoExpiry ? '期限なし' : days === null ? 'それぞれの人のグループの既定のコードの期限 (日数)' : `今日から ${days} 日`;
       if (
         !(await confirm({
           title: '期限を延ばしますか？',
@@ -211,6 +214,37 @@ export function PeopleList({
       setShown(null);
       await load();
       return entries.length === 0 ? '期限を延ばすものはありませんでした (すでに、それより長い期限です)' : `${entries.length} 件の期限を延ばしました。コードは変わりません (配り直しは要りません)`;
+    });
+
+  /** 選んだ人だけのログインを残す長さを決める (グループの設定より優先。次にログインしたときから効く) */
+  const setKeep = () =>
+    run(async () => {
+      const targets = selectedCodes.filter((c) => c.status !== 'revoked');
+      if (targets.length === 0) return '失効していないコードのある人を選んでください';
+      const changed = await unwrap(bridge.setLoginKeep(targets.map((c) => c.serial), loginKeepOfValue(keepTo) ?? null));
+      setSelected(new Set());
+      await load();
+      return changed === 0 ? '選んだ人は、すでにその設定です' : `${changed} 人のログインを残す長さを変えました (次にログインしたときから)`;
+    });
+
+  /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま) */
+  const cutSelected = () =>
+    run(async () => {
+      const targets = selectedCodes.filter((c) => c.status !== 'revoked');
+      if (
+        !(await confirm({
+          title: 'ログアウトさせますか？',
+          message: `選んだ ${targets.length} 人をログアウトさせます。その人たちは、いまのログインが使えなくなります (どの端末でも)。
+
+コードとプログラムは、そのままです。コードを入れ直せば、またログインできます。`,
+          confirmLabel: 'ログアウトさせる',
+        }))
+      ) {
+        return;
+      }
+      const cut = await unwrap(bridge.cutSessions(targets.map((c) => c.serial)));
+      setSelected(new Set());
+      return `${cut} 人をログアウトさせました`;
     });
 
   /** 選んだ人を、既存のグループへ移す */
@@ -327,8 +361,19 @@ export function PeopleList({
                 <dd>
                   <span className={`status status--${c.status}`}>{STATUS_TEXT[c.status]}</span>
                 </dd>
-                <dt>有効期限</dt>
-                <dd>{expiryText(c.expiresAt)}</dd>
+                {c.provisionalExpiresAt !== undefined ? (
+                  <>
+                    <dt>仮IDの期限</dt>
+                    <dd>{expiryText(c.provisionalExpiresAt)} (名前が決まると、なくなります)</dd>
+                    <dt>コードの期限</dt>
+                    <dd>{expiryText(c.expiresAt)}</dd>
+                  </>
+                ) : (
+                  <>
+                    <dt>有効期限</dt>
+                    <dd>{expiryText(c.expiresAt)}</dd>
+                  </>
+                )}
                 <dt>通し番号</dt>
                 <dd>
                   {c.serial} (発行: {dateTime(c.issuedAt)})
@@ -463,72 +508,45 @@ export function PeopleList({
         <p className="muted">まだ、コードを発行した人も、プログラムを出した人もいません。「コード発行」の「一括発行」から、コードを発行してください。</p>
       ) : (
         <>
-          {/* 何人かに、同じことをまとめて行う (講習会の前後など)。選ぶ → 何をするか、の順に並べる */}
-          <div className="card selection-bar no-print">
-            <div className="inline">
-              {selected.size === 0 ? (
-                <span className="muted">何人かにまとめて操作するときは、行にチェックを入れます。</span>
-              ) : (
+          <div className="inline no-print">
+            <ActionMenu label="選ぶ">
+              {(close) => (
                 <>
-                  <strong>選んだ {selected.size} 人</strong>
-                  <button type="button" className="btn" onClick={() => setSelected(new Set())}>
+                  <MenuItem
+                    disabled={visible.length === 0}
+                    onClick={() => {
+                      close();
+                      selectMany(visible);
+                    }}
+                  >
+                    表示中の {visible.length} 人を選ぶ
+                  </MenuItem>
+                  {group !== '' ? (
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        selectMany((people ?? []).filter((r) => r.code?.group === Number(group)));
+                      }}
+                    >
+                      グループ「{groupOf?.name ?? groupNameOf(Number(group))}」の全員を選ぶ
+                    </MenuItem>
+                  ) : null}
+                  <MenuItem
+                    disabled={selected.size === 0}
+                    onClick={() => {
+                      close();
+                      setSelected(new Set());
+                    }}
+                  >
                     選択を解除
-                  </button>
+                  </MenuItem>
                 </>
               )}
-              <button type="button" className="btn" disabled={visible.length === 0} onClick={() => selectMany(visible)}>
-                表示中の {visible.length} 人{selected.size === 0 ? 'を' : 'も'}選ぶ
-              </button>
-              {group !== '' ? (
-                <button type="button" className="btn" onClick={() => selectMany((people ?? []).filter((r) => r.code?.group === Number(group)))}>
-                  グループ「{groupOf?.name ?? groupNameOf(Number(group))}」の全員{selected.size === 0 ? 'を' : 'も'}選ぶ
-                </button>
-              ) : null}
-            </div>
-            {selected.size > 0 ? (
-              <div className="bulk">
-                <div className="bulk__label">招待コード</div>
-                <div className="inline">
-                  <label>
-                    期限を{' '}
-                    <input className="input input--short" type="number" min={1} max={3000} value={extendDays} disabled={extendNoExpiry} placeholder="既定" title="空にすると、それぞれのグループの既定の日数" onChange={(e) => setExtendDays(e.target.value)} /> 日後まで
-                  </label>
-                  <label className="check">
-                    <input type="checkbox" checked={extendNoExpiry} onChange={(e) => setExtendNoExpiry(e.target.checked)} /> 期限なし
-                  </label>
-                  <button type="button" className="btn" disabled={extendable.length === 0} onClick={() => void extend()}>
-                    期限を延ばす ({extendable.length} 人)
-                  </button>
-                  <button type="button" className="btn" disabled={printable.length === 0} onClick={() => void openCards()} title="いま使えるコード (有効) だけが、カードになります">
-                    招待カードを印刷 ({printable.length} 人)
-                  </button>
-                  <button type="button" className="btn btn--danger" disabled={revokeTargets.length === 0} onClick={() => setRevokeDialog(revokeTargets.map((c) => c.serial))}>
-                    {revokeTargets.every((c) => c.status === 'revoked') && revokeTargets.length > 0 ? 'プログラムを消す' : '失効させる'} ({revokeTargets.length} 人)
-                  </button>
-                </div>
-                <div className="bulk__label">グループ</div>
-                <div className="inline">
-                  <select className="input" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} aria-label="移す先のグループ">
-                    <option value="">移す先を選ぶ</option>
-                    {groups
-                      .filter((g) => !g.fixed)
-                      .map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name} ({g.active} 人)
-                        </option>
-                      ))}
-                  </select>
-                  <button type="button" className="btn" disabled={moveTo === ''} onClick={() => void moveSelected()}>
-                    選んだ {selectedCodes.length} 人を移す
-                  </button>
-                </div>
-              </div>
-            ) : null}
+            </ActionMenu>
+            <span className="muted small">
+              {visible.length} / {people.length} 人。まとめての操作は、行にチェックを入れます。1 人ずつの対応は、行を押して開きます。
+            </span>
           </div>
-
-          <p className="muted small no-print">
-            {visible.length} / {people.length} 人。1 人ずつの対応 (名前・コード・対戦) は、行を押して開きます。
-          </p>
           {/* 表は、見て選ぶだけ (行にボタンを並べない)。1 人の対応は、行を開いた中で、名前・招待コード・プログラムと対戦に分けて行う */}
           <div className="table-wrap no-print">
             <table className="table">
@@ -566,6 +584,7 @@ export function PeopleList({
                         </td>
                         <td>
                           {r.nickname}
+                          {c?.provisional ? <span className="muted small"> (仮ID)</span> : null}
                           {p ? (
                             <div className="muted small">
                               公開: {p.publicName}
@@ -578,7 +597,7 @@ export function PeopleList({
                           {c ? (
                             <>
                               <span className={`status status--${c.status}`}>{STATUS_TEXT[c.status]}</span>
-                              <div className="muted small">{expiryText(c.expiresAt)}</div>
+                              <div className="muted small">{c.provisionalExpiresAt !== undefined ? `仮ID ${expiryText(c.provisionalExpiresAt)}` : expiryText(c.expiresAt)}</div>
                             </>
                           ) : (
                             <span className="muted">記録なし</span>
@@ -614,6 +633,123 @@ export function PeopleList({
               </tbody>
             </table>
           </div>
+
+          {/* 選んだ人への操作 (画面の下に固定)。常に見えるのは印刷と 4 つのメニューだけ。入力のある操作は、メニューの中 */}
+          {selected.size > 0 ? (
+            <div className="action-bar no-print" role="region" aria-label="選んだ人への操作">
+              <div className="inline">
+                <strong>選んだ {selected.size} 人</strong>
+                <button type="button" className="btn" onClick={() => setSelected(new Set())}>
+                  解除
+                </button>
+                <span className="toolbar__end" />
+                <button type="button" className="btn" disabled={printable.length === 0} onClick={() => void openCards()} title="いま使えるコード (有効) だけが、カードになります">
+                  招待カードを印刷 ({printable.length} 人)
+                </button>
+                <ActionMenu label="期限" placement="up" align="end" disabled={extendable.length === 0}>
+                  {(close) => (
+                    <div className="menu__form">
+                      <label>
+                        <input className="input input--short" type="number" min={1} max={3000} value={extendDays} disabled={extendNoExpiry} placeholder="既定" title="空にすると、それぞれのグループの既定の日数" onChange={(e) => setExtendDays(e.target.value)} /> 日後まで
+                      </label>
+                      <label className="check">
+                        <input type="checkbox" checked={extendNoExpiry} onChange={(e) => setExtendNoExpiry(e.target.checked)} /> 期限なし
+                      </label>
+                      <p className="menu__note">いまより短くはしません。コードは変わりません。期限が切れた人も、延ばすと、また使えます (失効した人は戻りません)。仮IDの人は、仮IDの期限も延びます。</p>
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        onClick={() => {
+                          close();
+                          void extend();
+                        }}
+                      >
+                        期限を延ばす ({extendable.length} 人)
+                      </button>
+                    </div>
+                  )}
+                </ActionMenu>
+                <ActionMenu label="グループ" placement="up" align="end" disabled={selectedCodes.length === 0}>
+                  {(close) => (
+                    <div className="menu__form">
+                      <select className="input" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} aria-label="移す先のグループ">
+                        <option value="">移す先を選ぶ</option>
+                        {groups
+                          .filter((g) => !g.fixed)
+                          .map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.name} ({g.active} 人)
+                            </option>
+                          ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        disabled={moveTo === ''}
+                        onClick={() => {
+                          close();
+                          void moveSelected();
+                        }}
+                      >
+                        選んだ {selectedCodes.length} 人を移す
+                      </button>
+                    </div>
+                  )}
+                </ActionMenu>
+                <ActionMenu label="ログイン" placement="up" align="end" disabled={extendable.length === 0}>
+                  {(close) => (
+                    <>
+                      <div className="menu__form">
+                        <label>
+                          残す長さ{' '}
+                          <select className="input" value={keepTo} onChange={(e) => setKeepTo(e.target.value)} aria-label="選んだ人のログインを残す長さ">
+                            {LOGIN_KEEP_OPTIONS.map((o) => (
+                              <option key={o.value} value={o.value}>
+                                {o.value === '' ? 'グループに従う' : o.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <p className="menu__note">グループの設定より、この人だけの設定が優先されます。次にログインしたときから効きます。</p>
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          onClick={() => {
+                            close();
+                            void setKeep();
+                          }}
+                        >
+                          この設定にする ({extendable.length} 人)
+                        </button>
+                      </div>
+                      <MenuSeparator />
+                      <MenuItem
+                        onClick={() => {
+                          close();
+                          void cutSelected();
+                        }}
+                      >
+                        ログアウトさせる… ({extendable.length} 人)
+                      </MenuItem>
+                    </>
+                  )}
+                </ActionMenu>
+                <ActionMenu label="その他" placement="up" align="end" disabled={revokeTargets.length === 0}>
+                  {(close) => (
+                    <MenuItem
+                      tone="danger"
+                      onClick={() => {
+                        close();
+                        setRevokeDialog(revokeTargets.map((c) => c.serial));
+                      }}
+                    >
+                      {revokeTargets.every((c) => c.status === 'revoked') ? 'プログラムを消す…' : '失効させる…'} ({revokeTargets.length} 人)
+                    </MenuItem>
+                  )}
+                </ActionMenu>
+              </div>
+            </div>
+          ) : null}
         </>
       )}
 

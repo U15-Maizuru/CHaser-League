@@ -3,6 +3,8 @@ import { Link } from 'react-router';
 import { api, type Me, type MyEntry, type PairSummary, type Profile } from '../api';
 import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
 import { currentLang, t, tf } from '../i18n';
+import { LoginBadge } from './LoginBadge';
+import { NicknameForm } from './NicknameForm';
 
 /** 選べるファイル (convert.ts と同じ)。変換の部品 (Blockly、約 1MB) は、出すときにだけ読み込む */
 const ACCEPT = '.blch,.json,.xml,.js,.py';
@@ -115,9 +117,21 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
     <div className="page">
       <header className="page__head league-head">
         <h1 className="page-title">{t('マイページ')}</h1>
-        <p className="league-who">{me.nickname}</p>
+        <LoginBadge me={me} />
       </header>
       <div className="page__scroll league-stack">
+        {/* 0. ニックネームが、まだ決まっていない人には、いちばん上で、決めてもらう */}
+        {me.provisional ? (
+          <section className="card league-card" aria-labelledby="mp-nick">
+            <h2 className="league-h2" id="mp-nick">
+              {t('ニックネームを決めよう')}
+            </h2>
+            <p className="league-sub">{t('ランキングなどに出る名前です。本名は入れないでください。')}</p>
+            <p className="league-sub">{tf('先生が確かめるまで、いまの名前 ({name}) のまま遊べます。', { name: me.nickname })}</p>
+            <NicknameForm me={me} onChange={onChange} />
+          </section>
+        ) : null}
+
         {/* 1. いまの状態 (開いて、まず知りたいこと) */}
         {current ? (
           <Current entry={current} />
@@ -131,7 +145,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
         {/* 2. 操作: 出す・入れ替える */}
         <form className="card league-card" onSubmit={submit}>
           <h2 className="league-h2">{current ? t('プログラムを入れ替える') : t('プログラムを出す')}</h2>
-          <p className="league-sub">{t('「作る」で保存したブロックのファイル (.blch) を選んでください。新しく出すと、前のプログラムと入れ替わります (レーティングは引き継ぎます)。')}</p>
+          <p className="league-sub">{t('「作る」で保存したファイル (.blch) を選んで、出します。前のプログラムと入れ替わります (レーティングは引き継ぎます)。')}</p>
           <label className="league-field">
             <span>{t('ファイル')}</span>
             <input ref={fileInput} type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -146,7 +160,6 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
               {busy ? t('出しています…') : t('出す')}
             </button>
           </div>
-          <p className="league-sub">{t('ニックネームを変えたいときは、管理者に伝えてください。')}</p>
         </form>
 
         {/* 3. 結果: 対戦 */}
@@ -201,8 +214,19 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
           </details>
         ) : null}
 
-        <details className="card league-card league-details">
-          <summary>{t('公開ランキングでの名前')}</summary>
+        {/* 名前の設定 (たまにしか使わないので、たたんでおく): ニックネームの付け直しと、公開ランキングでの名前 */}
+        <details className="card league-card league-details" open={me.nameRequest !== null}>
+          <summary>{t('名前の設定')}</summary>
+          {me.provisional ? null : (
+            <>
+              <h3 className="league-h3">{t('ニックネームを変える')}</h3>
+              <p className="league-sub">
+                {t('いまのニックネーム')}: <strong>{me.nickname}</strong>。{t('先生が確かめると、変わります。')}
+              </p>
+              <NicknameForm me={me} onChange={onChange} />
+            </>
+          )}
+          <h3 className="league-h3">{t('公開ランキングでの名前')}</h3>
           <p className="league-sub">{t('ログインしていない人にも見せるランキング (大会のときなど) では、ふだんは、この呼び名で出ます。')}</p>
           <p>
             {t('公開での呼び名')}: <strong>{profile.codename}</strong>{' '}

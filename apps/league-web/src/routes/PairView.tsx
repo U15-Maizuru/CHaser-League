@@ -1,5 +1,6 @@
 // 1ペア (同じマップで先手・後手を入れ替えた2試合) の棋譜を、Blockly CHaser の盤面で再生する。
 
+import { LoginBadge } from './LoginBadge';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { GameBoard } from '@blockly-chaser-web/components/GameBoard';
@@ -105,6 +106,7 @@ export function PairView({ me }: { me: Me }) {
     <div className="page">
       <header className="page__head league-head">
         <h1 className="page-title">{t('対戦の記録')}</h1>
+        <LoginBadge me={me} />
         <Link to="/" className="btn">
           {t('マイページへ')}
         </Link>

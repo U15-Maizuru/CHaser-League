@@ -80,10 +80,10 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
         </Banner>
       ) : null}
       {settings?.notice ? <Banner>画面にお知らせを出しています: {settings.notice.text}</Banner> : null}
-      {status.pendingCount > 0 ? (
+      {status.pendingCount + status.nameRequestCount > 0 ? (
         <Banner>
-          確認待ちの申請が {status.pendingCount} 件あります{' '}
-          <button type="button" className="btn" onClick={() => go('applications')}>
+          確認待ちが {status.pendingCount + status.nameRequestCount} 件あります (名前の申請 {status.nameRequestCount} 件・公開申請 {status.pendingCount} 件){' '}
+          <button type="button" className="btn" onClick={() => go(status.nameRequestCount > 0 ? 'names' : 'applications')}>
             申請を見る
           </button>
         </Banner>
@@ -113,8 +113,8 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
           <Alerts status={s} settings={settings.value} go={go} />
           <div className="quick" aria-label="よく使う操作">
             <span className="muted small">よく使う操作:</span>
-            <button type="button" className="btn" onClick={() => go('applications')}>
-              申請を確認する{s.pendingCount > 0 ? ` (${s.pendingCount})` : ''}
+            <button type="button" className="btn" onClick={() => go(s.nameRequestCount > 0 || s.pendingCount === 0 ? 'names' : 'applications')}>
+              申請を確認する{s.pendingCount + s.nameRequestCount > 0 ? ` (${s.pendingCount + s.nameRequestCount})` : ''}
             </button>
             <button type="button" className="btn" onClick={() => go('people')}>
               参加者を探す
@@ -122,28 +122,19 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
             <button type="button" className="btn" onClick={() => go('issue')}>
               コードを発行する
             </button>
-            <button type="button" className="btn" onClick={() => go('server')}>
-              バックアップを確認する
-            </button>
           </div>
           <div className="stats">
             {/* 値は短く (数字のカードと並ぶので)。くわしいことは、下の小さい文字に出す */}
+            {/* 実行プログラムと保守 (常設の PC) は、1 枚に。くわしいことは、上のバナーと「サーバー」で見る */}
             <Stat
-              label="試合の実行"
-              value={runner!.tone === 'none' ? '未接続' : runner!.tone === 'ok' ? (s.runner.busy ? '試合中' : '通信あり') : '途絶えています'}
-              sub={runner!.since === null ? 'まだ通信がありません。試合は、実行プログラムが通信しないと進みません' : `最後の通信は ${runner!.since}`}
-              tone={runner!.tone === 'ok' ? 'ok' : runner!.tone === 'stale' ? 'warn' : 'dim'}
-            />
-            <Stat
-              label="保守 (常設の PC)"
-              value={agent!.tone === 'none' ? '未接続' : agent!.tone === 'ok' ? '報告あり' : '途絶えています'}
-              sub={agent!.since === null ? 'まだ報告がありません。使わないときは、この PC でバックアップを取れます' : `${s.agent.agentId ?? ''} / 最後の報告: ${agent!.since}`}
-              tone={agent!.tone === 'ok' ? 'ok' : agent!.tone === 'stale' ? 'warn' : 'dim'}
+              label="裏方の状態"
+              value={runner!.tone === 'stale' || agent!.tone === 'stale' ? '要確認' : runner!.tone === 'ok' && agent!.tone === 'ok' ? '正常' : '未接続あり'}
+              sub={`実行プログラム: ${runner!.tone === 'none' ? '未接続' : runner!.tone === 'ok' ? (s.runner.busy ? '試合中' : '通信あり') : '途絶え'} / 保守: ${agent!.tone === 'none' ? '未接続' : agent!.tone === 'ok' ? '報告あり' : '途絶え'}`}
+              tone={runner!.tone === 'stale' || agent!.tone === 'stale' ? 'warn' : runner!.tone === 'ok' && agent!.tone === 'ok' ? 'ok' : 'dim'}
               onOpen={() => go('server')}
             />
             <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
             <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" onOpen={() => go('people')} />
-            <Stat label="確認待ちの申請" value={`${s.pendingCount} 件`} sub={s.applyOpen ? '申請を受け付けています' : '申請は受け付けていません'} tone={s.pendingCount > 0 ? 'warn' : undefined} onOpen={() => go('applications')} />
             <Stat label="発行済みのコード" value={`${s.issuedCount} 件`} onOpen={() => go('people')} />
             <Stat label="データの使用量" value={bytesText(s.diskBytes)} sub="提出・棋譜・申請・台帳の合計" onOpen={() => go('server')} />
           </div>

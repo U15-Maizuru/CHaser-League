@@ -25,11 +25,17 @@ export interface Me {
   userId: string;
   /** 管理者が招待コードの発行のときに決めたニックネーム。ランキングに出る名前になる (提出のとき名前は入力しない) */
   nickname: string;
+  /** 仮のニックネーム (仮ID) のまま。名前が決まるまで、nickname には呼び名が入る */
+  provisional: boolean;
+  /** 出したニックネームの申請 (確認待ち・却下)。なければ null */
+  nameRequest: NameRequest | null;
   languages: Language[];
   entries: MyEntry[];
   /** 公開ランキング (ログインなし) での名前の設定 */
   profile: Profile;
 }
+
+export type NameRequest = { nickname: string; state: 'pending' } | { nickname: string; state: 'rejected'; reason: string | null };
 
 export interface Profile {
   /** 公開用の呼び名 (色 + 動物)。ニックネームを出さないとき、代わりに出る */
@@ -130,6 +136,9 @@ export const api = {
   login: (code: string) => call<{ userId: string }>('POST', '/api/league/login', { code }),
   codenames: () => call<{ candidates: string[] }>('GET', '/api/league/me/codenames'),
   setProfile: (input: { codename?: string; showNickname?: boolean }) => call<{ profile: Profile }>('POST', '/api/league/me/profile', input),
+  /** ニックネームを申し込む (先生が確かめるまで、いまの名前のまま)。確認待ちの前の申請は、置き換わる */
+  requestNickname: (nickname: string) => call<{ nameRequest: NameRequest }>('POST', '/api/league/me/nickname', { nickname }),
+  cancelNicknameRequest: () => call('POST', '/api/league/me/nickname/cancel', {}),
   logout: () => call('POST', '/api/league/logout', {}),
   me: () => call<Me>('GET', '/api/league/me'),
   source: (entryId: string) =>

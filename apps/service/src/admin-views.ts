@@ -27,6 +27,7 @@ export function buildStatus({ service, apply, codes, agent }: StatusDeps): Admin
     now: st.now,
     diskBytes: st.diskBytes,
     pendingCount: apply.pendingCount(),
+    nameRequestCount: codes.nameRequestCount(),
     issuedCount: codes.issuedCount(),
     applyOpen: apply.open,
     runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },

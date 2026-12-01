@@ -7,7 +7,9 @@ import {
   PUBLIC_APPLY_GROUP,
   PUBLIC_APPLY_GROUP_NAME,
   WARNING_TEXT,
+  LOGIN_KEEP_DAYS_MAX,
   expiryDayOf,
+  isLoginKeep,
   normalizeForMatch,
   userIdOf,
   type CodeView,
@@ -15,6 +17,7 @@ import {
   type IssueResult,
   type IssuedEntry,
   type IssuedView,
+  type LoginKeep,
 } from '@league/invite';
 import type { ServiceConfig } from './config.js';
 import type { LeagueService } from './core.js';
@@ -28,6 +31,8 @@ export const MAX_BATCH = 500;
 export const GROUP_NAME_MAX = 20;
 /** 有効日数の上限 */
 export const CODE_DAYS_MAX = 3000;
+/** 仮IDの期限の既定の日数 (講習会の翌週までに、名前を決めてもらう) */
+export const PROVISIONAL_DAYS_DEFAULT = 7;
 /** 選んだコードへの、まとめての操作の上限 */
 export const MAX_SELECT = 5000;
 
@@ -56,7 +61,17 @@ export class CodeAdmin {
    * どちらか一方。どちらもなければ、公開申請のグループ。
    * days: 有効日数。省略すると、入れるグループの既定 (新しいグループ・公開申請のグループは、サーバーの既定 LEAGUE_CODE_DAYS)。noExpiry: 期限なし
    */
-  issueBatch(rawLabels: unknown, options: { group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown } = {}): IssueResult {
+  issueBatch(rawLabels: unknown, options: { group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown; provisional?: unknown; provisionalDays?: unknown } = {}): IssueResult {
+    if (options.provisional !== undefined && typeof options.provisional !== 'boolean') throw new UserError('仮IDにするかどうかの指定が正しくありません');
+    const provisional = options.provisional === true;
+    // 仮IDの期限 (日数。null: なし。省略: 既定の 7 日)。仮IDでないときは、指定できない
+    let provisionalDays: number | null = PROVISIONAL_DAYS_DEFAULT;
+    if (options.provisionalDays !== undefined) {
+      if (!provisional) throw new UserError('仮IDの期限は、仮IDで発行するときだけ指定できます');
+      const d = options.provisionalDays;
+      if (d !== null && (typeof d !== 'number' || !Number.isInteger(d) || d < 1 || d > CODE_DAYS_MAX)) throw new UserError(`仮IDの期限は 1〜${CODE_DAYS_MAX} の整数 (日数) にするか、期限なしにしてください`);
+      provisionalDays = d;
+    }
     if (!Array.isArray(rawLabels) || rawLabels.length === 0) throw new UserError('ニックネームの一覧を指定してください');
     if (rawLabels.length > MAX_BATCH) throw new UserError(`一度に発行できるのは ${MAX_BATCH} 人までです`);
 
@@ -101,11 +116,12 @@ export class CodeAdmin {
 
     const now = this.now();
     const expiryDay = days === null ? null : expiryDayOf(now) + days - 1;
+    const provisionalExpiryDay = provisional && provisionalDays !== null ? expiryDayOf(now) + provisionalDays - 1 : null;
     // 新しいグループは、この発行の有効日数を、グループの既定にして、発行と同じ保存で作る
-    const created = this.ledger.allocate(labels, group === undefined ? { newGroup: { name: groupName!, validityDays: days }, expiryDay, now } : { group, expiryDay, now });
+    const created = this.ledger.allocate(labels, group === undefined ? { newGroup: { name: groupName!, validityDays: days }, expiryDay, now, provisional, provisionalExpiryDay } : { group, expiryDay, now, provisional, provisionalExpiryDay });
     console.log(`[league] 管理 API で、招待コードを ${created.length} 件発行しました (グループ「${groupName ?? PUBLIC_APPLY_GROUP_NAME}」)`);
     return {
-      entries: created.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e) })),
+      entries: created.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.effectiveExpiresAt(e), ...(e.provisional ? { provisional: true } : {}) })),
       warnings,
     };
   }
@@ -165,7 +181,7 @@ export class CodeAdmin {
     }
     const changed = [...buckets].flatMap(([expiryDay, list]) => this.ledger.extend(list, expiryDay));
     console.log(`[league] 管理 API で、コード ${changed.length} 件の期限を延ばしました`);
-    return { entries: changed.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e) })) };
+    return { entries: changed.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.effectiveExpiresAt(e), ...(e.provisional ? { provisional: true } : {}) })) };
   }
 
   /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */
@@ -179,7 +195,7 @@ export class CodeAdmin {
     const n = typeof serial === 'string' && /^\d{1,9}$/.test(serial) ? Number(serial) : serial;
     const e = typeof n === 'number' && Number.isInteger(n) ? this.ledger.entry(n) : undefined;
     if (!e) throw new UserError('発行したコードではありません', 404);
-    return { serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e), status: this.ledger.status(e) };
+    return { serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.effectiveExpiresAt(e), status: this.ledger.status(e), ...(e.provisional ? { provisional: true } : {}) };
   }
 
   /** グループの一覧 (公開申請のグループが先頭) */
@@ -193,25 +209,34 @@ export class CodeAdmin {
     return v;
   }
 
+  /** ログインを残す長さの指定を確かめる。null は「決めない」(グループに従う / サーバーの既定)。許さない形は、UserError */
+  private vetLoginKeep(v: unknown): LoginKeep | null {
+    if (v === null) return null;
+    if (!isLoginKeep(v)) throw new UserError(`ログインを残す長さは、「ブラウザを閉じるまで」か、1〜${LOGIN_KEEP_DAYS_MAX} 日か、決めない (null) にしてください`);
+    return v;
+  }
+
   private groupIdOf(id: unknown): number {
     if (typeof id !== 'number' || !Number.isInteger(id)) throw new UserError('グループを指定してください');
     return id;
   }
 
   /** グループを作る。同じ名前があれば、断る (409)。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定) */
-  createGroup(name: unknown, validityDays?: unknown): GroupView[] {
+  createGroup(name: unknown, validityDays?: unknown, loginKeep?: unknown): GroupView[] {
     const vetted = this.vetGroupName(name);
     const days = validityDays === undefined ? this.config.codeDays : this.vetValidityDays(validityDays);
-    if (!this.ledger.createGroup(vetted, days, this.now())) throw new UserError('その名前のグループは、もうあります。別の名前にしてください', 409);
+    const keep = loginKeep === undefined ? null : this.vetLoginKeep(loginKeep);
+    if (!this.ledger.createGroup(vetted, days, this.now(), keep ?? undefined)) throw new UserError('その名前のグループは、もうあります。別の名前にしてください', 409);
     console.log(`[league] 管理 API で、グループ「${vetted}」を作りました`);
     return this.groups();
   }
 
   /** グループの名前・有効日数を変える。公開申請のグループは変えられない (409)。ほかのグループと同じ名前は断る (409) */
-  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown }): GroupView[] {
+  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown; loginKeep?: unknown }): GroupView[] {
     const gid = this.groupIdOf(id);
-    if (changes.name === undefined && changes.validityDays === undefined) throw new UserError('変えるもの (名前か、有効日数) を指定してください');
-    const patch: { name?: string; validityDays?: number | null } = {};
+    if (changes.name === undefined && changes.validityDays === undefined && changes.loginKeep === undefined) throw new UserError('変えるもの (名前・有効日数・ログインを残す長さ) を指定してください');
+    const patch: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null } = {};
+    if (changes.loginKeep !== undefined) patch.loginKeep = this.vetLoginKeep(changes.loginKeep);
     if (changes.name !== undefined) patch.name = this.vetGroupName(changes.name);
     if (changes.validityDays !== undefined) patch.validityDays = this.vetValidityDays(changes.validityDays);
     const r = this.ledger.updateGroup(gid, patch);
@@ -244,12 +269,46 @@ export class CodeAdmin {
     return moved;
   }
 
+  /**
+   * 選んだ人だけのログインを残す長さを決める (null: 決めない = グループに従う)。次にログインしたときから効く
+   * (すでにあるログインは、そのまま。すぐに切りたいときは cutSessions)。変えた数を返す
+   */
+  setLoginKeep(serials: unknown, loginKeep: unknown): number {
+    const list = this.serialList(serials);
+    const keep = this.vetLoginKeep(loginKeep === undefined ? Number.NaN : loginKeep);
+    if (list.some((s) => !this.ledger.isIssued(s))) throw new UserError('発行したコードではない番号が入っています', 404);
+    const changed = this.ledger.setLoginKeep(list, keep);
+    console.log(`[league] 管理 API で、${changed} 人のログインを残す長さを変えました (選んだ ${list.length} 人)`);
+    return changed;
+  }
+
+  /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま。その人は、コードでもう一度ログインできる)。ログアウトさせた数 (失効した人を除く) を返す */
+  cutSessions(serials: unknown): number {
+    const list = this.serialList(serials);
+    if (list.some((s) => !this.ledger.isIssued(s))) throw new UserError('発行したコードではない番号が入っています', 404);
+    const cut = this.ledger.cutSessions(list);
+    console.log(`[league] 管理 API で、${cut} 人をログアウトさせました (選んだ ${list.length} 人)`);
+    return cut;
+  }
+
+  /** このグループの全員をログアウトさせる (講習会の終わりに) */
+  cutGroupSessions(id: unknown): void {
+    const gid = this.groupIdOf(id);
+    if (!this.ledger.cutGroupSessions(gid)) throw new UserError('そのグループはありません', 404);
+    console.log(`[league] 管理 API で、グループ ${gid} の全員をログアウトさせました`);
+  }
+
   /** 通し番号の一覧 (重複は除く)。形が正しくなければ UserError */
   private serialList(serials: unknown): number[] {
     if (!Array.isArray(serials) || serials.length === 0 || serials.length > MAX_SELECT || serials.some((s) => typeof s !== 'number' || !Number.isInteger(s))) {
       throw new UserError('通し番号の一覧を指定してください');
     }
     return [...new Set(serials as number[])];
+  }
+
+  /** 確認待ちの、ニックネームの申請の数 */
+  nameRequestCount(): number {
+    return this.ledger.pendingNameRequests().length;
   }
 
   issuedCount(): number {

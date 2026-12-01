@@ -51,7 +51,7 @@ export class ParticipantAdmin {
           codename: p.codename,
           showNickname: p.showNickname,
           hidden: p.hidden,
-          publicName: profiles.publicNameOf(e.userId, e.name),
+          publicName: this.service.publicNameOf(e.userId, e.name),
           excluded: p.excluded === true,
           rating: Math.round(e.rating),
           games: e.games,
@@ -64,12 +64,12 @@ export class ParticipantAdmin {
    * ニックネームを付け直す (不適切な名前の直し)。検査 (形式・NG ワード・ほかの人との重複) を通ったものだけ。
    * 台帳と、リーグの表示名・提出・棋譜の名前を、まとめて新しい名前にする。まだ提出していない人も、付け直せる
    */
-  rename(userId: string, raw: unknown): void {
+  rename(userId: string, raw: unknown, byRequest = false): void {
     const serial = this.serialOf(userId);
     const r = this.nicknames.vetFormat(raw);
     if (!r.ok) throw new UserError(r.message);
     if (this.nicknames.taken(r.label, { serial })) throw new UserError('そのニックネームは、もう使われています。別のニックネームにしてください', 409);
-    this.ledger.rename(serial, r.label);
+    this.ledger.rename(serial, r.label, byRequest);
     const names = new Map<string, string>();
     for (const e of this.entriesOf(userId)) {
       this.service.league.renameEntry(e.id, r.label);

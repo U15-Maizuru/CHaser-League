@@ -1,56 +1,90 @@
 import { useState } from 'react';
 import type { GroupView } from '../../shared/ipc';
+import { ActionMenu, MenuItem, MenuSeparator } from '../components/ActionMenu';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner, Card } from '../components/Card';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { bridge, unwrap } from '../bridge';
-import { dateTime } from '../format';
+import { LOGIN_KEEP_OPTIONS, dateTime, loginKeepOfValue, loginKeepText, loginKeepValue } from '../format';
 import { useAction, useRemote } from '../hooks';
 
-const daysText = (days: number | null): string => (days === null ? '期限なし' : `${days} 日`);
+const daysText = (days: number | null): string => (days === null ? 'コードは期限なし' : `コード期限 ${days} 日`);
+
+/** 設定の要約 (1 行)。ログインの設定は、決めているときだけ出す (ふだんは、静かに) */
+function summaryOf(g: GroupView): string {
+  const days = g.fixed ? `${daysText(g.validityDays)} (サーバーの設定)` : daysText(g.validityDays);
+  return g.loginKeep === undefined ? days : `${days} ・ ログイン: ${loginKeepText(g.loginKeep)}`;
+}
 
 /**
- * グループ (講習会・大会などの単位) の管理: 作る・名前と有効日数を直す・消す。
- * 有効日数は、そのグループの既定 (一括発行と、期限の延長の既定になる)。メンバーがいるグループは、消せない (先に、別のグループへ移す)。
- * 公開申請のグループは、固定 (名前・有効日数の変更と、削除はできない。有効日数は、サーバーの設定)
+ * グループ (講習会・大会などの単位) の管理: 作る・設定を直す・ログアウトさせる・消す。
+ * 設定は、コードの期限 (日数。一括発行と期限の延長の既定) と、ログインを残す長さ (共用のパソコンの講習会は「ブラウザを閉じるまで」)。
+ * 行に常に見えるのは「一覧で見る」と「操作」だけ。設定を直す・ログアウトさせる・消すは、「操作」の中 (消すのは、赤)。
+ * メンバー (失効したコードも含む) がいるグループは、消せない (先に、別のグループへ移す)。
+ * 公開申請のグループは、固定 (設定の変更と、削除はできない。コードの期限は、サーバーの設定)
  */
-export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => void }) {
+export function GroupsPage({ onShowMembers, onIssue }: { onShowMembers?: (id: number) => void; onIssue?: (id: number) => void }) {
   const { value: groups, setValue: setGroups, error, reload } = useRemote<GroupView[]>(() => bridge.groups());
   const { error: actionError, message, run } = useAction();
 
-  // 作る
+  // 作る (名前だけで作れる。詳しい設定は、開いたときだけ)
   const [newName, setNewName] = useState('');
   const [newDays, setNewDays] = useState('');
   const [newNoExpiry, setNewNoExpiry] = useState(false);
-  // 直している行
-  const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean } | null>(null);
-  // 消す確認
+  const [newKeep, setNewKeep] = useState('');
+  // 設定を直している (1 枚のダイアログ)
+  const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean; keep: string } | null>(null);
+  // ログアウトさせる・消す の確認
+  const [cutting, setCutting] = useState<GroupView | null>(null);
   const [deleting, setDeleting] = useState<GroupView | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /** サーバーの既定の有効日数 (公開申請のグループの値) */
+  /** サーバーの既定のコードの期限 (日数。公開申請のグループの値) */
   const serverDays = groups?.find((g) => g.fixed)?.validityDays ?? 30;
 
   const create = () =>
     run(async () => {
       const name = newName.trim();
       const validityDays = newNoExpiry ? null : newDays.trim() === '' ? serverDays : Number(newDays);
-      setGroups(await unwrap(bridge.createGroup(name, validityDays)));
+      setGroups(await unwrap(bridge.createGroup(name, validityDays, loginKeepOfValue(newKeep))));
       setNewName('');
       setNewDays('');
       setNewNoExpiry(false);
+      setNewKeep('');
       return `グループ「${name}」を作りました`;
     });
 
-  const save = () =>
-    run(async () => {
-      if (!editing) return;
-      const name = editing.name.trim();
-      const validityDays = editing.noExpiry ? null : Number(editing.days);
-      setGroups(await unwrap(bridge.updateGroup(editing.id, { name, validityDays })));
+  const save = async () => {
+    if (!editing) return;
+    const e = editing;
+    setBusy(true);
+    try {
+      await run(async () => {
+        const name = e.name.trim();
+        const validityDays = e.noExpiry ? null : Number(e.days);
+        setGroups(await unwrap(bridge.updateGroup(e.id, { name, validityDays, loginKeep: loginKeepOfValue(e.keep) ?? null })));
+        return `グループ「${name}」の設定を直しました`;
+      });
+    } finally {
+      setBusy(false);
       setEditing(null);
-      return `グループ「${name}」を直しました`;
-    });
+    }
+  };
+
+  const cut = async () => {
+    if (!cutting) return;
+    const target = cutting;
+    setBusy(true);
+    try {
+      await run(async () => {
+        await unwrap(bridge.cutGroupSessions(target.id));
+        return `グループ「${target.name}」の全員をログアウトさせました。コードとプログラムは、そのままです`;
+      });
+    } finally {
+      setBusy(false);
+      setCutting(null);
+    }
+  };
 
   const remove = async () => {
     if (!deleting) return;
@@ -70,7 +104,7 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
   return (
     <>
       <p className="lead">
-        グループは、講習会や大会などの単位です。「有効日数」は、一括発行と期限の延長のときの既定になります。名前を直しても、コードは変わりません。
+        グループは、講習会や大会などの単位です。名前を直しても、コードは変わりません。
         メンバー (失効したコードも含む) がいるグループは消せないので、先に「参加者」の一覧で、ほかのグループへ移してください。
       </p>
       {error ? <Banner tone="error">{error}</Banner> : null}
@@ -78,32 +112,47 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
 
       <Card title="グループを作る">
         <div className="inline">
-          <label>
-            名前{' '}
-            <input className="input" maxLength={20} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="例: 舞鶴 11 月の講習会" aria-label="新しいグループの名前" />
-          </label>
-          <label>
-            有効日数{' '}
-            <input
-              className="input input--short"
-              type="number"
-              min={1}
-              max={3000}
-              value={newDays}
-              disabled={newNoExpiry}
-              placeholder={String(serverDays)}
-              onChange={(e) => setNewDays(e.target.value)}
-              aria-label="有効日数"
-            />
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={newNoExpiry} onChange={(e) => setNewNoExpiry(e.target.checked)} /> 期限なし
-          </label>
+          <input className="input" maxLength={20} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="例: 舞鶴 11 月の講習会" aria-label="新しいグループの名前" />
           <button type="button" className="btn btn--primary" disabled={newName.trim() === ''} onClick={() => void create()}>
             作る
           </button>
         </div>
-        <p className="muted small">有効日数を空にすると、サーバーの既定 ({serverDays} 日) になります。</p>
+        <details className="fold">
+          <summary>詳しい設定 (コードの期限・ログイン)</summary>
+          <div className="inline">
+            <label>
+              コードの期限{' '}
+              <input
+                className="input input--short"
+                type="number"
+                min={1}
+                max={3000}
+                value={newDays}
+                disabled={newNoExpiry}
+                placeholder={String(serverDays)}
+                onChange={(e) => setNewDays(e.target.value)}
+                aria-label="コードの期限 (日後まで)"
+              />{' '}
+              日後まで
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={newNoExpiry} onChange={(e) => setNewNoExpiry(e.target.checked)} /> 期限なし
+            </label>
+            <label>
+              ログインを残す長さ{' '}
+              <select className="input" value={newKeep} onChange={(e) => setNewKeep(e.target.value)} aria-label="ログインを残す長さ">
+                {LOGIN_KEEP_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="muted small">
+            コードの期限を空にすると、サーバーの既定 ({serverDays} 日) になります。パソコンを共用する講習会は、「ブラウザを閉じるまで」にします。
+          </p>
+        </details>
       </Card>
 
       <div className="toolbar">
@@ -118,95 +167,133 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
             <thead>
               <tr>
                 <th>名前</th>
-                <th>有効日数 (既定)</th>
+                <th>設定</th>
                 <th>有効 / 全体</th>
                 <th>作成</th>
                 <th>操作</th>
               </tr>
             </thead>
             <tbody>
-              {groups.map((g) => {
-                const e = editing?.id === g.id ? editing : null;
-                return (
-                  <tr key={g.id}>
-                    <td>
-                      {e ? (
-                        <input className="input" maxLength={20} value={e.name} autoFocus onChange={(ev) => setEditing({ ...e, name: ev.target.value })} aria-label="グループの名前" />
-                      ) : (
-                        <>
-                          {g.name}
-                          {g.fixed ? <span className="muted small"> (固定)</span> : null}
-                        </>
-                      )}
-                    </td>
-                    <td>
-                      {e ? (
-                        <div className="inline">
-                          <input className="input input--short" type="number" min={1} max={3000} value={e.days} disabled={e.noExpiry} onChange={(ev) => setEditing({ ...e, days: ev.target.value })} aria-label="有効日数" />
-                          <label className="check">
-                            <input type="checkbox" checked={e.noExpiry} onChange={(ev) => setEditing({ ...e, noExpiry: ev.target.checked })} /> 期限なし
-                          </label>
-                        </div>
-                      ) : (
-                        <>
-                          {daysText(g.validityDays)}
-                          {g.fixed ? <span className="muted small"> (サーバーの設定)</span> : null}
-                        </>
-                      )}
-                    </td>
-                    <td>
-                      {g.active} / {g.total}
-                    </td>
-                    <td>{g.fixed ? '—' : dateTime(g.createdAt)}</td>
-                    <td>
-                      <div className="inline">
-                        {e ? (
-                          <>
-                            <button type="button" className="btn btn--primary" disabled={e.name.trim() === '' || (!e.noExpiry && e.days.trim() === '')} onClick={() => void save()}>
-                              保存
-                            </button>
-                            <button type="button" className="btn" onClick={() => setEditing(null)}>
-                              やめる
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            {onShowMembers ? (
-                              <button type="button" className="btn" disabled={g.total === 0} title={g.total === 0 ? 'メンバーがいません' : undefined} onClick={() => onShowMembers(g.id)}>
-                                一覧で見る
-                              </button>
-                            ) : null}
-                            {g.fixed ? null : (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn"
-                                  onClick={() => setEditing({ id: g.id, name: g.name, days: g.validityDays === null ? '' : String(g.validityDays), noExpiry: g.validityDays === null })}
+              {groups.map((g) => (
+                <tr key={g.id}>
+                  <td>
+                    {g.name}
+                    {g.fixed ? <span className="muted small"> (固定)</span> : null}
+                  </td>
+                  <td>{summaryOf(g)}</td>
+                  <td>
+                    {g.active} / {g.total}
+                  </td>
+                  <td>{g.fixed ? '—' : dateTime(g.createdAt)}</td>
+                  <td>
+                    <div className="inline">
+                      {onShowMembers ? (
+                        <button type="button" className="btn" disabled={g.total === 0} title={g.total === 0 ? 'メンバーがいません' : undefined} onClick={() => onShowMembers(g.id)}>
+                          一覧で見る
+                        </button>
+                      ) : null}
+                      {g.fixed ? null : (
+                        <ActionMenu label="操作" align="end">
+                          {(close) => (
+                            <>
+                              {onIssue ? (
+                                <MenuItem
+                                  onClick={() => {
+                                    close();
+                                    onIssue(g.id);
+                                  }}
                                 >
-                                  直す
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn--danger"
-                                  disabled={g.total > 0}
-                                  title={g.total > 0 ? 'メンバーがいます。先に、別のグループへ移してください' : undefined}
-                                  onClick={() => setDeleting(g)}
-                                >
-                                  消す
-                                </button>
-                              </>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                                  コードを発行…
+                                </MenuItem>
+                              ) : null}
+                              <MenuItem
+                                onClick={() => {
+                                  close();
+                                  setEditing({ id: g.id, name: g.name, days: g.validityDays === null ? '' : String(g.validityDays), noExpiry: g.validityDays === null, keep: loginKeepValue(g.loginKeep) });
+                                }}
+                              >
+                                設定を直す…
+                              </MenuItem>
+                              <MenuItem
+                                disabled={g.active === 0}
+                                title={g.active === 0 ? '有効なコードがありません' : 'このグループの全員を、ログアウトさせます (コードとプログラムは、そのまま)'}
+                                onClick={() => {
+                                  close();
+                                  setCutting(g);
+                                }}
+                              >
+                                全員をログアウトさせる…
+                              </MenuItem>
+                              <MenuSeparator />
+                              <MenuItem
+                                tone="danger"
+                                disabled={g.total > 0}
+                                title={g.total > 0 ? 'メンバーがいます。先に、別のグループへ移してください' : undefined}
+                                onClick={() => {
+                                  close();
+                                  setDeleting(g);
+                                }}
+                              >
+                                消す…
+                              </MenuItem>
+                            </>
+                          )}
+                        </ActionMenu>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       )}
+
+      {editing ? (
+        <ConfirmDialog
+          title="グループの設定"
+          confirmLabel="保存"
+          busy={busy}
+          confirmDisabled={editing.name.trim() === '' || (!editing.noExpiry && editing.days.trim() === '')}
+          onConfirm={() => void save()}
+          onCancel={() => setEditing(null)}
+        >
+          <div className="menu__form">
+            <label>
+              名前{' '}
+              <input className="input" maxLength={20} value={editing.name} onChange={(ev) => setEditing({ ...editing, name: ev.target.value })} aria-label="グループの名前" />
+            </label>
+            <div className="inline">
+              <label>
+                コードの期限{' '}
+                <input className="input input--short" type="number" min={1} max={3000} value={editing.days} disabled={editing.noExpiry} onChange={(ev) => setEditing({ ...editing, days: ev.target.value })} aria-label="コードの期限 (日後まで)" />{' '}
+                日後まで
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={editing.noExpiry} onChange={(ev) => setEditing({ ...editing, noExpiry: ev.target.checked })} /> 期限なし
+              </label>
+            </div>
+            <label>
+              ログインを残す長さ{' '}
+              <select className="input" value={editing.keep} onChange={(ev) => setEditing({ ...editing, keep: ev.target.value })} aria-label="ログインを残す長さ">
+                {LOGIN_KEEP_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="menu__note">コードの期限は、一括発行と期限の延長の既定です。ログインの設定は、次にログインしたときから効きます (いまのログインは、そのまま)。</p>
+          </div>
+        </ConfirmDialog>
+      ) : null}
+
+      {cutting ? (
+        <ConfirmDialog title={`グループ「${cutting.name}」の全員をログアウトさせますか？`} confirmLabel="ログアウトさせる" level="warn" busy={busy} onConfirm={() => void cut()} onCancel={() => setCutting(null)}>
+          <p>このグループの全員が、いまのログインを使えなくなります (どの端末でも)。コードとプログラムは、そのままです。コードを入れ直せば、またログインできます。</p>
+          <p>講習会が終わったあとや、共用のパソコンに、ログインが残っていそうなときに使います。</p>
+        </ConfirmDialog>
+      ) : null}
 
       {deleting ? (
         <ConfirmDialog title={`グループ「${deleting.name}」を消しますか？`} confirmLabel="消す" level="danger" busy={busy} onConfirm={() => void remove()} onCancel={() => setDeleting(null)}>

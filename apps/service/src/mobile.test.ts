@@ -137,6 +137,9 @@ describe('スマホの管理画面', () => {
         ['GET', '/api/mobile/me'],
         ['GET', '/api/mobile/status'],
         ['GET', '/api/mobile/applications'],
+        ['GET', '/api/mobile/name-requests'],
+        ['POST', '/api/mobile/name-requests/approve-all'],
+        ['POST', '/api/mobile/name-requests/5/approve'],
         ['GET', '/api/mobile/participants'],
         ['GET', '/api/mobile/ranking'],
         ['POST', '/api/mobile/pause'],
@@ -262,6 +265,35 @@ describe('スマホの管理画面', () => {
       expect((await c.req('GET', '/api/mobile/status')).json.status.pendingCount).toBe(0);
       // もう決めたものは、もう一度は決められない
       expect((await c.req('POST', `/api/mobile/applications/${idA}/reject`, {})).status).toBe(409);
+    });
+
+    it('ニックネームの申請 (本人が出したもの): 一覧・承認・却下・警告のないものをまとめて承認。操作の記録に残る。状況に件数が出る', async () => {
+      await start();
+      const c = await pairedPhone();
+      const issued = await admin().req('POST', '/api/admin/issue', { labels: ['A-01', 'A-02', 'A-03'], groupName: '講習会', provisional: true });
+      const entries = issued.json.entries as { serial: number; code: string }[];
+      const asks = ['はやぶさ', 'そら', '田中太郎'];
+      for (const [i, e] of entries.entries()) {
+        const p = phone();
+        expect((await p.req('POST', '/api/league/login', { code: e.code })).status).toBe(200);
+        expect((await p.req('POST', '/api/league/me/nickname', { nickname: asks[i] })).status).toBe(200);
+      }
+      const list = await c.req('GET', '/api/mobile/name-requests');
+      expect((list.json.requests as { requested: string }[]).map((r) => r.requested)).toEqual(asks);
+      expect((await c.req('GET', '/api/mobile/status')).json.status.nameRequestCount).toBe(3);
+
+      expect((await c.req('POST', `/api/mobile/name-requests/${entries[0]!.serial}/approve`, {})).status).toBe(200);
+      const no = await c.req('POST', `/api/mobile/name-requests/${entries[1]!.serial}/reject`, { reason: '別の名前にしてね' });
+      expect(no.status).toBe(200);
+      expect((no.json.requests as { serial: number }[]).map((r) => r.serial)).toEqual([entries[2]!.serial]);
+      // 警告のあるものは、まとめては承認しない
+      const all = await c.req('POST', '/api/mobile/name-requests/approve-all', {});
+      expect(all.json).toMatchObject({ ok: true, approved: 0 });
+      expect((await c.req('POST', `/api/mobile/name-requests/${entries[0]!.serial}/approve`, {})).status).toBe(404); // もう決めた
+
+      const audit = (await admin().req('GET', '/api/admin/devices')).json.audit as { action: string }[];
+      expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['name-approve', 'name-reject', 'name-approve-all']));
+      expect((await c.req('GET', '/api/mobile/status')).json.status.nameRequestCount).toBe(1);
     });
 
     it('順位表と参加者の一覧が見られる', async () => {

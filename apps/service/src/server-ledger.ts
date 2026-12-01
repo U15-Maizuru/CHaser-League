@@ -19,10 +19,12 @@ import {
   type IssuedView,
   type Ledger,
   type LedgerEntry,
+  type LoginKeep,
+  type NameRequest,
 } from '@league/invite';
 import type { FileStore } from './store.js';
 
-export type VerifyFailure = 'format' | 'not-issued' | 'expired' | 'revoked';
+export type VerifyFailure = 'format' | 'not-issued' | 'expired' | 'temp-expired' | 'revoked';
 
 export type VerifyResult =
   | { ok: true; serial: number; userId: string; expiresAt: number | null }
@@ -31,6 +33,10 @@ export type VerifyResult =
 export interface AllocateOptions {
   /** 入れるグループの ID (台帳にあるもの)。newGroup とは、どちらか一方 */
   group?: number;
+  /** 仮のニックネーム (仮ID) として発行する */
+  provisional?: boolean;
+  /** 仮IDの期限の日 (provisional のときだけ。null・省略は、仮IDの期限なし) */
+  provisionalExpiryDay?: number | null;
   /** 新しいグループを作って入れる (作るのは、発行と同じ 1 回の保存。発行に失敗したら、作らない) */
   newGroup?: { name: string; validityDays: number | null };
   /** 期限の日 (台帳の expiryDay)。null なら期限なし */
@@ -68,10 +74,12 @@ export class ServerLedger {
     if (normalized === null) return { ok: false, reason: 'format' };
     const e = this.byCode.get(normalized);
     if (!e) return { ok: false, reason: 'not-issued' };
-    const expiresAt = this.expiresAt(e);
-    if (expiresAt !== null && this.now() >= expiresAt) return { ok: false, reason: 'expired' };
+    const codeEnd = this.expiresAt(e);
+    if (codeEnd !== null && this.now() >= codeEnd) return { ok: false, reason: 'expired' };
+    const tempEnd = this.provisionalExpiresAt(e);
+    if (tempEnd !== null && this.now() >= tempEnd) return { ok: false, reason: 'temp-expired' };
     if (e.revokedAt !== undefined) return { ok: false, reason: 'revoked' };
-    return { ok: true, serial: e.serial, userId: userIdOf(e.serial), expiresAt };
+    return { ok: true, serial: e.serial, userId: userIdOf(e.serial), expiresAt: this.effectiveExpiresAt(e) };
   }
 
   // ---------------------------------------------------------------- 調べる
@@ -88,15 +96,41 @@ export class ServerLedger {
     return this.entries.get(serial)?.revokedAt !== undefined;
   }
 
+  /**
+   * このログイン (発行の時刻 iat) を、まだ使ってよいか。失効していなくて、「ログアウトさせる」の印 (この人・このグループ) より新しいこと。
+   * ログインのたびに呼ぶので、台帳 (メモリ) を 2 回引くだけにしている
+   */
+  isSessionValid(serial: number, iat: number): boolean {
+    const e = this.entries.get(serial);
+    if (!e || e.revokedAt !== undefined) return false;
+    const since = Math.max(e.sessionsSince ?? 0, this.groupById(e.group)?.sessionsSince ?? 0);
+    return iat >= since;
+  }
+
+  /** この人のログインを残す長さ (一人ずつの設定 → グループの設定)。どちらもなければ undefined (サーバーの既定) */
+  loginKeepOf(serial: number): LoginKeep | undefined {
+    const e = this.entries.get(serial);
+    if (!e) return undefined;
+    return e.loginKeep ?? this.groupById(e.group)?.loginKeep;
+  }
+
   /** ニックネーム (ランキングに出る名前)。台帳になければ null */
   labelOf(serial: number): string | null {
     return this.entries.get(serial)?.label ?? null;
   }
 
+  /** 仮のニックネーム (仮ID) のままか。名前が決まるまでは、どの画面にも出さず、呼び名で出す */
+  isProvisional(serial: number): boolean {
+    return this.entries.get(serial)?.provisional === true;
+  }
+
   /** このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みの分が、すでに使っているか。exceptSerial の項目は数えない */
   usesLabel(label: string, exceptSerial?: number): boolean {
     const key = normalizeForMatch(label);
-    return this.ledger.entries.some((e) => e.serial !== exceptSerial && e.revokedAt === undefined && normalizeForMatch(e.label) === key);
+    // 確認待ちの、ニックネームの申請 (ほかの人の) も、使われているとみなす (同じ名前を、先に申し込んだ人が優先)
+    return this.ledger.entries.some(
+      (e) => e.serial !== exceptSerial && e.revokedAt === undefined && (normalizeForMatch(e.label) === key || (e.nameRequest?.state === 'pending' && normalizeForMatch(e.nameRequest.nickname) === key)),
+    );
   }
 
   // ---------------------------------------------------------------- グループ
@@ -132,12 +166,13 @@ export class ServerLedger {
           total: mine.length,
           active: mine.filter((e) => e.revokedAt === undefined).length,
           fixed,
+          ...(g.loginKeep !== undefined ? { loginKeep: g.loginKeep } : {}),
         };
       });
   }
 
   /** グループの名前・有効日数を変える (名前の検査は、呼び出し側)。公開申請のグループは変えられない。ほかと同じ名前は断る。保存する */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null }): GroupChange {
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null }): GroupChange {
     const g = this.groupById(id);
     if (!g) return 'not-found';
     if (id === PUBLIC_APPLY_GROUP) return 'fixed';
@@ -147,14 +182,18 @@ export class ServerLedger {
       g.name = changes.name;
     }
     if (changes.validityDays !== undefined) g.validityDays = changes.validityDays;
+    // null は「決めない (サーバーの既定に戻す)」
+    if (changes.loginKeep === null) delete g.loginKeep;
+    else if (changes.loginKeep !== undefined) g.loginKeep = changes.loginKeep;
     this.store.saveInviteLedger(this.ledger);
     return 'ok';
   }
 
   /** グループを作る (名前の検査は、呼び出し側)。同じ名前があれば、作らず undefined。保存する */
-  createGroup(name: string, validityDays: number | null, now: number): GroupRecord | undefined {
+  createGroup(name: string, validityDays: number | null, now: number, loginKeep?: LoginKeep): GroupRecord | undefined {
     if (this.groupIdByName(name) !== undefined) return undefined;
     const g = this.addGroup(name, validityDays, now);
+    if (loginKeep !== undefined) g.loginKeep = loginKeep;
     this.store.saveInviteLedger(this.ledger);
     return g;
   }
@@ -207,7 +246,7 @@ export class ServerLedger {
       if (group === undefined || !this.groupById(group)) throw new Error('グループがありません');
       for (const label of labels) {
         while (this.byCode.has(deriveCode(this.ledger.nextSerial, this.secret))) this.ledger.nextSerial += 1;
-        const [entry] = issue(this.ledger, [label], { group, expiryDay: options.expiryDay, now: options.now });
+        const [entry] = issue(this.ledger, [label], { group, expiryDay: options.expiryDay, now: options.now, ...(options.provisional ? { provisional: true, provisionalExpiryDay: options.provisionalExpiryDay ?? null } : {}) });
         this.byCode.set(deriveCode(entry!.serial, this.secret), entry!);
         created.push(entry!);
       }
@@ -225,11 +264,18 @@ export class ServerLedger {
     return created;
   }
 
-  /** ニックネームを付け直す (検査は、呼び出し側)。保存する。台帳になければ false */
-  rename(serial: number, label: string): boolean {
+  /**
+   * ニックネームを付け直す (検査は、呼び出し側)。保存する。台帳になければ false。名前が決まったので、仮ID の印は外れ、申請も片づく。
+   * byRequest: 本人の申請が承認された (回数に数える)
+   */
+  rename(serial: number, label: string, byRequest = false): boolean {
     const e = this.entries.get(serial);
     if (!e) return false;
     e.label = label;
+    delete e.nameRequest;
+    if (byRequest) e.renameCount = (e.renameCount ?? 0) + 1;
+    delete e.provisional;
+    delete e.provisionalExpiryDay; // 名前が決まったので、仮IDの期限もなくなる (コードの期限だけが残る)
     this.store.saveInviteLedger(this.ledger);
     return true;
   }
@@ -243,13 +289,104 @@ export class ServerLedger {
     for (const serial of serials) {
       const e = this.entries.get(serial);
       if (!e || e.revokedAt !== undefined) continue;
-      const later = e.expiryDay !== null && (expiryDay === null || expiryDay > e.expiryDay);
-      if (!later) continue;
-      e.expiryDay = expiryDay;
-      changed.push(e);
+      let touched = false;
+      if (e.expiryDay !== null && (expiryDay === null || expiryDay > e.expiryDay)) {
+        e.expiryDay = expiryDay;
+        touched = true;
+      }
+      // 仮IDの人は、仮IDの期限も、同じ日まで延ばす (期限なしなら、仮IDの期限もなくす)。縮めない
+      if (e.provisional && e.provisionalExpiryDay !== undefined) {
+        if (expiryDay === null) {
+          delete e.provisionalExpiryDay;
+          touched = true;
+        } else if (expiryDay > e.provisionalExpiryDay) {
+          e.provisionalExpiryDay = expiryDay;
+          touched = true;
+        }
+      }
+      if (touched) changed.push(e);
     }
     if (changed.length > 0) this.store.saveInviteLedger(this.ledger);
     return changed;
+  }
+
+  // ---------------------------------------------------------------- ニックネームの申請 (本人が出す)
+
+  /** ニックネームの申請を出す (確認待ちの前の申請があれば、置き換える。検査は、呼び出し側)。保存する。失効した・台帳にない人は false */
+  requestName(serial: number, nickname: string, warnings: NameRequest['warnings'], now: number): boolean {
+    const e = this.entries.get(serial);
+    if (!e || e.revokedAt !== undefined) return false;
+    e.nameRequest = { nickname, warnings, at: now, state: 'pending' };
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /** 申請を取り下げる (確認待ち・却下の、どちらも消す)。あったら true。保存する */
+  clearNameRequest(serial: number): boolean {
+    const e = this.entries.get(serial);
+    if (!e?.nameRequest) return false;
+    delete e.nameRequest;
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /** 確認待ちの申請を却下する (理由は本人に見える)。確認待ちでなければ false。保存する */
+  rejectNameRequest(serial: number, reason?: string): boolean {
+    const e = this.entries.get(serial);
+    if (!e?.nameRequest || e.nameRequest.state !== 'pending') return false;
+    e.nameRequest.state = 'rejected';
+    if (reason) e.nameRequest.reason = reason;
+    else delete e.nameRequest.reason;
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /** この人の申請 (確認待ち・却下)。なければ undefined */
+  nameRequestOf(serial: number): NameRequest | undefined {
+    return this.entries.get(serial)?.nameRequest;
+  }
+
+  /** 確認待ちの申請を持つ項目 (古い順)。失効した人は入れない */
+  pendingNameRequests(): LedgerEntry[] {
+    return this.ledger.entries.filter((e) => e.revokedAt === undefined && e.nameRequest?.state === 'pending').sort((a, b) => a.nameRequest!.at - b.nameRequest!.at || a.serial - b.serial);
+  }
+
+  /** 選んだ人だけのログインを残す長さを決める (null: 決めない = グループに従う)。呼び出し側が、通し番号を確かめてから呼ぶ。変えた数を返す。保存する */
+  setLoginKeep(serials: readonly number[], keep: LoginKeep | null): number {
+    let changed = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (!e) continue;
+      if (keep === null ? e.loginKeep === undefined : e.loginKeep === keep) continue;
+      if (keep === null) delete e.loginKeep;
+      else e.loginKeep = keep;
+      changed += 1;
+    }
+    if (changed > 0) this.store.saveInviteLedger(this.ledger);
+    return changed;
+  }
+
+  /** 選んだ人を、いまの時刻でログアウトさせる (その人は、コードでもう一度ログインする。コードもプログラムも、そのまま)。保存する */
+  cutSessions(serials: readonly number[]): number {
+    const now = this.now();
+    let cut = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (!e || e.revokedAt !== undefined) continue;
+      e.sessionsSince = now;
+      cut += 1;
+    }
+    if (cut > 0) this.store.saveInviteLedger(this.ledger);
+    return cut;
+  }
+
+  /** このグループの全員を、いまの時刻でログアウトさせる (印はグループに 1 つ。講習会の終わりに使う)。グループがなければ false。保存する */
+  cutGroupSessions(id: number): boolean {
+    const g = this.groupById(id);
+    if (!g) return false;
+    g.sessionsSince = this.now();
+    this.store.saveInviteLedger(this.ledger);
+    return true;
   }
 
   revoke(serial: number): RevokeResult {
@@ -266,14 +403,27 @@ export class ServerLedger {
     return formatCode(deriveCode(e.serial, this.secret));
   }
 
-  /** 有効期限 (ms。この時刻になると使えなくなる)。期限なしは null */
+  /** コードの有効期限 (ms。この時刻になると使えなくなる)。期限なしは null */
   expiresAt(e: LedgerEntry): number | null {
     return e.expiryDay === null ? null : expiryEndMs(e.expiryDay);
   }
 
+  /** 仮IDの期限 (ms)。仮IDのあいだだけ。なければ null */
+  provisionalExpiresAt(e: LedgerEntry): number | null {
+    return e.provisional && e.provisionalExpiryDay !== undefined ? expiryEndMs(e.provisionalExpiryDay) : null;
+  }
+
+  /** ログインに効く期限: コードの期限と、仮IDの期限の、早いほう。どちらもなければ null */
+  effectiveExpiresAt(e: LedgerEntry): number | null {
+    const code = this.expiresAt(e);
+    const temp = this.provisionalExpiresAt(e);
+    if (code === null) return temp;
+    return temp === null ? code : Math.min(code, temp);
+  }
+
   status(e: LedgerEntry): IssuedStatus {
     if (e.revokedAt !== undefined) return 'revoked';
-    const expiresAt = this.expiresAt(e);
+    const expiresAt = this.effectiveExpiresAt(e);
     return expiresAt !== null && this.now() >= expiresAt ? 'expired' : 'active';
   }
 
@@ -299,6 +449,9 @@ export class ServerLedger {
         issuedAt: e.issuedAt,
         expiresAt: this.expiresAt(e),
         ...(e.revokedAt !== undefined ? { revokedAt: e.revokedAt } : {}),
+        ...(e.loginKeep !== undefined ? { loginKeep: e.loginKeep } : {}),
+        ...(e.provisional ? { provisional: true } : {}),
+        ...(this.provisionalExpiresAt(e) !== null ? { provisionalExpiresAt: this.provisionalExpiresAt(e)! } : {}),
         status: this.status(e),
       }));
   }

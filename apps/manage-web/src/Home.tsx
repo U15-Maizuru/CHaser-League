@@ -42,9 +42,15 @@ export function Home({ load, go }: { load: Loaded<StatusBody>; go: (tab: Tab) =>
         <span className="grow">
           <span className="muted small">確認待ちの申請</span>
           <br />
-          <span className="big num">{st.pendingCount}</span> <span className="muted">件</span>
+          <span className="big num">{st.pendingCount + st.nameRequestCount}</span> <span className="muted">件</span>
+          {st.pendingCount + st.nameRequestCount > 0 ? (
+            <span className="muted small">
+              {' '}
+              (名前 {st.nameRequestCount}・公開 {st.pendingCount})
+            </span>
+          ) : null}
         </span>
-        <span className="muted">{st.pendingCount > 0 ? '確認する ›' : '›'}</span>
+        <span className="muted">{st.pendingCount + st.nameRequestCount > 0 ? '確認する ›' : '›'}</span>
       </button>
 
       <section className="card">

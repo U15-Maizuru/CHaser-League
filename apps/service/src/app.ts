@@ -13,6 +13,7 @@ import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
+import { serialOfUserId } from '@league/invite';
 import type { Server } from 'socket.io';
 import { attachGameServer, listen, type Catalog, type GameServer } from '@blockly-chaser/server';
 import { AgentState } from './agent-state.js';
@@ -25,6 +26,7 @@ import { DeviceRegistry } from './devices.js';
 import { MobileNotifier, createWebPushSender, type PushSender } from './push.js';
 import { mobileRouter } from './routes-mobile.js';
 import { adminRouter } from './routes-admin.js';
+import { NameRequests } from './name-requests.js';
 import { NicknameRules } from './nicknames.js';
 import { ParticipantAdmin } from './participants.js';
 import { leagueRouter } from './routes-league.js';
@@ -68,9 +70,17 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   const store = new FileStore(config.dataDir);
   const service = new LeagueService(store, config, now);
   const ledger = new ServerLedger(store, config.inviteSecret, now);
+  // 仮のニックネーム (仮ID) のままの人は、画面に仮IDを出さず、呼び名で出す
+  service.useProvisional((userId) => {
+    const serial = serialOfUserId(userId);
+    return serial !== null && ledger.isProvisional(serial);
+  });
   const signer = new SessionSigner(config.inviteSecret);
   const nicknames = new NicknameRules(ledger, store);
   const apply = new ApplyService(store, ledger, nicknames, config, now);
+  const participants = new ParticipantAdmin(service, ledger, nicknames, store);
+  // 本人が出す、ニックネームの申請 (承認は、管理 API から)
+  const nameRequests = new NameRequests(ledger, nicknames, participants, service, now);
 
   // ---- HTTP: リーグの API を先に置き、残りは Blockly CHaser に渡す
   const app = express();
@@ -80,19 +90,18 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.disable('x-powered-by');
   app.use('/api', helmet({ contentSecurityPolicy: false }));
   app.get('/healthz', (_req, res) => void res.json({ ok: true }));
-  app.use('/api/league', leagueRouter({ service, ledger, apply, signer, config, now, loginLimit: options.loginLimit ?? 10, applyLimit: options.applyLimit ?? 5 }));
+  app.use('/api/league', leagueRouter({ service, ledger, apply, nameRequests, signer, config, now, loginLimit: options.loginLimit ?? 10, applyLimit: options.applyLimit ?? 5 }));
   if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
   let notifier: MobileNotifier | null = null;
   if (config.adminToken) {
     const codes = new CodeAdmin(ledger, nicknames, service, config, now);
-    const participants = new ParticipantAdmin(service, ledger, nicknames, store);
     const agent = new AgentState(now);
     const devices = new DeviceRegistry(store, config.inviteSecret, now);
     const sender = options.push ?? createWebPushSender(store, config.pushSubject);
     const status = () => buildStatus({ service, apply, codes, agent });
     notifier = new MobileNotifier({ devices, sender, apply, now, status });
     // スマホの管理画面 (登録したスマホだけ。管理の合言葉は使わない)
-    app.use('/api/mobile', mobileRouter({ devices, apply, service, participants, status, sender, notifier, secureCookies: config.secureCookies, pairLimit: options.pairLimit ?? 10 }));
+    app.use('/api/mobile', mobileRouter({ devices, apply, service, participants, nameRequests, status, sender, notifier, secureCookies: config.secureCookies, pairLimit: options.pairLimit ?? 10 }));
     app.use(
       '/api/admin',
       adminRouter({
@@ -101,6 +110,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
         service,
         ledger,
         participants,
+        nameRequests,
         devices,
         token: config.adminToken,
         agent,

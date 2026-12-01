@@ -2,13 +2,16 @@
 
 import type { LabelWarning } from './label.ts';
 import type { Ledger } from './ledger.ts';
+import type { LoginKeep } from './login-keep.ts';
 
 export interface IssuedEntry {
   serial: number;
   nickname: string;
   code: string;
-  /** 有効期限 (ms)。null なら期限なし */
+  /** 有効期限 (ms)。null なら期限なし。仮IDのあいだは、コードの期限と仮IDの期限の、早いほう (カードに出す期限) */
   expiresAt: number | null;
+  /** 仮のニックネーム (仮ID) か。カードには「仮ID」と出す */
+  provisional?: boolean;
 }
 
 export interface IssueWarning {
@@ -25,6 +28,10 @@ export interface IssueResult {
 
 /** 一括発行の指定 (台帳に書き込む IssueOptions とは別) */
 export interface BatchIssueOptions {
+  /** 仮のニックネーム (仮ID) として発行する (講習会で、先にコードを作って配るとき)。仮IDは、名前が決まるまで、どの画面にも出ず、呼び名で出る */
+  provisional?: boolean;
+  /** 仮IDの期限 (日数。発行の日から数える。コードの期限とは別)。null: 仮IDの期限なし。省略: 7 日。provisional のときだけ */
+  provisionalDays?: number | null;
   /**
    * 入れるグループの名前。同じ名前 (表記ゆれを同じとみなす) のグループがあれば、それに入れ、なければ、新しく作る (有効日数は、この発行の日数)。
    * ないときは、公開申請のグループ
@@ -51,6 +58,8 @@ export interface GroupView {
   active: number;
   /** 公開申請のグループ。名前・有効日数の変更、削除、ここへ移すことは、できない */
   fixed: boolean;
+  /** ログインを残す長さ (一人ずつの設定がなければ、これ)。ないときは、サーバーの既定 */
+  loginKeep?: LoginKeep;
 }
 
 export type IssuedStatus = 'active' | 'revoked' | 'expired';
@@ -62,11 +71,18 @@ export interface IssuedView {
   group: number;
   groupName: string;
   issuedAt: number;
+  /** コードの期限 (ms)。null なら期限なし */
   expiresAt: number | null;
+  /** 仮IDの期限 (ms)。仮IDのあいだだけ。コードの期限とは別で、早いほうが効く */
+  provisionalExpiresAt?: number;
   revokedAt?: number;
   status: IssuedStatus;
   /** 提出したプログラムが、サーバーに残っているか (失効させると消える) */
   hasProgram: boolean;
+  /** この人だけのログインを残す長さ (グループの設定より優先)。ないときは、グループに従う */
+  loginKeep?: LoginKeep;
+  /** 仮のニックネーム (仮ID) のまま。名前が決まるまで、どの画面にも出ず、呼び名で出る */
+  provisional?: boolean;
 }
 
 /** 順位表の 1 行 */
@@ -122,6 +138,7 @@ export interface CodeView {
   code: string;
   expiresAt: number | null;
   status: IssuedStatus;
+  provisional?: boolean;
 }
 
 /** 管理アプリのホームと、定期的な確認に使う、サーバーの状況 */
@@ -132,6 +149,8 @@ export interface AdminStatus {
   diskBytes: number;
   /** 確認待ちの公開申請の数 */
   pendingCount: number;
+  /** 確認待ちの、ニックネームの申請 (本人が出したもの) の数 */
+  nameRequestCount: number;
   /** 発行したコードの数 (失効・期限切れも含む) */
   issuedCount: number;
   /** 公開申請を受け付けているか */
@@ -317,6 +336,34 @@ export interface ExportData {
 export type ApplicationState = 'pending' | 'approved' | 'rejected';
 
 /** 公開申請の一覧の1行 (受付キーは入らない) */
+/** 本人が出した、ニックネームの申請 (確認待ち)。管理者が、承認・直して承認・却下をする */
+export interface NameRequestView {
+  /** 通し番号 (承認・却下で指定する) */
+  serial: number;
+  userId: string;
+  /** いまのニックネーム (仮ID のままなら、仮ID) */
+  current: string;
+  /** 仮ID のまま (最初のニックネームの申請) */
+  provisional: boolean;
+  /** いま、画面に出ている名前 (呼び名) */
+  codename: string;
+  groupName: string;
+  /** 申請されたニックネーム */
+  requested: string;
+  /** 検査の警告の文 (本名らしい、など)。あるものは、一括承認の対象にならない */
+  warnings: string[];
+  createdAt: number;
+  /** これまでに承認された回数 (最初のニックネームも数える)。何度も変える人に気づくための目安 */
+  renameCount: number;
+}
+
+/** 一括承認の結果 */
+export interface NameRequestBulkResult {
+  approved: number;
+  /** 承認しなかったもの (警告がある・もう使われている、など) と、その理由 */
+  skipped: { serial: number; requested: string; reason: string }[];
+}
+
 export interface ApplicationView {
   /** 申請の ID (管理者が承認・却下で指定する。8 文字) */
   id: string;
@@ -349,7 +396,7 @@ export interface DeviceAuditEntry {
   at: number;
   device: string;
   name: string;
-  /** pause / resume / notice-set / notice-clear / application-approve / application-reject / participant-exclude / participant-restore */
+  /** pause / resume / notice-set / notice-clear / application-approve / application-reject / name-approve / name-reject / name-approve-all / participant-exclude / participant-restore */
   action: string;
   /** 対象の ID (申請の ID・参加者の識別子) */
   detail: string;
