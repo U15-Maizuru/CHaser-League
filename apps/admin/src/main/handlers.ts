@@ -191,6 +191,28 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     cutSessions: (serials) => wrap(async () => await client().cutSessions(serialList(serials, 5000))),
 
+    nameRequests: () => wrap(() => client().nameRequests()),
+
+    approveNameRequest: (serial, nickname) =>
+      wrap(async () => {
+        if (typeof serial !== 'number' || !Number.isInteger(serial)) throw new Error('通し番号が正しくありません');
+        await client().approveNameRequest(serial, optStr(nickname, 'ニックネーム'));
+        return null;
+      }),
+
+    rejectNameRequest: (serial, reason) =>
+      wrap(async () => {
+        if (typeof serial !== 'number' || !Number.isInteger(serial)) throw new Error('通し番号が正しくありません');
+        await client().rejectNameRequest(serial, optStr(reason, '理由'));
+        return null;
+      }),
+
+    approveAllNameRequests: (serials) =>
+      wrap(async () => {
+        if (serials === undefined) return await client().approveAllNameRequests();
+        return await client().approveAllNameRequests(serialList(serials, 5000));
+      }),
+
     issued: () => wrap(() => client().issued()),
 
     code: (serial) =>

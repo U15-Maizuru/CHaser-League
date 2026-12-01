@@ -3,10 +3,10 @@ import type { SettingsView } from '../shared/ipc';
 import { bridge } from './bridge';
 import { PageHead } from './components/Card';
 import { TABS, type Dest, type Page } from './nav';
-import { CodeIssuePage, type CodeIssueTab } from './pages/CodeIssuePage';
 import { DashboardPage } from './pages/DashboardPage';
-import { GroupsPage } from './pages/GroupsPage';
+import { GroupsSection, type GroupsTab } from './pages/GroupsSection';
 import { PeoplePage } from './pages/PeoplePage';
+import { RequestsPage, type RequestsTab } from './pages/RequestsPage';
 import { RankingMenuPage } from './pages/RankingMenuPage';
 import { ServerPage, type ServerTab } from './pages/ServerPage';
 
@@ -14,7 +14,8 @@ export function App() {
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [page, setPage] = useState<Page>('home');
   // 移った先の、メニューの中の区切り (指定がなければ、画面が自分で決める)
-  const [issueTab, setIssueTab] = useState<CodeIssueTab | null>(null);
+  const [requestsTab, setRequestsTab] = useState<RequestsTab | null>(null);
+  const [groupsTab, setGroupsTab] = useState<GroupsTab | null>(null);
   const [serverTab, setServerTab] = useState<ServerTab | null>(null);
   // 「グループ」から、そのグループの人の一覧へ行くときの、絞り込み先
   const [peopleGroup, setPeopleGroup] = useState<number | null>(null);
@@ -28,9 +29,10 @@ export function App() {
 
   /** 画面を移る。メニューの中の区切りを指す行き先 (申請の承認・接続) は、区切りも選ぶ */
   const go = useCallback((dest: Dest) => {
-    setIssueTab(dest === 'applications' ? 'applications' : null);
+    setRequestsTab(dest === 'applications' ? 'applications' : dest === 'names' ? 'names' : null);
+    setGroupsTab(dest === 'issue' ? 'issue' : null);
     setServerTab(dest === 'connection' ? 'connection' : null);
-    setPage(dest === 'applications' ? 'issue' : dest === 'connection' ? 'server' : dest);
+    setPage(dest === 'applications' || dest === 'names' ? 'requests' : dest === 'issue' ? 'groups' : dest === 'connection' ? 'server' : dest);
   }, []);
 
   useEffect(() => {
@@ -60,7 +62,7 @@ export function App() {
     [],
   );
   // メインから (通知・トレイ) の移動。メインの名前 (applications / settings) を、画面の行き先に直す
-  useEffect(() => bridge.onNavigate((p) => go(p === 'settings' ? 'connection' : p === 'applications' ? 'applications' : 'home')), [go]);
+  useEffect(() => bridge.onNavigate((p) => go(p === 'settings' ? 'connection' : p === 'applications' ? 'requests' : 'home')), [go]);
 
   // 承認・却下のあと、件数をすぐ更新する (次の定期確認を待たない)
   const refreshPending = useCallback(() => void bridge.checkNow(), []);
@@ -82,25 +84,24 @@ export function App() {
             onClick={() => go(t.page)}
           >
             {t.label}
-            {t.page === 'issue' && pending !== null && pending > 0 ? <span className="badge">{pending}</span> : null}
+            {t.page === 'requests' && pending !== null && pending > 0 ? <span className="badge">{pending}</span> : null}
           </button>
         ))}
         <p className="nav__foot">{pending === null ? (configured ? '確認待ち: 取得できません' : '') : `確認待ち: ${pending} 件`}</p>
       </nav>
       <main className="main">
         {current === 'home' ? <DashboardPage refreshKey={refreshKey} go={go} /> : null}
-        {current === 'issue' ? <CodeIssuePage serverUrl={settings.serverUrl} initialTab={issueTab} pending={pending} refreshKey={refreshKey} onChanged={refreshPending} /> : null}
+        {current === 'requests' ? <RequestsPage initialTab={requestsTab} refreshKey={refreshKey} onChanged={refreshPending} /> : null}
         {current === 'people' ? <PeoplePage serverUrl={settings.serverUrl} jumpGroup={peopleGroup} onJumpHandled={() => setPeopleGroup(null)} /> : null}
         {current === 'groups' ? (
-          <section>
-            <PageHead title="グループ" />
-            <GroupsPage
-              onShowMembers={(id) => {
-                setPeopleGroup(id);
-                go('people');
-              }}
-            />
-          </section>
+          <GroupsSection
+            serverUrl={settings.serverUrl}
+            initialTab={groupsTab}
+            onShowMembers={(id) => {
+              setPeopleGroup(id);
+              go('people');
+            }}
+          />
         ) : null}
         {current === 'ranking' ? <RankingMenuPage /> : null}
         {current === 'server' ? (

@@ -7,7 +7,7 @@ import { expiryText } from '../format';
 import { useConfirm } from '../components/ConfirmProvider';
 import { parseLabels, tempLabels } from './issueLogic';
 
-export function IssuePage({ serverUrl }: { serverUrl: string }) {
+export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string; presetGroup?: number | null }) {
   const confirm = useConfirm();
   const [text, setText] = useState('');
   // 作り方: 名前を貼る / 仮IDで作る (講習会で、先にコードを作って配る。名前は、あとで決まる)
@@ -57,11 +57,12 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
     setDays(String(g?.validityDays ?? serverDays));
   };
 
-  // 最初の選択: 最後に作ったグループ (なければ、新しい名前)
+  // 最初の選択: 「コードを発行…」を押したグループ。なければ、最後に作ったグループ (それもなければ、新しい名前)
   useEffect(() => {
     if (groups === null || groupChoice !== '') return;
+    const preset = presetGroup === null ? undefined : groups.find((g) => g.id === presetGroup && !g.fixed);
     const latest = [...groups].filter((g) => !g.fixed).sort((a, b) => b.createdAt - a.createdAt)[0];
-    choose(latest ? String(latest.id) : '__new', groups);
+    choose(preset ? String(preset.id) : latest ? String(latest.id) : '__new', groups);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups]);
 
@@ -128,9 +129,7 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
   return (
     <section>
       {result === null ? (
-        <p className="lead no-print">
-          申請なしで、招待コードをまとめて発行します (講習会で配る、など)。ニックネームはその場で登録され、参加者は名前を付けません。本名・学校名は入れないでください。
-        </p>
+        <p className="lead no-print">招待コードをまとめて発行します (講習会で配る、など)。本名・学校名は入れないでください。</p>
       ) : null}
       {result === null ? (
         <form className="card no-print" onSubmit={submit}>
@@ -180,7 +179,7 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
                 </label>
               </div>
               <p className="muted small">
-                {labels.length > 0 ? `${labels[0]} 〜 ${labels[labels.length - 1]} (${labels.length} 人)` : '人数と番号を入れてください'}。仮IDは、カードに「仮ID」と印刷されます。名前が決まるまで、ランキングや対戦の記録には出ず、呼び名で出ます。
+                {labels.length > 0 ? `${labels[0]} 〜 ${labels[labels.length - 1]} (${labels.length} 人)` : '人数と番号を入れてください'}。カードに「仮ID」と印刷されます。名前は、本人が決めます (承認は「申請」で)。
               </p>
             </>
           ) : (
@@ -190,38 +189,41 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
               <span className="muted small">{labels.length} 人</span>
             </label>
           )}
-          <div className="row">
-            <label className="field field--short">
-              <span>コードの期限 (日後まで)</span>
-              <input className="input" type="number" min={1} max={3000} value={days} disabled={noExpiry} onChange={(e) => setDays(e.target.value)} />
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={noExpiry} onChange={(e) => setNoExpiry(e.target.checked)} /> 期限なし
-            </label>
-          </div>
-          {isTemp ? (
-            <>
-              <div className="row">
-                <label className="field field--short">
-                  <span>仮IDの期限 (日後まで)</span>
-                  <input className="input" type="number" min={1} max={3000} value={tempDays} disabled={tempNoExpiry} onChange={(e) => setTempDays(e.target.value)} />
-                </label>
-                <label className="check">
-                  <input type="checkbox" checked={tempNoExpiry} onChange={(e) => setTempNoExpiry(e.target.checked)} /> 期限なし
-                </label>
-              </div>
-              <p className="muted small">
-                仮IDの期限は、名前が決まるまでの期限です (コードの期限とは別で、早いほうが効きます)。過ぎると、名前が決まっていない人は、ログインできなくなります (記録は残ります)。「参加者」で期限を延ばすと、また使えます。名前が決まると、仮IDの期限はなくなります。
-              </p>
-            </>
-          ) : null}
-          <p className="muted small">
-            {groupChoice === '__new'
-              ? '新しいグループの既定のコードの期限は、ここで決めた日数 (期限なし) になります。'
-              : selectedGroup
-                ? `コードの期限の既定は、このグループの値です (${selectedGroup.validityDays === null ? '期限なし' : `${selectedGroup.validityDays} 日`})。変えると、この発行だけに効きます。`
-                : ''}
-          </p>
+          {/* 期限は、ふだん変えないので、1 行の要約にして、変えるときだけ開く */}
+          <details className="fold">
+            <summary>
+              期限: コード {noExpiry ? '期限なし' : `${days} 日`}
+              {isTemp ? ` ・ 仮ID ${tempNoExpiry ? '期限なし' : `${tempDays} 日`}` : ''} (変えるときは開く)
+            </summary>
+            <div className="row">
+              <label className="field field--short">
+                <span>コードの期限 (日後まで)</span>
+                <input className="input" type="number" min={1} max={3000} value={days} disabled={noExpiry} onChange={(e) => setDays(e.target.value)} />
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={noExpiry} onChange={(e) => setNoExpiry(e.target.checked)} /> 期限なし
+              </label>
+              {isTemp ? (
+                <>
+                  <label className="field field--short">
+                    <span>仮IDの期限 (日後まで)</span>
+                    <input className="input" type="number" min={1} max={3000} value={tempDays} disabled={tempNoExpiry} onChange={(e) => setTempDays(e.target.value)} />
+                  </label>
+                  <label className="check">
+                    <input type="checkbox" checked={tempNoExpiry} onChange={(e) => setTempNoExpiry(e.target.checked)} /> 期限なし
+                  </label>
+                </>
+              ) : null}
+            </div>
+            <p className="muted small">
+              {groupChoice === '__new'
+                ? '新しいグループの既定のコードの期限は、ここで決めた日数 (期限なし) になります。'
+                : selectedGroup
+                  ? `コードの期限の既定は、このグループの値です (${selectedGroup.validityDays === null ? '期限なし' : `${selectedGroup.validityDays} 日`})。変えると、この発行だけに効きます。`
+                  : ''}
+              {isTemp ? ' 仮IDの期限は、名前が決まるまでの期限です。過ぎると、名前が決まっていない人は、ログインできなくなります (記録は残ります。「参加者」で期限を延ばすと、また使えます)。' : ''}
+            </p>
+          </details>
           {error ? (
             <p className="notice notice--error pre" role="alert">
               {error}

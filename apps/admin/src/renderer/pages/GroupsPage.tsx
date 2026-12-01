@@ -23,7 +23,7 @@ function summaryOf(g: GroupView): string {
  * メンバー (失効したコードも含む) がいるグループは、消せない (先に、別のグループへ移す)。
  * 公開申請のグループは、固定 (設定の変更と、削除はできない。コードの期限は、サーバーの設定)
  */
-export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => void }) {
+export function GroupsPage({ onShowMembers, onIssue }: { onShowMembers?: (id: number) => void; onIssue?: (id: number) => void }) {
   const { value: groups, setValue: setGroups, error, reload } = useRemote<GroupView[]>(() => bridge.groups());
   const { error: actionError, message, run } = useAction();
 
@@ -196,6 +196,16 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
                         <ActionMenu label="操作" align="end">
                           {(close) => (
                             <>
+                              {onIssue ? (
+                                <MenuItem
+                                  onClick={() => {
+                                    close();
+                                    onIssue(g.id);
+                                  }}
+                                >
+                                  コードを発行…
+                                </MenuItem>
+                              ) : null}
                               <MenuItem
                                 onClick={() => {
                                   close();

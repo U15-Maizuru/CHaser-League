@@ -209,6 +209,32 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(6);
   });
 
+  it('ニックネームの申請 (本人が出したもの): 一覧・承認・直して承認・却下・まとめて承認', async () => {
+    const t = setup({ respond: (c) => ({ json: c.url.endsWith('/approve-all') ? { ok: true, approved: 2, skipped: [{ serial: 7, requested: 'x', reason: 'r' }] } : { ok: true, requests: [] } }) });
+    expect(await t.handlers.nameRequests()).toEqual({ ok: true, value: [] });
+    expect(t.calls[0]).toMatchObject({ method: 'GET', url: 'https://league.example/api/admin/name-requests' });
+    expect(await t.handlers.approveNameRequest(5)).toEqual({ ok: true, value: null });
+    expect(t.calls[1]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/name-requests/5/approve', body: {} });
+    await t.handlers.approveNameRequest(5, 'はやて');
+    expect(t.calls[2]!.body).toEqual({ nickname: 'はやて' });
+    expect(await t.handlers.rejectNameRequest(5, '別の名前に')).toEqual({ ok: true, value: null });
+    expect(t.calls[3]).toMatchObject({ url: 'https://league.example/api/admin/name-requests/5/reject', body: { reason: '別の名前に' } });
+    await t.handlers.rejectNameRequest(5);
+    expect(t.calls[4]!.body).toEqual({});
+    expect(await t.handlers.approveAllNameRequests()).toEqual({ ok: true, value: { approved: 2, skipped: [{ serial: 7, requested: 'x', reason: 'r' }] } });
+    expect(t.calls[5]).toMatchObject({ url: 'https://league.example/api/admin/name-requests/approve-all', body: {} });
+    await t.handlers.approveAllNameRequests([1, 2]);
+    expect(t.calls[6]!.body).toEqual({ serials: [1, 2] });
+    // 形が違うものは、送らない
+    expect(await t.handlers.approveNameRequest('5' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.approveNameRequest(5, 3 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.rejectNameRequest(1.5)).toMatchObject({ ok: false });
+    expect(await t.handlers.rejectNameRequest(5, 3 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.approveAllNameRequests([])).toMatchObject({ ok: false });
+    expect(await t.handlers.approveAllNameRequests(['1'] as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(7);
+  });
+
   it('ログインを残す長さ (グループ・一人ずつ) と、ログアウトさせる', async () => {
     const t = setup({ respond: () => ({ json: { ok: true, groups: [], changed: 2, cut: 3 } }) });
     await t.handlers.createGroup('A', 7, 'browser');

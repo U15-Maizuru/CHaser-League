@@ -21,6 +21,8 @@ import type {
   IssuedView,
   LeagueSettings,
   LoginKeep,
+  NameRequestBulkResult,
+  NameRequestView,
   PairCodeView,
   ParticipantView,
   RankingRowView,
@@ -49,6 +51,8 @@ export type {
   IssuedView,
   LeagueSettings,
   LoginKeep,
+  NameRequestBulkResult,
+  NameRequestView,
   PairCodeView,
   ParticipantView,
   RankingRowView,
@@ -153,6 +157,14 @@ export interface AdminBridge {
    * 期限は台帳にあり、コードには入っていないので、延ばしても、コードは変わらない (配り直しは要らない)
    */
   extendCodes(options: { serials: number[]; days?: number; noExpiry?: boolean }): Promise<Result<IssuedEntry[]>>;
+  /** 本人が出した、ニックネームの申請 (確認待ち。古い順) */
+  nameRequests(): Promise<Result<NameRequestView[]>>;
+  /** 申請を承認する。nickname を渡すと、直して承認する (検査を通ったものだけ) */
+  approveNameRequest(serial: number, nickname?: string): Promise<Result<null>>;
+  /** 申請を却下する。理由は、本人に見える */
+  rejectNameRequest(serial: number, reason?: string): Promise<Result<null>>;
+  /** 警告のない申請を、まとめて承認する (serials を渡すと、その中のもの) */
+  approveAllNameRequests(serials?: number[]): Promise<Result<NameRequestBulkResult>>;
   /** 参加者 (提出した人) の一覧 */
   participants(): Promise<Result<ParticipantView[]>>;
   /** ニックネームを付け直す (検査に通ったものだけ) */
@@ -248,6 +260,10 @@ export const METHODS = [
   'codes',
   'revokeMany',
   'extendCodes',
+  'nameRequests',
+  'approveNameRequest',
+  'rejectNameRequest',
+  'approveAllNameRequests',
   'participants',
   'renameParticipant',
   'setParticipantExcluded',
