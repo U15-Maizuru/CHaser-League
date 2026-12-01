@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Applications } from './Applications';
+import { Requests } from './Requests';
 import { Home } from './Home';
 import { Pair } from './Pair';
 import { People } from './People';
@@ -71,7 +71,8 @@ function Main({ me, tab, reloadMe, onSignedOut }: { me: Me; tab: Tab; reloadMe: 
   const go = (t: Tab): void => {
     location.hash = hashOf(t);
   };
-  const pending = status.data?.status.pendingCount ?? 0;
+  // 確認待ち = 公開申請 + 本人が出した、ニックネームの申請
+  const pending = (status.data?.status.pendingCount ?? 0) + (status.data?.status.nameRequestCount ?? 0);
 
   return (
     <div className="app">
@@ -81,7 +82,7 @@ function Main({ me, tab, reloadMe, onSignedOut }: { me: Me; tab: Tab; reloadMe: 
       </header>
       <main>
         {tab === 'home' ? <Home load={status} go={go} /> : null}
-        {tab === 'applications' ? <Applications onChanged={() => void status.reload()} /> : null}
+        {tab === 'applications' ? <Requests onChanged={() => void status.reload()} /> : null}
         {tab === 'people' ? <People /> : null}
         {tab === 'ranking' ? <Ranking /> : null}
         {tab === 'settings' ? <Settings me={me} onChanged={() => void reloadMe()} onSignedOut={onSignedOut} /> : null}

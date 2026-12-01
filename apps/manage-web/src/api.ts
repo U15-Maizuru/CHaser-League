@@ -1,8 +1,8 @@
 // Web サービスのスマホ用の API (apps/service/src/routes-mobile.ts)。登録したスマホのクッキーで通る (合言葉は持たない)。
 
-import type { AdminStatus, ApplicationState, ApplicationView, ParticipantView, RankingView } from '@league/invite/client';
+import type { AdminStatus, ApplicationState, ApplicationView, NameRequestBulkResult, NameRequestView, ParticipantView, RankingView } from '@league/invite/client';
 
-export type { AdminStatus, ApplicationState, ApplicationView, ParticipantView, RankingView };
+export type { AdminStatus, ApplicationState, ApplicationView, NameRequestBulkResult, NameRequestView, ParticipantView, RankingView };
 
 export class ApiError extends Error {
   constructor(
@@ -62,6 +62,11 @@ export const api = {
   applications: (state: ApplicationState | 'all') => call<{ applications: ApplicationView[] }>('GET', `/applications?state=${state}`),
   approve: (id: string) => call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/approve`, {}),
   reject: (id: string, reason: string) => call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/reject`, { reason }),
+  nameRequests: () => call<{ requests: NameRequestView[] }>('GET', '/name-requests'),
+  approveName: (serial: number) => call<{ requests: NameRequestView[] }>('POST', `/name-requests/${serial}/approve`, {}),
+  rejectName: (serial: number, reason: string) => call<{ requests: NameRequestView[] }>('POST', `/name-requests/${serial}/reject`, { reason }),
+  /** 警告のない申請を、まとめて承認する (serials を渡すと、その中のもの) */
+  approveAllNames: (serials?: number[]) => call<NameRequestBulkResult>('POST', '/name-requests/approve-all', serials ? { serials } : {}),
   participants: () => call<{ participants: ParticipantView[] }>('GET', '/participants'),
   setExcluded: (userId: string, excluded: boolean) =>
     call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/excluded`, { excluded }),

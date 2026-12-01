@@ -396,7 +396,7 @@ export interface DeviceAuditEntry {
   at: number;
   device: string;
   name: string;
-  /** pause / resume / notice-set / notice-clear / application-approve / application-reject / participant-exclude / participant-restore */
+  /** pause / resume / notice-set / notice-clear / application-approve / application-reject / name-approve / name-reject / name-approve-all / participant-exclude / participant-restore */
   action: string;
   /** 対象の ID (申請の ID・参加者の識別子) */
   detail: string;

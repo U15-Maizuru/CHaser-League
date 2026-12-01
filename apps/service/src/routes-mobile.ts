@@ -12,6 +12,9 @@
 //   GET  /applications                 公開申請の一覧 (?state=pending / approved / rejected)
 //   POST /applications/:id/approve     承認
 //   POST /applications/:id/reject      却下
+//   GET  /name-requests                本人が出した、ニックネームの申請の一覧 (確認待ち)
+//   POST /name-requests/:serial/approve|reject  承認・却下
+//   POST /name-requests/approve-all    警告のない申請を、まとめて承認
 //   GET  /participants                 参加者の一覧
 //   POST /participants/:userId/excluded  対戦とランキングから外す・戻す
 //   GET  /ranking                      順位表
@@ -25,6 +28,7 @@ import { DEVICE_COOKIE, type DeviceRegistry } from './devices.js';
 import type { LeagueService } from './core.js';
 import { UserError } from './errors.js';
 import { handle, requireJson } from './http.js';
+import type { NameRequests } from './name-requests.js';
 import type { ParticipantAdmin } from './participants.js';
 import type { MobileNotifier, PushSender } from './push.js';
 import { readCookie } from './session.js';
@@ -35,6 +39,7 @@ export interface MobileRouteDeps {
   apply: ApplyService;
   service: LeagueService;
   participants: ParticipantAdmin;
+  nameRequests: NameRequests;
   status: () => AdminStatus;
   sender: PushSender;
   notifier: MobileNotifier;
@@ -72,7 +77,7 @@ function parseSubscription(raw: unknown): NonNullable<DeviceRecord['push']> {
 }
 
 export function mobileRouter(deps: MobileRouteDeps): Router {
-  const { devices, apply, service, participants } = deps;
+  const { devices, apply, service, participants, nameRequests } = deps;
   const router = express.Router();
   router.use(express.json({ limit: '16kb' }));
   router.use((_req, res, next) => {
@@ -194,6 +199,41 @@ export function mobileRouter(deps: MobileRouteDeps): Router {
       const application = apply.reject(req.params.id, body.reason);
       devices.record(who(req), 'application-reject', String(req.params.id));
       res.json({ ok: true, application });
+    }),
+  );
+
+  // 本人が出した、ニックネームの申請 (承認・却下・警告のないものをまとめて承認)。直して承認は、PC の管理アプリだけ
+  router.get('/name-requests', (_req, res) => {
+    res.json({ ok: true, requests: nameRequests.list() });
+  });
+
+  router.post(
+    '/name-requests/approve-all',
+    requireJson,
+    handle((req, res) => {
+      const result = nameRequests.approveAll((req.body as { serials?: unknown } | undefined)?.serials);
+      devices.record(who(req), 'name-approve-all', `${result.approved} 件`);
+      res.json({ ok: true, ...result });
+    }),
+  );
+
+  router.post(
+    '/name-requests/:serial/approve',
+    requireJson,
+    handle((req, res) => {
+      nameRequests.approve(Number(req.params.serial));
+      devices.record(who(req), 'name-approve', String(req.params.serial));
+      res.json({ ok: true, requests: nameRequests.list() });
+    }),
+  );
+
+  router.post(
+    '/name-requests/:serial/reject',
+    requireJson,
+    handle((req, res) => {
+      nameRequests.reject(Number(req.params.serial), (req.body as { reason?: unknown } | undefined)?.reason);
+      devices.record(who(req), 'name-reject', String(req.params.serial));
+      res.json({ ok: true, requests: nameRequests.list() });
     }),
   );
 

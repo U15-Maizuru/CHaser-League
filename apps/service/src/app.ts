@@ -101,7 +101,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     const status = () => buildStatus({ service, apply, codes, agent });
     notifier = new MobileNotifier({ devices, sender, apply, now, status });
     // スマホの管理画面 (登録したスマホだけ。管理の合言葉は使わない)
-    app.use('/api/mobile', mobileRouter({ devices, apply, service, participants, status, sender, notifier, secureCookies: config.secureCookies, pairLimit: options.pairLimit ?? 10 }));
+    app.use('/api/mobile', mobileRouter({ devices, apply, service, participants, nameRequests, status, sender, notifier, secureCookies: config.secureCookies, pairLimit: options.pairLimit ?? 10 }));
     app.use(
       '/api/admin',
       adminRouter({

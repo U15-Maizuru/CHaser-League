@@ -16,6 +16,9 @@ const AUDIT_TEXT: Record<string, string> = {
   'notice-clear': 'お知らせを消した',
   'application-approve': '申請を承認',
   'application-reject': '申請を却下',
+  'name-approve': 'ニックネームの申請を承認',
+  'name-reject': 'ニックネームの申請を却下',
+  'name-approve-all': 'ニックネームの申請をまとめて承認',
   'participant-exclude': '参加者を対戦から外した',
   'participant-restore': '参加者を対戦に戻した',
 };

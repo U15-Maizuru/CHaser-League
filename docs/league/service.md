@@ -177,6 +177,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/mobile/notice` `{text, hours?}` | お知らせを出す (空で消す) |
 | `GET /api/mobile/applications?state=` | 公開申請の一覧 |
 | `POST /api/mobile/applications/:id/approve` ・ `.../reject` `{reason?}` | 承認・却下 |
+| `GET /api/mobile/name-requests` `POST /api/mobile/name-requests/:serial/approve|reject` `POST /api/mobile/name-requests/approve-all` | ニックネームの申請の一覧・承認・却下・警告のないものをまとめて承認 (直して承認は、管理 API だけ) |
 | `GET /api/mobile/participants` | 参加者の一覧 |
 | `POST /api/mobile/participants/:userId/excluded` `{excluded}` | 対戦とランキングから外す・戻す |
 | `GET /api/mobile/ranking` | 順位表 |
