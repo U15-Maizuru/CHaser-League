@@ -331,3 +331,43 @@ export interface ApplicationView {
   /** ニックネームの検査の警告 (本名らしい、など)。承認する前に見る */
   warnings: LabelWarning[];
 }
+
+/** 管理に使うスマホ 1 台 (PC の管理アプリで登録したもの) */
+export interface DeviceView {
+  id: string;
+  /** スマホで登録のときに付けた名前 */
+  name: string;
+  createdAt: number;
+  /** 最後に使った時刻 (ms)。書き直しは 10 分おきなので、目安 */
+  lastSeenAt: number;
+  /** 通知を受け取る設定になっているか */
+  pushEnabled: boolean;
+}
+
+/** スマホからの管理操作の記録 1 件 (どの端末が、何をしたか。ニックネームや理由は入らない) */
+export interface DeviceAuditEntry {
+  at: number;
+  device: string;
+  name: string;
+  /** pause / resume / notice-set / notice-clear / application-approve / application-reject / participant-exclude / participant-restore */
+  action: string;
+  /** 対象の ID (申請の ID・参加者の識別子) */
+  detail: string;
+}
+
+/** 登録したスマホの一覧と、最近の操作の記録 */
+export interface DevicesView {
+  devices: DeviceView[];
+  audit: DeviceAuditEntry[];
+  /** 登録できる台数の上限 */
+  max: number;
+}
+
+/** スマホの登録コード (1 回きり・短い期限)。url を QR にして、スマホのカメラで読み取る */
+export interface PairCodeView {
+  code: string;
+  /** コードの期限 (ms) */
+  expiresAt: number;
+  /** スマホで開く、登録のアドレス (コードは # の後ろに入る。サーバーには送られない) */
+  url: string;
+}

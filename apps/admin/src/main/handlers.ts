@@ -250,6 +250,16 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     setApplyOpen: (hours) => wrap(async () => client().setLeagueSettings({ applyHours: hoursOf(hours) })),
 
+    pairCode: () => wrap(() => client().createPairCode()),
+
+    devices: () => wrap(() => client().devices()),
+
+    deleteDevice: (id) =>
+      wrap(async () => {
+        if (typeof id !== 'string' || !/^[0-9a-f]{1,32}$/.test(id)) throw new Error('スマホが正しくありません');
+        return await client().deleteDevice(id);
+      }),
+
     ranking: () => wrap(() => client().ranking()),
 
     saveRankingCsv: () =>

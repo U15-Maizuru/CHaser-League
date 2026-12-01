@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { startService } from './app.js';
-import { clock, harness, makeConfig, now, SECRET } from './test-harness.js';
+import { Client, clock, harness, makeConfig, now, SECRET } from './test-harness.js';
 
 describe('完全バックアップと復元', () => {
   const h = harness();
@@ -145,5 +145,113 @@ describe('完全バックアップと復元', () => {
     expect(r.json.restarting).toBe(true);
     await new Promise((res) => setTimeout(res, 400));
     expect(called).toBe(1);
+  });
+});
+
+describe('完全バックアップと、スマホの管理', () => {
+  const h = harness();
+  const SUB = { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'p256', auth: 'auth' } };
+
+  /** スマホを 1 台登録して、そのクッキーを返す */
+  async function pairPhone(name: string): Promise<string> {
+    const code = (await h.admin().req('POST', '/api/admin/devices/pair-code', {})).json.code as string;
+    const phone = h.anon();
+    expect((await phone.req('POST', '/api/mobile/pair', { code, name })).status).toBe(201);
+    return phone.cookie;
+  }
+  /** 起動し直したサーバー (ポートが変わる) で、このクッキーのスマホとして呼ぶ */
+  const phoneWith = (cookie: string): Client => {
+    const c = h.anon();
+    c.cookie = cookie;
+    return c;
+  };
+  const backupOf = async () => (await h.admin().req('GET', '/api/admin/backup')).json.backup as { files: Record<string, any> };
+  const restore = (backup: unknown) => h.admin().req('POST', '/api/admin/restore', { backup, confirm: true });
+
+  it('バックアップに、登録したスマホと通知の鍵が入る。ディスクを失った (空の) サーバーに戻すと、同じスマホが、登録し直しも通知の登録し直しもなく使える', async () => {
+    await h.start();
+    const cookie = await pairPhone('先生のスマホ');
+    const phone = phoneWith(cookie);
+    expect((await phone.req('POST', '/api/mobile/push/subscribe', { subscription: SUB })).status).toBe(200);
+    const original = (await phone.req('GET', '/api/mobile/me')).json;
+    const backup = await backupOf();
+    expect(backup.files['devices.json'].devices).toHaveLength(1);
+    expect(backup.files['vapid.json'].publicKey).toBe(original.vapidPublicKey);
+    expect(JSON.stringify(backup)).not.toContain(cookie.split('=')[1]!.split('.')[1]!); // クッキーの秘密そのものは入らない
+    await h.s!.close();
+
+    // ディスクを失った: 空のサーバー (同じ秘密鍵)。通知の鍵は、起動のときに作り直されている
+    const fresh = makeConfig();
+    h.s = await startService(fresh, { now });
+    expect((await phoneWith(cookie).req('GET', '/api/mobile/me')).status).toBe(401);
+    expect((await h.anon().req('GET', '/api/mobile/me')).status).toBe(401);
+    const newKey = JSON.parse(fs.readFileSync(path.join(fresh.dataDir, 'vapid.json'), 'utf8')).publicKey as string;
+    expect(newKey).not.toBe(original.vapidPublicKey);
+
+    expect((await restore(backup)).json).toMatchObject({ restored: true });
+    await h.s!.close();
+    h.s = await startService(fresh, { now });
+    const after = await phoneWith(cookie).req('GET', '/api/mobile/me');
+    expect(after.status).toBe(200);
+    expect(after.json).toMatchObject({ device: { name: '先生のスマホ' }, pushEnabled: true, vapidPublicKey: original.vapidPublicKey });
+  });
+
+  it('登録したスマホがあるサーバーでは、古いバックアップで戻しても、いまの登録と通知の鍵を変えない (解除したスマホは復活しない)', async () => {
+    await h.start();
+    const lost = await pairPhone('なくしたスマホ');
+    const backup = await backupOf(); // なくしたスマホが入っている
+    const devices = (await h.admin().req('GET', '/api/admin/devices')).json.devices as { id: string }[];
+    expect((await h.admin().req('POST', `/api/admin/devices/${devices[0]!.id}/delete`, {})).status).toBe(200);
+    const current = await pairPhone('いまのスマホ');
+    const key = (await phoneWith(current).req('GET', '/api/mobile/me')).json.vapidPublicKey as string;
+
+    expect((await restore(backup)).json).toMatchObject({ restored: true });
+    expect((await phoneWith(lost).req('GET', '/api/mobile/me')).status).toBe(401); // 解除したスマホは、使えないまま
+    const now1 = await phoneWith(current).req('GET', '/api/mobile/me');
+    expect(now1.status).toBe(200);
+    expect(now1.json.vapidPublicKey).toBe(key);
+    expect((await h.admin().req('GET', '/api/admin/devices')).json.devices).toHaveLength(1);
+  });
+
+  it('スマホの登録を全部解除したあと (台帳は、空であるだけ) でも、古いバックアップで、解除したスマホは復活しない', async () => {
+    await h.start();
+    const lost = await pairPhone('なくしたスマホ');
+    const backup = await backupOf();
+    const id = ((await h.admin().req('GET', '/api/admin/devices')).json.devices as { id: string }[])[0]!.id;
+    await h.admin().req('POST', `/api/admin/devices/${id}/delete`, {});
+    expect((await restore(backup)).json).toMatchObject({ restored: true });
+    expect((await phoneWith(lost).req('GET', '/api/mobile/me')).status).toBe(401);
+    expect((await h.admin().req('GET', '/api/admin/devices')).json.devices).toEqual([]);
+  });
+
+  it('スマホの管理のファイルが入っていない (古い) バックアップで戻しても、いまのスマホの登録を消さない', async () => {
+    await h.start();
+    const cookie = await pairPhone('先生のスマホ');
+    const backup = await backupOf();
+    delete backup.files['devices.json'];
+    delete backup.files['vapid.json'];
+    expect((await restore(backup)).json).toMatchObject({ restored: true });
+    expect((await phoneWith(cookie).req('GET', '/api/mobile/me')).status).toBe(200);
+  });
+
+  it('restore: スマホの台帳・通知の鍵・通知の宛先の形が正しくないバックアップは、戻す前に断る。何も変えない', async () => {
+    await h.start();
+    const cookie = await pairPhone('先生のスマホ');
+    const good = await backupOf();
+    const device = good.files['devices.json'].devices[0];
+    const bad: Record<string, unknown>[] = [
+      { 'devices.json': { version: 2, devices: [] } },
+      { 'devices.json': { version: 1, devices: 'x' } },
+      { 'devices.json': { version: 1, devices: [{ ...device, secretHash: 5 }] } },
+      { 'devices.json': { version: 1, devices: [{ ...device, push: { endpoint: 'http://push.example.com/x', keys: { p256dh: 'a', auth: 'b' } } }] } },
+      { 'devices.json': { version: 1, devices: [{ ...device, push: { endpoint: 'https://push.example.com/x', keys: { p256dh: 'a' } } }] } },
+      { 'vapid.json': { publicKey: 'a' } },
+      { 'vapid.json': { publicKey: 5, privateKey: 'b' } },
+    ];
+    for (const files of bad) {
+      const r = await restore({ ...good, files: { ...good.files, ...files } });
+      expect(r.status, JSON.stringify(files).slice(0, 80)).toBe(400);
+    }
+    expect((await phoneWith(cookie).req('GET', '/api/mobile/me')).status).toBe(200); // 何も変わっていない
   });
 });

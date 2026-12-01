@@ -76,6 +76,8 @@ export function makeConfig(over: Partial<ServiceConfig> = {}): ServiceConfig {
     turnTimeoutMs: 10_000,
     thinkBudgetMs: 200_000,
     leagueWebDist: path.join(dataDir, 'no-web'),
+    manageWebDist: path.join(dataDir, 'no-manage-web'),
+    pushSubject: 'https://example.com',
     corsOrigin: undefined,
     league: {},
     ...over,

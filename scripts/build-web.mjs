@@ -1,7 +1,8 @@
-// Web サービス用に、2つの画面をビルドする。
+// Web サービス用に、3つの画面をビルドする。
 //   Blockly CHaser の画面 (apps/web → apps/web/dist)  ホームとメニューにリーグの入口を出す設定 (VITE_LEAGUE_URL) を付ける
 //   リーグの画面 (apps/league-web → apps/league-web/dist)
-// Web サービス (apps/service) は、どちらも既定の場所から配る (WEB_DIST・LEAGUE_WEB_DIST で変えられる)。
+//   スマホの管理画面 (apps/manage-web → apps/manage-web/dist。/manage で配る)
+// Web サービス (apps/service) は、どれも既定の場所から配る (WEB_DIST・LEAGUE_WEB_DIST・MANAGE_WEB_DIST で変えられる)。
 //
 // VITE_LEAGUE_URL を付けるのはここだけ。デスクトップ版 (apps/desktop) や、Blockly CHaser の画面だけのビルド
 // (pnpm --filter @blockly-chaser/web build) には付かないので、そちらの画面にはリーグが出てこない。
@@ -17,3 +18,4 @@ const run = (cmd, env = {}) => execSync(cmd, { cwd: root, stdio: 'inherit', env:
 
 run('pnpm --filter @blockly-chaser/web build', { VITE_LEAGUE_URL: '/league' });
 run('pnpm --filter @league/web build');
+run('pnpm --filter @league/manage-web build');

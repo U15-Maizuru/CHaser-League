@@ -12,6 +12,7 @@ import type {
   BackupSummary,
   BatchIssueOptions,
   CodeView,
+  DevicesView,
   ExportData,
   GroupView,
   IssuedEntry,
@@ -19,6 +20,8 @@ import type {
   IssueResult,
   LeagueSettings,
   LeagueSettingsInput,
+  DeviceView,
+  PairCodeView,
   ParticipantView,
   RankingView,
   WatchSettings,
@@ -253,6 +256,24 @@ export class AdminClient {
   /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false)。一覧を返す */
   async setParticipantHidden(userId: string, hidden: boolean): Promise<ParticipantView[]> {
     return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/hidden`, { hidden })).participants;
+  }
+
+  /** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う */
+  /** スマホの登録コードを出す (1 回きり・10 分)。url は、サーバーの URL から作る */
+  async createPairCode(): Promise<PairCodeView> {
+    const r = await this.call<{ code: string; expiresAt: number }>('POST', '/devices/pair-code', {});
+    return { code: r.code, expiresAt: r.expiresAt, url: `${this.base}/manage/#pair=${encodeURIComponent(r.code)}` };
+  }
+
+  /** 登録したスマホの一覧と、スマホからの最近の操作 */
+  async devices(): Promise<DevicesView> {
+    const r = await this.call<DevicesView & { ok: boolean }>('GET', '/devices');
+    return { devices: r.devices, audit: r.audit, max: r.max };
+  }
+
+  /** スマホの登録を解除する (そのスマホは、すぐに使えなくなる)。残りの一覧を返す */
+  async deleteDevice(id: string): Promise<DeviceView[]> {
+    return (await this.call<{ devices: DeviceView[] }>('POST', `/devices/${encodeURIComponent(id)}/delete`, {})).devices;
   }
 
   /** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う */

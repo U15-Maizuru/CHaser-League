@@ -46,6 +46,10 @@ export interface ServiceConfig {
   thinkBudgetMs: number;
   /** リーグの画面 (apps/league-web) のビルドの場所。Blockly CHaser の画面の場所は Blockly CHaser の設定 (WEB_DIST) */
   leagueWebDist: string;
+  /** スマホの管理画面 (apps/manage-web) のビルドの場所 (/manage で配る) */
+  manageWebDist: string;
+  /** 通知 (Web Push) の配信元に渡す連絡先 (URL か mailto:)。個人を特定しない汎用の値が既定 */
+  pushSubject: string;
   /** Blockly CHaser の Socket.io の CORS (通常は不要) */
   corsOrigin: string | undefined;
   league: Partial<LeagueConfig>;
@@ -99,6 +103,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
     turnTimeoutMs: DEFAULT_TURN_MS,
     thinkBudgetMs: DEFAULT_THINK_BUDGET_MS,
     leagueWebDist: env.LEAGUE_WEB_DIST ? path.resolve(env.LEAGUE_WEB_DIST) : path.resolve(import.meta.dirname, '../../league-web/dist'),
+    manageWebDist: env.MANAGE_WEB_DIST ? path.resolve(env.MANAGE_WEB_DIST) : path.resolve(import.meta.dirname, '../../manage-web/dist'),
+    pushSubject: env.LEAGUE_PUSH_SUBJECT || 'https://example.com',
     corsOrigin: env.CORS_ORIGIN,
     // 登録は残したまま、この日数 (ログインも提出もない) 過ぎたら対戦から外す。ログインか再提出で戻る
     league: { activeWithinDays: positive('LEAGUE_ACTIVE_DAYS', DEFAULT_CONFIG.activeWithinDays, 3650) },
