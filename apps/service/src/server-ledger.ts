@@ -20,6 +20,7 @@ import {
   type Ledger,
   type LedgerEntry,
   type LoginKeep,
+  type NameRequest,
 } from '@league/invite';
 import type { FileStore } from './store.js';
 
@@ -126,7 +127,10 @@ export class ServerLedger {
   /** このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みの分が、すでに使っているか。exceptSerial の項目は数えない */
   usesLabel(label: string, exceptSerial?: number): boolean {
     const key = normalizeForMatch(label);
-    return this.ledger.entries.some((e) => e.serial !== exceptSerial && e.revokedAt === undefined && normalizeForMatch(e.label) === key);
+    // 確認待ちの、ニックネームの申請 (ほかの人の) も、使われているとみなす (同じ名前を、先に申し込んだ人が優先)
+    return this.ledger.entries.some(
+      (e) => e.serial !== exceptSerial && e.revokedAt === undefined && (normalizeForMatch(e.label) === key || (e.nameRequest?.state === 'pending' && normalizeForMatch(e.nameRequest.nickname) === key)),
+    );
   }
 
   // ---------------------------------------------------------------- グループ
@@ -260,11 +264,16 @@ export class ServerLedger {
     return created;
   }
 
-  /** ニックネームを付け直す (検査は、呼び出し側)。保存する。台帳になければ false。名前が決まったので、仮ID の印は外れる */
-  rename(serial: number, label: string): boolean {
+  /**
+   * ニックネームを付け直す (検査は、呼び出し側)。保存する。台帳になければ false。名前が決まったので、仮ID の印は外れ、申請も片づく。
+   * byRequest: 本人の申請が承認された (回数に数える)
+   */
+  rename(serial: number, label: string, byRequest = false): boolean {
     const e = this.entries.get(serial);
     if (!e) return false;
     e.label = label;
+    delete e.nameRequest;
+    if (byRequest) e.renameCount = (e.renameCount ?? 0) + 1;
     delete e.provisional;
     delete e.provisionalExpiryDay; // 名前が決まったので、仮IDの期限もなくなる (コードの期限だけが残る)
     this.store.saveInviteLedger(this.ledger);
@@ -299,6 +308,47 @@ export class ServerLedger {
     }
     if (changed.length > 0) this.store.saveInviteLedger(this.ledger);
     return changed;
+  }
+
+  // ---------------------------------------------------------------- ニックネームの申請 (本人が出す)
+
+  /** ニックネームの申請を出す (確認待ちの前の申請があれば、置き換える。検査は、呼び出し側)。保存する。失効した・台帳にない人は false */
+  requestName(serial: number, nickname: string, warnings: NameRequest['warnings'], now: number): boolean {
+    const e = this.entries.get(serial);
+    if (!e || e.revokedAt !== undefined) return false;
+    e.nameRequest = { nickname, warnings, at: now, state: 'pending' };
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /** 申請を取り下げる (確認待ち・却下の、どちらも消す)。あったら true。保存する */
+  clearNameRequest(serial: number): boolean {
+    const e = this.entries.get(serial);
+    if (!e?.nameRequest) return false;
+    delete e.nameRequest;
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /** 確認待ちの申請を却下する (理由は本人に見える)。確認待ちでなければ false。保存する */
+  rejectNameRequest(serial: number, reason?: string): boolean {
+    const e = this.entries.get(serial);
+    if (!e?.nameRequest || e.nameRequest.state !== 'pending') return false;
+    e.nameRequest.state = 'rejected';
+    if (reason) e.nameRequest.reason = reason;
+    else delete e.nameRequest.reason;
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /** この人の申請 (確認待ち・却下)。なければ undefined */
+  nameRequestOf(serial: number): NameRequest | undefined {
+    return this.entries.get(serial)?.nameRequest;
+  }
+
+  /** 確認待ちの申請を持つ項目 (古い順)。失効した人は入れない */
+  pendingNameRequests(): LedgerEntry[] {
+    return this.ledger.entries.filter((e) => e.revokedAt === undefined && e.nameRequest?.state === 'pending').sort((a, b) => a.nameRequest!.at - b.nameRequest!.at || a.serial - b.serial);
   }
 
   /** 選んだ人だけのログインを残す長さを決める (null: 決めない = グループに従う)。呼び出し側が、通し番号を確かめてから呼ぶ。変えた数を返す。保存する */

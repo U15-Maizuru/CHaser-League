@@ -12,6 +12,7 @@ import type { CodeAdmin } from './codes.js';
 import { MAX_DEVICES, type DeviceRegistry } from './devices.js';
 import { ACTIVE_DAYS_MAX, type LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
+import type { NameRequests } from './name-requests.js';
 import type { ParticipantAdmin } from './participants.js';
 import { TimedSwitch } from './runtime-settings.js';
 import { UserError } from './errors.js';
@@ -24,6 +25,8 @@ export interface AdminRouteDeps {
   service: LeagueService;
   ledger: ServerLedger;
   participants: ParticipantAdmin;
+  /** 本人が出した、ニックネームの申請 */
+  nameRequests: NameRequests;
   /** 管理に使うスマホの登録 */
   devices: DeviceRegistry;
   token: string;
@@ -37,7 +40,7 @@ export interface AdminRouteDeps {
 }
 
 export function adminRouter(deps: AdminRouteDeps): Router {
-  const { codes, apply, service, ledger, participants } = deps;
+  const { codes, apply, service, ledger, participants, nameRequests } = deps;
   const router = express.Router();
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
@@ -297,6 +300,37 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     handle((req, res) => {
       participants.setExcluded(String(req.params.userId), (req.body as { excluded?: unknown } | undefined)?.excluded);
       res.json({ ok: true, participants: participants.list() });
+    }),
+  );
+
+  // 本人が出した、ニックネームの申請 (確認待ち。古い順)。承認・直して承認・却下。警告のないものは、まとめて承認できる
+  router.get('/name-requests', (_req, res) => {
+    res.json({ ok: true, requests: nameRequests.list() });
+  });
+
+  router.post(
+    '/name-requests/approve-all',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, ...nameRequests.approveAll((req.body as { serials?: unknown } | undefined)?.serials) });
+    }),
+  );
+
+  router.post(
+    '/name-requests/:serial/approve',
+    requireJson,
+    handle((req, res) => {
+      nameRequests.approve(Number(req.params.serial), (req.body as { nickname?: unknown } | undefined)?.nickname);
+      res.json({ ok: true, requests: nameRequests.list() });
+    }),
+  );
+
+  router.post(
+    '/name-requests/:serial/reject',
+    requireJson,
+    handle((req, res) => {
+      nameRequests.reject(Number(req.params.serial), (req.body as { reason?: unknown } | undefined)?.reason);
+      res.json({ ok: true, requests: nameRequests.list() });
     }),
   );
 

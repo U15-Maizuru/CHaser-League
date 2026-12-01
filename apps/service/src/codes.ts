@@ -306,6 +306,11 @@ export class CodeAdmin {
     return [...new Set(serials as number[])];
   }
 
+  /** 確認待ちの、ニックネームの申請の数 */
+  nameRequestCount(): number {
+    return this.ledger.pendingNameRequests().length;
+  }
+
   issuedCount(): number {
     return this.ledger.count();
   }

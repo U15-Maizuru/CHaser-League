@@ -149,6 +149,8 @@ export interface AdminStatus {
   diskBytes: number;
   /** 確認待ちの公開申請の数 */
   pendingCount: number;
+  /** 確認待ちの、ニックネームの申請 (本人が出したもの) の数 */
+  nameRequestCount: number;
   /** 発行したコードの数 (失効・期限切れも含む) */
   issuedCount: number;
   /** 公開申請を受け付けているか */
@@ -334,6 +336,34 @@ export interface ExportData {
 export type ApplicationState = 'pending' | 'approved' | 'rejected';
 
 /** 公開申請の一覧の1行 (受付キーは入らない) */
+/** 本人が出した、ニックネームの申請 (確認待ち)。管理者が、承認・直して承認・却下をする */
+export interface NameRequestView {
+  /** 通し番号 (承認・却下で指定する) */
+  serial: number;
+  userId: string;
+  /** いまのニックネーム (仮ID のままなら、仮ID) */
+  current: string;
+  /** 仮ID のまま (最初のニックネームの申請) */
+  provisional: boolean;
+  /** いま、画面に出ている名前 (呼び名) */
+  codename: string;
+  groupName: string;
+  /** 申請されたニックネーム */
+  requested: string;
+  /** 検査の警告の文 (本名らしい、など)。あるものは、一括承認の対象にならない */
+  warnings: string[];
+  createdAt: number;
+  /** これまでに承認された回数 (最初のニックネームも数える)。何度も変える人に気づくための目安 */
+  renameCount: number;
+}
+
+/** 一括承認の結果 */
+export interface NameRequestBulkResult {
+  approved: number;
+  /** 承認しなかったもの (警告がある・もう使われている、など) と、その理由 */
+  skipped: { serial: number; requested: string; reason: string }[];
+}
+
 export interface ApplicationView {
   /** 申請の ID (管理者が承認・却下で指定する。8 文字) */
   id: string;

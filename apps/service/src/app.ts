@@ -26,6 +26,7 @@ import { DeviceRegistry } from './devices.js';
 import { MobileNotifier, createWebPushSender, type PushSender } from './push.js';
 import { mobileRouter } from './routes-mobile.js';
 import { adminRouter } from './routes-admin.js';
+import { NameRequests } from './name-requests.js';
 import { NicknameRules } from './nicknames.js';
 import { ParticipantAdmin } from './participants.js';
 import { leagueRouter } from './routes-league.js';
@@ -77,6 +78,9 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   const signer = new SessionSigner(config.inviteSecret);
   const nicknames = new NicknameRules(ledger, store);
   const apply = new ApplyService(store, ledger, nicknames, config, now);
+  const participants = new ParticipantAdmin(service, ledger, nicknames, store);
+  // 本人が出す、ニックネームの申請 (承認は、管理 API から)
+  const nameRequests = new NameRequests(ledger, nicknames, participants, service, now);
 
   // ---- HTTP: リーグの API を先に置き、残りは Blockly CHaser に渡す
   const app = express();
@@ -86,12 +90,11 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.disable('x-powered-by');
   app.use('/api', helmet({ contentSecurityPolicy: false }));
   app.get('/healthz', (_req, res) => void res.json({ ok: true }));
-  app.use('/api/league', leagueRouter({ service, ledger, apply, signer, config, now, loginLimit: options.loginLimit ?? 10, applyLimit: options.applyLimit ?? 5 }));
+  app.use('/api/league', leagueRouter({ service, ledger, apply, nameRequests, signer, config, now, loginLimit: options.loginLimit ?? 10, applyLimit: options.applyLimit ?? 5 }));
   if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
   let notifier: MobileNotifier | null = null;
   if (config.adminToken) {
     const codes = new CodeAdmin(ledger, nicknames, service, config, now);
-    const participants = new ParticipantAdmin(service, ledger, nicknames, store);
     const agent = new AgentState(now);
     const devices = new DeviceRegistry(store, config.inviteSecret, now);
     const sender = options.push ?? createWebPushSender(store, config.pushSubject);
@@ -107,6 +110,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
         service,
         ledger,
         participants,
+        nameRequests,
         devices,
         token: config.adminToken,
         agent,

@@ -8,6 +8,7 @@ import type { ServiceConfig } from './config.js';
 import type { LeagueService } from './core.js';
 import { UserError } from './errors.js';
 import { handle, requireJson } from './http.js';
+import type { NameRequests } from './name-requests.js';
 import type { ServerLedger } from './server-ledger.js';
 import { SESSION_COOKIE, readCookie, sessionTerms, type Session, type SessionSigner } from './session.js';
 
@@ -15,6 +16,7 @@ export interface LeagueRouteDeps {
   service: LeagueService;
   ledger: ServerLedger;
   apply: ApplyService;
+  nameRequests: NameRequests;
   signer: SessionSigner;
   config: ServiceConfig;
   now: () => number;
@@ -25,7 +27,7 @@ export interface LeagueRouteDeps {
 }
 
 export function leagueRouter(deps: LeagueRouteDeps): Router {
-  const { service, ledger, apply, signer, config } = deps;
+  const { service, ledger, apply, nameRequests, signer, config } = deps;
   const router = express.Router();
   router.use(express.json({ limit: '256kb' }));
   router.use((_req, res, next) => {
@@ -150,11 +152,35 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
       nickname: shownNameOf(s),
       // 仮のニックネーム (仮ID) のまま。名前が決まるまで、ニックネームの代わりに呼び名が出る
       provisional: ledger.isProvisional(s.serial),
+      // 出したニックネームの申請 (確認待ち・却下)。なければ null
+      nameRequest: nameRequests.stateOf(s.serial),
       languages: config.languages,
       entries: service.entriesOf(s.userId),
       profile: service.profiles.profileOf(s.userId),
     });
   });
+
+  // ニックネームを決める (最初の 1 回) ・付け直す: 申し込む。管理者が承認するまで、いまの名前 (仮IDのままなら、呼び名) のまま。確認待ちの前の申請は、置き換わる
+  router.post(
+    '/me/nickname',
+    auth,
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { nickname?: unknown };
+      res.json({ ok: true, nameRequest: nameRequests.request(me(res).serial, body.nickname) });
+    }),
+  );
+
+  // 出した申請を取り下げる (確認待ち・却下の、どちらも消す)
+  router.post(
+    '/me/nickname/cancel',
+    auth,
+    requireJson,
+    handle((_req, res) => {
+      nameRequests.cancel(me(res).serial);
+      res.json({ ok: true });
+    }),
+  );
 
   // 公開ランキングでの名前: 呼び名の候補と、本人の設定 (ニックネームを出してよいか・呼び名)
   router.get('/me/codenames', auth, (_req, res) => {

@@ -5,7 +5,22 @@ import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MAX_SERIAL, PUBLIC_APPLY_GROUP, PUBLIC_APPLY_GROUP_NAME } from './code.ts';
+import type { LabelWarning } from './label.ts';
 import { isLoginKeep, type LoginKeep } from './login-keep.ts';
+
+/** 本人が出した、ニックネームの申請 (管理者が承認するまで、仮・いまの名前のまま)。1 人 1 件 */
+export interface NameRequest {
+  /** 申請されたニックネーム (検査済み) */
+  nickname: string;
+  /** 検査の警告 (本名らしい、など)。警告のあるものは、一括承認の対象にならない */
+  warnings: LabelWarning[];
+  /** 申請した時刻 (ms) */
+  at: number;
+  /** pending: 確認待ち / rejected: 却下された (本人に理由を見せる。本人が出し直すと、置き換わる) */
+  state: 'pending' | 'rejected';
+  /** 却下の理由 (本人に見える) */
+  reason?: string;
+}
 
 export interface LedgerEntry {
   serial: number;
@@ -25,6 +40,10 @@ export interface LedgerEntry {
    * ない (または仮でない) ときは、仮IDの期限なし。ログインに効くのは、コードの期限と、これの早いほう
    */
   provisionalExpiryDay?: number;
+  /** 本人が出したニックネームの申請 (確認待ち、または却下されたもの)。承認されると消える */
+  nameRequest?: NameRequest;
+  /** 本人の申請が、承認された回数 (最初のニックネームも数える)。何度も変える人に、管理者が気づくための目安 */
+  renameCount?: number;
   /** この人だけのログインを残す長さ (グループの設定より優先)。なければ、グループの設定に従う */
   loginKeep?: LoginKeep;
   /** この時刻 (ms) より前に作ったログインは、使えない (管理者が「ログアウトさせる」を押した時刻) */
@@ -89,6 +108,8 @@ export function checkLedgerShape(value: unknown): string | null {
   if (!ids.has(PUBLIC_APPLY_GROUP)) return '台帳に、公開申請のグループの記録がありません';
   if (l.entries.some((e) => !ids.has(e.group))) return '台帳に、グループの記録がない項目があります';
   if (l.entries.some((e) => e.provisionalExpiryDay !== undefined && !Number.isInteger(e.provisionalExpiryDay))) return '台帳の項目の、仮IDの期限が正しくありません';
+  if (l.entries.some((e) => e.nameRequest !== undefined && !(typeof e.nameRequest.nickname === 'string' && Array.isArray(e.nameRequest.warnings) && typeof e.nameRequest.at === 'number' && (e.nameRequest.state === 'pending' || e.nameRequest.state === 'rejected')))) return '台帳の項目の、ニックネームの申請が正しくありません';
+  if (l.entries.some((e) => e.renameCount !== undefined && !Number.isInteger(e.renameCount))) return '台帳の項目の、申請の回数が正しくありません';
   if (l.entries.some((e) => e.loginKeep !== undefined && !isLoginKeep(e.loginKeep))) return '台帳の項目の、ログインを残す長さが正しくありません';
   return null;
 }

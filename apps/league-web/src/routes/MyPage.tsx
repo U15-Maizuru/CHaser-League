@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { api, type Me, type MyEntry, type PairSummary, type Profile } from '../api';
 import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
 import { currentLang, t, tf } from '../i18n';
+import { NicknameForm } from './NicknameForm';
 
 /** 選べるファイル (convert.ts と同じ)。変換の部品 (Blockly、約 1MB) は、出すときにだけ読み込む */
 const ACCEPT = '.blch,.json,.xml,.js,.py';
@@ -118,6 +119,18 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
         <p className="league-who">{me.nickname}</p>
       </header>
       <div className="page__scroll league-stack">
+        {/* 0. ニックネームが、まだ決まっていない人には、いちばん上で、決めてもらう */}
+        {me.provisional ? (
+          <section className="card league-card" aria-labelledby="mp-nick">
+            <h2 className="league-h2" id="mp-nick">
+              {t('ニックネームを決めよう')}
+            </h2>
+            <p className="league-sub">{t('ランキングなどに出る名前です。本名は入れないでください。')}</p>
+            <p className="league-sub">{tf('先生が確かめるまで、いまの名前 ({name}) のまま遊べます。', { name: me.nickname })}</p>
+            <NicknameForm me={me} onChange={onChange} />
+          </section>
+        ) : null}
+
         {/* 1. いまの状態 (開いて、まず知りたいこと) */}
         {current ? (
           <Current entry={current} />
@@ -146,7 +159,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
               {busy ? t('出しています…') : t('出す')}
             </button>
           </div>
-          <p className="league-sub">{t('ニックネームを変えたいときは、管理者に伝えてください。')}</p>
+          {me.provisional ? null : <p className="league-sub">{t('ニックネームを変えたいときは、いちばん下の「ニックネームを変える」から申し込んでください。')}</p>}
         </form>
 
         {/* 3. 結果: 対戦 */}
@@ -200,6 +213,18 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
             </ul>
           </details>
         ) : null}
+
+        {/* 付け直したいとき (たまにしか使わないので、たたんでおく) */}
+        {me.provisional ? null : (
+          <details className="card league-card league-details" open={me.nameRequest !== null}>
+            <summary>{t('ニックネームを変える')}</summary>
+            <p className="league-sub">
+              {t('いまのニックネーム')}: <strong>{me.nickname}</strong>
+            </p>
+            <p className="league-sub">{t('先生が確かめると、変わります。')}</p>
+            <NicknameForm me={me} onChange={onChange} />
+          </details>
+        )}
 
         <details className="card league-card league-details">
           <summary>{t('公開ランキングでの名前')}</summary>

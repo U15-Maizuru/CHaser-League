@@ -20,6 +20,8 @@ import type {
   IssueResult,
   LeagueSettings,
   LeagueSettingsInput,
+  NameRequestBulkResult,
+  NameRequestView,
   DeviceView,
   PairCodeView,
   ParticipantView,
@@ -191,6 +193,27 @@ export class AdminClient {
   /** 却下する。理由は、申請した人に見える */
   async reject(id: string, reason?: string): Promise<ApplicationView> {
     return (await this.call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/reject`, reason ? { reason } : {})).application;
+  }
+
+  /** 本人が出した、ニックネームの申請 (確認待ち。古い順) */
+  async nameRequests(): Promise<NameRequestView[]> {
+    return (await this.call<{ requests: NameRequestView[] }>('GET', '/name-requests')).requests;
+  }
+
+  /** 申請を承認する。nickname を渡すと、直して承認する (検査を通ったものだけ)。名前が決まる (仮ID の印と仮IDの期限が外れ、記録の名前もまとめて変わる) */
+  async approveNameRequest(serial: number, nickname?: string): Promise<void> {
+    await this.call('POST', `/name-requests/${serial}/approve`, nickname !== undefined ? { nickname } : {});
+  }
+
+  /** 申請を却下する。理由は、本人に見える */
+  async rejectNameRequest(serial: number, reason?: string): Promise<void> {
+    await this.call('POST', `/name-requests/${serial}/reject`, reason ? { reason } : {});
+  }
+
+  /** 警告のない申請を、まとめて承認する (serials を渡すと、その中の警告のないもの)。警告のあるものと、もう使われているものは、承認しない */
+  async approveAllNameRequests(serials?: number[]): Promise<NameRequestBulkResult> {
+    const r = await this.call<NameRequestBulkResult>('POST', '/name-requests/approve-all', serials ? { serials } : {});
+    return { approved: r.approved, skipped: r.skipped };
   }
 
   /** グループの一覧 (ID の順。公開申請のグループが先頭) */
