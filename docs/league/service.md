@@ -33,7 +33,7 @@ pnpm --filter @league/service test        # 統合テスト (実行プログラ�
 | `LEAGUE_DATA_DIR` | | リーグのデータの保存先。既定は `./league-data`。Render では永続ディスクの場所 |
 | `LEAGUE_RUNNER_TOKEN` | | 実行プログラムの合言葉 (32文字以上)。ないと実行プログラムの API を開かない (試合が行われない) |
 | `LEAGUE_ADMIN_TOKEN` | | 管理 API (`/api/admin`) の合言葉 (32文字以上)。ないと管理 API を開かない (招待コードを発行できない)。実行プログラムの合言葉とは別の値にする |
-| `LEAGUE_CODE_DAYS` | | 新しいグループと公開申請のグループに発行するコードの、既定の有効日数 (既定 30、最大 3000) |
+| `LEAGUE_CODE_DAYS` | | 新しいグループと公開申請のグループに発行するコードの、既定のコードの期限（日数） (既定 30、最大 3000) |
 | `LEAGUE_APPLY_MODE` | | 公開申請 ([invite.md](invite.md#公開申請)) を受け付けるか。`off` (既定) / `manual` (管理者が承認する。`LEAGUE_ADMIN_TOKEN` が要る) |
 | `LEAGUE_APPLY_MAX_PENDING` | | 確認待ちの申請の上限 (既定 200)。超えたら、新しい申請を断る |
 | `LEAGUE_APPLY_REVEAL_DAYS` | | 承認してから、受付キーでコードを見られる日数 (既定 7) |
@@ -108,7 +108,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/league/apply/status` `{receiptKey}` | ログイン不要。申請の状態 (確認待ち・却下と理由・承認ならコード)。IP ごとに 15 分 30 回まで |
 | `POST /api/league/login` `{code}` | 招待コードでログイン。IP ごとに 15 分 10 回まで |
 | `POST /api/league/logout` | |
-| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、ニックネーム (`nickname`。発行のときに決まったもの)、公開での名前の設定 (`profile`) |
+| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、ニックネーム (`nickname`。発行のときに決まったもの。**仮IDのままの人は、呼び名**が入り、`provisional: true`)、公開での名前の設定 (`profile`) |
 | `GET /api/league/me/codenames` | 公開用の呼び名の候補 (ほかの人が使っていないもの 4 つ) |
 | `POST /api/league/me/profile` `{codename?, showNickname?}` | 公開用の呼び名 (候補の表のもの) と、ニックネームを公開ランキングに出してよいか |
 | `GET /api/league/me/entries/:id/source` | 自分が提出したプログラム |
@@ -123,10 +123,10 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 | | 内容 |
 |---|---|
-| `POST /api/admin/issue` `{labels, group?, groupName?, days?, noExpiry?}` | 一括発行 (最大 500 人)。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは ID (`group`) か名前 (`groupName`。なければ作る) で選ぶ (どちらもなければ、公開申請のグループ) |
-| `GET /api/admin/groups` | グループの一覧 (公開申請のグループが先頭。既定の有効日数・発行した数・有効な数つき) |
-| `POST /api/admin/groups` `{name, validityDays?, loginKeep?}` | グループを作る (同じ名前は 409。有効日数を省くとサーバーの既定、`null` は期限なし。`loginKeep`: `"browser"` か 1〜30 の日数) |
-| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?}` | グループの名前・既定の有効日数・ログインを残す長さを変える (`loginKeep: null` は「決めない」。公開申請のグループは 409) |
+| `POST /api/admin/issue` `{labels, group?, groupName?, days?, noExpiry?, provisional?, provisionalDays?}` | 一括発行 (最大 500 人)。`provisional: true` なら、仮ID として発行する (`provisionalDays`: 仮IDの期限の日数。省略は 7、`null` は期限なし) ([invite.md](invite.md#仮id-講習会で先にコードを作って配る))。ニックネームをサーバーの台帳に登録して、コードを返す。全部の検査に通らなければ、1つも発行しない。グループは ID (`group`) か名前 (`groupName`。なければ作る) で選ぶ (どちらもなければ、公開申請のグループ) |
+| `GET /api/admin/groups` | グループの一覧 (公開申請のグループが先頭。既定のコードの期限（日数）・発行した数・有効な数つき) |
+| `POST /api/admin/groups` `{name, validityDays?, loginKeep?}` | グループを作る (同じ名前は 409。コードの期限（日数）を省くとサーバーの既定、`null` は期限なし。`loginKeep`: `"browser"` か 1〜30 の日数) |
+| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?}` | グループの名前・既定のコードの期限（日数）・ログインを残す長さを変える (`loginKeep: null` は「決めない」。公開申請のグループは 409) |
 | `POST /api/admin/groups/:id/cut-sessions` | このグループの全員をログアウトさせる (コードもプログラムも、そのまま) |
 | `POST /api/admin/groups/:id/delete` | グループを消す (メンバーがいる・公開申請のグループは 409) |
 | `POST /api/admin/codes/move` `{serials, group}` | 選んだコードを、既存のグループへ移す (公開申請のグループへは移せない) |
@@ -143,7 +143,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/notice` `{text, hours?}` | リーグの画面の上に出すお知らせ (200 文字まで。空で消す。`hours` を省くと、消すまで出す) |
 | `POST /api/admin/participants/:userId/excluded` `{excluded}` | 対戦とランキングから外す・戻す。外している間は、提出し直しもできない (`profiles.json` に残る) |
 | `GET /api/admin/status` | 状況 (確認待ちの件数・発行数・申請の受付・実行プログラムの最後の問い合わせ・今日の負荷・言語・データの使用量)。管理アプリのホームと定期確認に使う。データが空か (`empty`。ディスクが消えたサーバーを見分けて、自動で戻すため)・保守プログラムの最後の報告 (`agent`)・時間を決めて始めた公開と受付の期限 (`expires`。期限の 1 日前の通知に使う) |
-| `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。プログラムが残っているか `hasProgram`。コードそのものは含まない) |
+| `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。プログラムが残っているか `hasProgram`。仮IDのままか `provisional`・仮IDの期限 `provisionalExpiresAt` (`expiresAt` はコードの期限)。コードそのものは含まない) |
 | `GET /api/admin/codes/:serial` | 発行済みのコードを、もう一度見る (配ったコードをなくした人向け。秘密鍵と台帳から作り直す) |
 | `POST /api/admin/revoke` `{serial}` | コードを失効させる (そのセッションも、すぐに使えなくなる)。**その人のプログラムと、棋譜の中の Bot のログも消し、対戦とランキングから外す** (元に戻せない。成績・名前・試合の動きは残る)。消した数を `erasedPrograms` で返す。すでに失効済みなら 409 |
 | `GET /api/admin/export` | 台帳と申請の写し (ニックネームが入る。受付キーのハッシュ・コードは入らない。戻すことはできない) |

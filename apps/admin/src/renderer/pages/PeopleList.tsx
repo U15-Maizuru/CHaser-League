@@ -63,7 +63,7 @@ export function PeopleList({
   const [busy, setBusy] = useState<string | null>(null);
   /** ニックネームを直している行 */
   const [editing, setEditing] = useState<{ userId: string; value: string } | null>(null);
-  // 期限の延長の入力。日数が空なら、それぞれの人のグループの既定の有効日数で延ばす
+  // 期限の延長の入力。日数が空なら、それぞれの人のグループの既定のコードの期限 (日数)で延ばす
   const [extendDays, setExtendDays] = useState('');
   const [extendNoExpiry, setExtendNoExpiry] = useState(false);
   // 選んだ人のログインを残す長さ ('' は「決めない」= グループに従う)
@@ -200,7 +200,7 @@ export function PeopleList({
   const extend = () =>
     run(async () => {
       const days = extendDays.trim() === '' ? null : Number(extendDays);
-      const how = extendNoExpiry ? '期限なし' : days === null ? 'それぞれの人のグループの既定の有効日数' : `今日から ${days} 日`;
+      const how = extendNoExpiry ? '期限なし' : days === null ? 'それぞれの人のグループの既定のコードの期限 (日数)' : `今日から ${days} 日`;
       if (
         !(await confirm({
           title: '期限を延ばしますか？',
@@ -361,8 +361,19 @@ export function PeopleList({
                 <dd>
                   <span className={`status status--${c.status}`}>{STATUS_TEXT[c.status]}</span>
                 </dd>
-                <dt>有効期限</dt>
-                <dd>{expiryText(c.expiresAt)}</dd>
+                {c.provisionalExpiresAt !== undefined ? (
+                  <>
+                    <dt>仮IDの期限</dt>
+                    <dd>{expiryText(c.provisionalExpiresAt)} (名前が決まると、なくなります)</dd>
+                    <dt>コードの期限</dt>
+                    <dd>{expiryText(c.expiresAt)}</dd>
+                  </>
+                ) : (
+                  <>
+                    <dt>有効期限</dt>
+                    <dd>{expiryText(c.expiresAt)}</dd>
+                  </>
+                )}
                 <dt>通し番号</dt>
                 <dd>
                   {c.serial} (発行: {dateTime(c.issuedAt)})
@@ -573,6 +584,7 @@ export function PeopleList({
                         </td>
                         <td>
                           {r.nickname}
+                          {c?.provisional ? <span className="muted small"> (仮ID)</span> : null}
                           {p ? (
                             <div className="muted small">
                               公開: {p.publicName}
@@ -585,7 +597,7 @@ export function PeopleList({
                           {c ? (
                             <>
                               <span className={`status status--${c.status}`}>{STATUS_TEXT[c.status]}</span>
-                              <div className="muted small">{expiryText(c.expiresAt)}</div>
+                              <div className="muted small">{c.provisionalExpiresAt !== undefined ? `仮ID ${expiryText(c.provisionalExpiresAt)}` : expiryText(c.expiresAt)}</div>
                             </>
                           ) : (
                             <span className="muted">記録なし</span>
@@ -643,7 +655,7 @@ export function PeopleList({
                       <label className="check">
                         <input type="checkbox" checked={extendNoExpiry} onChange={(e) => setExtendNoExpiry(e.target.checked)} /> 期限なし
                       </label>
-                      <p className="menu__note">いまより短くはしません。コードは変わりません。</p>
+                      <p className="menu__note">いまより短くはしません。コードは変わりません。期限が切れた人も、延ばすと、また使えます (失効した人は戻りません)。仮IDの人は、仮IDの期限も延びます。</p>
                       <button
                         type="button"
                         className="btn btn--primary"

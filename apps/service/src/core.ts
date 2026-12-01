@@ -55,6 +55,8 @@ export class LeagueService {
   readonly defaultActiveWithinDays: number;
   private readonly runner: RunnerQueue;
   private submits = new Map<string, number[]>();
+  /** 仮のニックネーム (仮ID) のままの人か (台帳が決める。台帳のないテストなどでは、だれも仮ではない) */
+  private isProvisional: (userId: string) => boolean = () => false;
   private usage = 0;
   private usageAt = -Infinity;
 
@@ -154,6 +156,24 @@ export class LeagueService {
     if (changed) this.save();
   }
 
+  /** 仮のニックネームかどうかを調べる関数を、つなぐ (台帳ができたあとで) */
+  useProvisional(check: (userId: string) => boolean): void {
+    this.isProvisional = check;
+  }
+
+  /**
+   * 画面に出す名前。仮のニックネーム (仮ID) のままの人は、仮IDを出さず、呼び名 (codename) にする (名前が決まるまで)。
+   * 保存してある名前 (entry.name・提出・棋譜) は、台帳のニックネームのまま。出すときに、ここを通す
+   */
+  displayName(userId: string, name: string): string {
+    return this.isProvisional(userId) ? this.profiles.profileOf(userId).codename : name;
+  }
+
+  /** ログインなしの公開で出す名前 (仮ID のままの人は、呼び名) */
+  publicNameOf(userId: string, nickname: string): string {
+    return this.isProvisional(userId) ? this.profiles.profileOf(userId).codename : this.profiles.publicNameOf(userId, nickname);
+  }
+
   entriesOf(userId: string): PublicEntry[] {
     return this.league
       .allEntries()
@@ -166,7 +186,7 @@ export class LeagueService {
     const sub = this.store.submission(e.id);
     return {
       id: e.id,
-      name: e.name,
+      name: this.displayName(e.userId, e.name),
       rating: e.rating,
       rd: e.rd,
       status: e.status,
@@ -285,7 +305,7 @@ export class LeagueService {
     const r = this.league.ranking(this.now());
     const strip = (row: RankingResult['ranked'][number]): PublicRow => {
       const { userId, ...rest } = row;
-      return options.publicView ? { ...rest, name: this.profiles.publicNameOf(userId, row.name) } : rest;
+      return options.publicView ? { ...rest, name: this.publicNameOf(userId, row.name) } : { ...rest, name: this.displayName(userId, row.name) };
     };
     return {
       ranked: r.ranked.map(strip),
@@ -304,7 +324,10 @@ export class LeagueService {
   recentPairs(options: { entryIds?: ReadonlySet<string>; limit?: number } = {}) {
     const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
     const ids = options.entryIds;
-    const name = (id: string) => this.league.entry(id)?.name ?? id;
+    const name = (id: string) => {
+      const e = this.league.entry(id);
+      return e ? this.displayName(e.userId, e.name) : id;
+    };
     return this.league
       .allPairs()
       .filter((p) => !ids || ids.has(p.a) || ids.has(p.b))
@@ -325,7 +348,14 @@ export class LeagueService {
     const p = this.store.pair(id);
     if (!p) return null;
     const own = Object.fromEntries(Object.entries(p.logs).filter(([entryId]) => this.league.entry(entryId)?.userId === viewerUserId));
-    return { ...p, logs: own };
+    // 名前は、出すときに通す (仮ID のままの人は、呼び名)
+    const names = Object.fromEntries(
+      Object.entries(p.names).map(([entryId, n]) => {
+        const e = this.league.entry(entryId);
+        return [entryId, e ? this.displayName(e.userId, n) : n];
+      }),
+    );
+    return { ...p, names, logs: own };
   }
 
   /** 対戦から外すまでの日数を変える (1〜3650)。保存されて、再起動しても残る */

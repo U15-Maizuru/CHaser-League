@@ -8,8 +8,10 @@ export interface IssuedEntry {
   serial: number;
   nickname: string;
   code: string;
-  /** 有効期限 (ms)。null なら期限なし */
+  /** 有効期限 (ms)。null なら期限なし。仮IDのあいだは、コードの期限と仮IDの期限の、早いほう (カードに出す期限) */
   expiresAt: number | null;
+  /** 仮のニックネーム (仮ID) か。カードには「仮ID」と出す */
+  provisional?: boolean;
 }
 
 export interface IssueWarning {
@@ -26,6 +28,10 @@ export interface IssueResult {
 
 /** 一括発行の指定 (台帳に書き込む IssueOptions とは別) */
 export interface BatchIssueOptions {
+  /** 仮のニックネーム (仮ID) として発行する (講習会で、先にコードを作って配るとき)。仮IDは、名前が決まるまで、どの画面にも出ず、呼び名で出る */
+  provisional?: boolean;
+  /** 仮IDの期限 (日数。発行の日から数える。コードの期限とは別)。null: 仮IDの期限なし。省略: 7 日。provisional のときだけ */
+  provisionalDays?: number | null;
   /**
    * 入れるグループの名前。同じ名前 (表記ゆれを同じとみなす) のグループがあれば、それに入れ、なければ、新しく作る (有効日数は、この発行の日数)。
    * ないときは、公開申請のグループ
@@ -65,13 +71,18 @@ export interface IssuedView {
   group: number;
   groupName: string;
   issuedAt: number;
+  /** コードの期限 (ms)。null なら期限なし */
   expiresAt: number | null;
+  /** 仮IDの期限 (ms)。仮IDのあいだだけ。コードの期限とは別で、早いほうが効く */
+  provisionalExpiresAt?: number;
   revokedAt?: number;
   status: IssuedStatus;
   /** 提出したプログラムが、サーバーに残っているか (失効させると消える) */
   hasProgram: boolean;
   /** この人だけのログインを残す長さ (グループの設定より優先)。ないときは、グループに従う */
   loginKeep?: LoginKeep;
+  /** 仮のニックネーム (仮ID) のまま。名前が決まるまで、どの画面にも出ず、呼び名で出る */
+  provisional?: boolean;
 }
 
 /** 順位表の 1 行 */
@@ -127,6 +138,7 @@ export interface CodeView {
   code: string;
   expiresAt: number | null;
   status: IssuedStatus;
+  provisional?: boolean;
 }
 
 /** 管理アプリのホームと、定期的な確認に使う、サーバーの状況 */

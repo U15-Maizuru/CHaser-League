@@ -15,6 +15,16 @@ export interface LedgerEntry {
   expiryDay: number | null;
   issuedAt: number;
   revokedAt?: number;
+  /**
+   * 仮のニックネーム (仮ID。講習会で、先にコードを作って配るときの名前)。true の間は、どの画面にも出さず、呼び名 (codename) で出す。
+   * 名前が決まったとき (管理者が付け直す・本人の申請が承認される) に外れる
+   */
+  provisional?: true;
+  /**
+   * 仮IDの期限の日 (expiryDay と同じ数え方)。仮IDのあいだだけ効き、コードの期限とは別。名前が決まると外れる。
+   * ない (または仮でない) ときは、仮IDの期限なし。ログインに効くのは、コードの期限と、これの早いほう
+   */
+  provisionalExpiryDay?: number;
   /** この人だけのログインを残す長さ (グループの設定より優先)。なければ、グループの設定に従う */
   loginKeep?: LoginKeep;
   /** この時刻 (ms) より前に作ったログインは、使えない (管理者が「ログアウトさせる」を押した時刻) */
@@ -78,6 +88,7 @@ export function checkLedgerShape(value: unknown): string | null {
   if ([...ids].some((id) => id >= (l.nextGroupId as number))) return '台帳のグループの番号が正しくありません';
   if (!ids.has(PUBLIC_APPLY_GROUP)) return '台帳に、公開申請のグループの記録がありません';
   if (l.entries.some((e) => !ids.has(e.group))) return '台帳に、グループの記録がない項目があります';
+  if (l.entries.some((e) => e.provisionalExpiryDay !== undefined && !Number.isInteger(e.provisionalExpiryDay))) return '台帳の項目の、仮IDの期限が正しくありません';
   if (l.entries.some((e) => e.loginKeep !== undefined && !isLoginKeep(e.loginKeep))) return '台帳の項目の、ログインを残す長さが正しくありません';
   return null;
 }
@@ -102,6 +113,10 @@ export interface IssueOptions {
   group: number;
   expiryDay: number | null;
   now: number;
+  /** 仮のニックネーム (仮ID) として発行する */
+  provisional?: boolean;
+  /** 仮IDの期限の日 (provisional のときだけ。null・省略は、仮IDの期限なし) */
+  provisionalExpiryDay?: number | null;
 }
 
 /** ラベルごとに、通し番号を1つずつ割り当てる (台帳を書き換える)。保存は呼び出し側 */
@@ -114,6 +129,8 @@ export function issue(ledger: Ledger, labels: string[], options: IssueOptions): 
     group: options.group,
     expiryDay: options.expiryDay,
     issuedAt: options.now,
+    ...(options.provisional ? { provisional: true as const } : {}),
+    ...(options.provisional && options.provisionalExpiryDay != null ? { provisionalExpiryDay: options.provisionalExpiryDay } : {}),
   }));
   ledger.nextSerial += labels.length;
   ledger.entries.push(...created);

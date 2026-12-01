@@ -25,6 +25,8 @@ export interface Me {
   userId: string;
   /** 管理者が招待コードの発行のときに決めたニックネーム。ランキングに出る名前になる (提出のとき名前は入力しない) */
   nickname: string;
+  /** 仮のニックネーム (仮ID) のまま。名前が決まるまで、nickname には呼び名が入る */
+  provisional: boolean;
   languages: Language[];
   entries: MyEntry[];
   /** 公開ランキング (ログインなし) での名前の設定 */

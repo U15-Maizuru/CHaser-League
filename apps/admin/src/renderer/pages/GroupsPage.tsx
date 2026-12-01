@@ -8,7 +8,7 @@ import { bridge, unwrap } from '../bridge';
 import { LOGIN_KEEP_OPTIONS, dateTime, loginKeepOfValue, loginKeepText, loginKeepValue } from '../format';
 import { useAction, useRemote } from '../hooks';
 
-const daysText = (days: number | null): string => (days === null ? '期限なし' : `${days} 日`);
+const daysText = (days: number | null): string => (days === null ? 'コードは期限なし' : `コード期限 ${days} 日`);
 
 /** 設定の要約 (1 行)。ログインの設定は、決めているときだけ出す (ふだんは、静かに) */
 function summaryOf(g: GroupView): string {
@@ -18,10 +18,10 @@ function summaryOf(g: GroupView): string {
 
 /**
  * グループ (講習会・大会などの単位) の管理: 作る・設定を直す・ログアウトさせる・消す。
- * 設定は、有効日数 (一括発行と期限の延長の既定) と、ログインを残す長さ (共用のパソコンの講習会は「ブラウザを閉じるまで」)。
+ * 設定は、コードの期限 (日数。一括発行と期限の延長の既定) と、ログインを残す長さ (共用のパソコンの講習会は「ブラウザを閉じるまで」)。
  * 行に常に見えるのは「一覧で見る」と「操作」だけ。設定を直す・ログアウトさせる・消すは、「操作」の中 (消すのは、赤)。
  * メンバー (失効したコードも含む) がいるグループは、消せない (先に、別のグループへ移す)。
- * 公開申請のグループは、固定 (設定の変更と、削除はできない。有効日数は、サーバーの設定)
+ * 公開申請のグループは、固定 (設定の変更と、削除はできない。コードの期限は、サーバーの設定)
  */
 export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => void }) {
   const { value: groups, setValue: setGroups, error, reload } = useRemote<GroupView[]>(() => bridge.groups());
@@ -39,7 +39,7 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
   const [deleting, setDeleting] = useState<GroupView | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /** サーバーの既定の有効日数 (公開申請のグループの値) */
+  /** サーバーの既定のコードの期限 (日数。公開申請のグループの値) */
   const serverDays = groups?.find((g) => g.fixed)?.validityDays ?? 30;
 
   const create = () =>
@@ -118,10 +118,10 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
           </button>
         </div>
         <details className="fold">
-          <summary>詳しい設定 (有効日数・ログイン)</summary>
+          <summary>詳しい設定 (コードの期限・ログイン)</summary>
           <div className="inline">
             <label>
-              有効日数{' '}
+              コードの期限{' '}
               <input
                 className="input input--short"
                 type="number"
@@ -131,8 +131,9 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
                 disabled={newNoExpiry}
                 placeholder={String(serverDays)}
                 onChange={(e) => setNewDays(e.target.value)}
-                aria-label="有効日数"
-              />
+                aria-label="コードの期限 (日後まで)"
+              />{' '}
+              日後まで
             </label>
             <label className="check">
               <input type="checkbox" checked={newNoExpiry} onChange={(e) => setNewNoExpiry(e.target.checked)} /> 期限なし
@@ -149,7 +150,7 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
             </label>
           </div>
           <p className="muted small">
-            有効日数を空にすると、サーバーの既定 ({serverDays} 日) になります。パソコンを共用する講習会は、「ブラウザを閉じるまで」にします。
+            コードの期限を空にすると、サーバーの既定 ({serverDays} 日) になります。パソコンを共用する講習会は、「ブラウザを閉じるまで」にします。
           </p>
         </details>
       </Card>
@@ -254,8 +255,9 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
             </label>
             <div className="inline">
               <label>
-                有効日数{' '}
-                <input className="input input--short" type="number" min={1} max={3000} value={editing.days} disabled={editing.noExpiry} onChange={(ev) => setEditing({ ...editing, days: ev.target.value })} aria-label="有効日数" />
+                コードの期限{' '}
+                <input className="input input--short" type="number" min={1} max={3000} value={editing.days} disabled={editing.noExpiry} onChange={(ev) => setEditing({ ...editing, days: ev.target.value })} aria-label="コードの期限 (日後まで)" />{' '}
+                日後まで
               </label>
               <label className="check">
                 <input type="checkbox" checked={editing.noExpiry} onChange={(ev) => setEditing({ ...editing, noExpiry: ev.target.checked })} /> 期限なし
@@ -271,7 +273,7 @@ export function GroupsPage({ onShowMembers }: { onShowMembers?: (id: number) => 
                 ))}
               </select>
             </label>
-            <p className="menu__note">有効日数は、一括発行と期限の延長の既定です。ログインの設定は、次にログインしたときから効きます (いまのログインは、そのまま)。</p>
+            <p className="menu__note">コードの期限は、一括発行と期限の延長の既定です。ログインの設定は、次にログインしたときから効きます (いまのログインは、そのまま)。</p>
           </div>
         </ConfirmDialog>
       ) : null}

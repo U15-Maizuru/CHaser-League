@@ -92,8 +92,8 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/issue',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { labels?: unknown; group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown };
-      res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { group: body.group, groupName: body.groupName, days: body.days, noExpiry: body.noExpiry }) });
+      const body = (req.body ?? {}) as { labels?: unknown; group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown; provisional?: unknown; provisionalDays?: unknown };
+      res.status(201).json({ ok: true, ...codes.issueBatch(body.labels, { group: body.group, groupName: body.groupName, days: body.days, noExpiry: body.noExpiry, provisional: body.provisional, provisionalDays: body.provisionalDays }) });
     }),
   );
 

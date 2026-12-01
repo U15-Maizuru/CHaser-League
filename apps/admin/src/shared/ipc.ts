@@ -123,9 +123,9 @@ export interface AdminBridge {
   issue(labels: string[], options?: BatchIssueOptions): Promise<Result<IssueResult>>;
   /** グループの一覧 (公開申請のグループが先頭) */
   groups(): Promise<Result<GroupView[]>>;
-  /** グループを作る。validityDays: 既定の有効日数 (null: 期限なし。省略: サーバーの既定)。一覧を返す */
+  /** グループを作る。validityDays: 既定のコードの期限 (日数。null: 期限なし。省略: サーバーの既定)。一覧を返す */
   createGroup(name: string, validityDays?: number | null, loginKeep?: LoginKeep): Promise<Result<GroupView[]>>;
-  /** グループの名前・有効日数・ログインを残す長さ (null: 決めない) を変える (公開申請のグループは、変えられない)。一覧を返す */
+  /** グループの名前・コードの期限・ログインを残す長さ (null: 決めない) を変える (公開申請のグループは、変えられない)。一覧を返す */
   updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null }): Promise<Result<GroupView[]>>;
   /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
   cutGroupSessions(id: number): Promise<Result<null>>;

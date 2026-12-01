@@ -144,6 +144,14 @@ describe('操作', () => {
       { labels: ['たろう'], noExpiry: true, groupName: '講習会' },
       { labels: ['たろう'] }, // 文字でないものは、送らない
     ]);
+    await t.handlers.issue(['A-01'], { groupName: '講習会', provisional: true }); // 仮ID
+    expect(t.calls.at(-1)!.body).toEqual({ labels: ['A-01'], groupName: '講習会', provisional: true });
+    await t.handlers.issue(['A-02'], { groupName: '講習会', provisional: true, provisionalDays: 7 }); // 仮IDの期限
+    expect(t.calls.at(-1)!.body).toEqual({ labels: ['A-02'], groupName: '講習会', provisional: true, provisionalDays: 7 });
+    await t.handlers.issue(['A-03'], { groupName: '講習会', provisional: true, provisionalDays: null }); // 期限なし
+    expect(t.calls.at(-1)!.body).toMatchObject({ provisionalDays: null });
+    await t.handlers.issue(['はと'], { groupName: '講習会', provisionalDays: 7 }); // 仮IDでなければ、送らない
+    expect(t.calls.at(-1)!.body).toEqual({ labels: ['はと'], groupName: '講習会' });
     const ng = await t.handlers.issue(['うざい']);
     expect(ng).toMatchObject({ ok: false, status: 400, error: expect.stringContaining('1 人目「うざい」') });
   });

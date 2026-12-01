@@ -51,7 +51,7 @@ export class ParticipantAdmin {
           codename: p.codename,
           showNickname: p.showNickname,
           hidden: p.hidden,
-          publicName: profiles.publicNameOf(e.userId, e.name),
+          publicName: this.service.publicNameOf(e.userId, e.name),
           excluded: p.excluded === true,
           rating: Math.round(e.rating),
           games: e.games,

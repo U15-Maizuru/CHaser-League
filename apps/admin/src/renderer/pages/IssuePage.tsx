@@ -5,18 +5,19 @@ import { bridge, errorText, unwrap } from '../bridge';
 import { InviteCards } from '../components/InviteCards';
 import { expiryText } from '../format';
 import { useConfirm } from '../components/ConfirmProvider';
-
-/** 1行1人のニックネームを、空行を除いて並べる */
-export function parseLabels(text: string): string[] {
-  return text
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
+import { parseLabels, tempLabels } from './issueLogic';
 
 export function IssuePage({ serverUrl }: { serverUrl: string }) {
   const confirm = useConfirm();
   const [text, setText] = useState('');
+  // 作り方: 名前を貼る / 仮IDで作る (講習会で、先にコードを作って配る。名前は、あとで決まる)
+  const [mode, setMode] = useState<'names' | 'temp'>('names');
+  const [prefix, setPrefix] = useState('');
+  const [count, setCount] = useState('30');
+  const [start, setStart] = useState('1');
+  // 仮IDの期限 (コードの期限とは別。仮IDのあいだだけ)
+  const [tempDays, setTempDays] = useState('7');
+  const [tempNoExpiry, setTempNoExpiry] = useState(false);
   const [days, setDays] = useState('30');
   const [noExpiry, setNoExpiry] = useState(false);
   // グループ: 既存の ID (文字列)・'__new' (新しい名前で作る)・'' (まだ選んでいない)。発行には、グループが要る
@@ -31,7 +32,8 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
   const [showCards, setShowCards] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const labels = parseLabels(text);
+  const labels = mode === 'temp' ? tempLabels(prefix.trim(), Number(count), Number(start)) : parseLabels(text);
+  const isTemp = mode === 'temp';
 
   const loadGroups = async () => {
     try {
@@ -43,11 +45,11 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
   };
   useEffect(() => void loadGroups(), []);
 
-  /** サーバーの既定の有効日数 (公開申請のグループの値) */
+  /** サーバーの既定のコードの期限 (日数。公開申請のグループの値) */
   const serverDays = groups?.find((g) => g.fixed)?.validityDays ?? 30;
   const selectable = (groups ?? []).filter((g) => !g.fixed);
 
-  /** グループを選ぶと、有効日数・期限なしが、そのグループの既定になる (この発行だけ、あとから変えてもよい) */
+  /** グループを選ぶと、コードの期限・期限なしが、そのグループの既定になる (この発行だけ、あとから変えてもよい) */
   const choose = (value: string, list: GroupView[] | null = groups) => {
     setGroupChoice(value);
     const g = list?.find((x) => String(x.id) === value);
@@ -72,12 +74,16 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
     e.preventDefault();
     if (labels.length === 0 || !groupReady) return;
     const groupLabel = groupChoice === '__new' ? `新しいグループ「${newGroupName.trim()}」` : `グループ「${selectedGroup?.name ?? ''}」`;
-    if (!(await confirm({ title: `${labels.length} 人ぶんの招待コードを発行しますか？`, message: `${groupLabel}に発行します。ニックネームは、その場でサーバーに登録されます。`, confirmLabel: '発行する' }))) return;
+    if (!(await confirm({ title: `${labels.length} 人ぶんの招待コードを発行しますか？`, message: isTemp ? `${groupLabel}に、仮ID (${labels[0]} 〜 ${labels[labels.length - 1]}) で発行します。仮IDは、名前が決まるまで、どの画面にも出ず、呼び名で出ます。仮IDの期限は、${tempNoExpiry ? 'なし' : `${tempDays} 日後まで`}です。` : `${groupLabel}に発行します。ニックネームは、その場でサーバーに登録されます。`, confirmLabel: '発行する' }))) return;
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       const options: BatchIssueOptions = noExpiry ? { noExpiry: true } : { days: Number(days) };
+      if (isTemp) {
+        options.provisional = true;
+        options.provisionalDays = tempNoExpiry ? null : Number(tempDays);
+      }
       if (groupChoice === '__new') options.groupName = newGroupName.trim();
       else options.group = Number(groupChoice);
       setResult(await unwrap(bridge.issue(labels, options)));
@@ -149,25 +155,71 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
             ) : null}
           </div>
           {nameClash ? <p className="notice notice--warn">同じ名前のグループが、もうあります。上の一覧から選んでください。</p> : null}
-          <label className="field">
-            <span>ニックネーム (1行1人)</span>
-            <textarea className="input textarea" rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'はやぶさ\nつばめ\nひばり'} spellCheck={false} />
-            <span className="muted small">{labels.length} 人</span>
-          </label>
+          <div className="seg" role="radiogroup" aria-label="作り方">
+            <button type="button" role="radio" aria-checked={!isTemp} className={!isTemp ? 'seg__item seg__item--on' : 'seg__item'} onClick={() => setMode('names')}>
+              名前を貼る
+            </button>
+            <button type="button" role="radio" aria-checked={isTemp} className={isTemp ? 'seg__item seg__item--on' : 'seg__item'} onClick={() => setMode('temp')}>
+              仮IDで作る (講習会)
+            </button>
+          </div>
+          {isTemp ? (
+            <>
+              <div className="row">
+                <label className="field">
+                  <span>頭文字</span>
+                  <input className="input" maxLength={8} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="例: A-" />
+                </label>
+                <label className="field field--short">
+                  <span>人数</span>
+                  <input className="input" type="number" min={1} max={500} value={count} onChange={(e) => setCount(e.target.value)} />
+                </label>
+                <label className="field field--short">
+                  <span>最初の番号</span>
+                  <input className="input" type="number" min={0} value={start} onChange={(e) => setStart(e.target.value)} />
+                </label>
+              </div>
+              <p className="muted small">
+                {labels.length > 0 ? `${labels[0]} 〜 ${labels[labels.length - 1]} (${labels.length} 人)` : '人数と番号を入れてください'}。仮IDは、カードに「仮ID」と印刷されます。名前が決まるまで、ランキングや対戦の記録には出ず、呼び名で出ます。
+              </p>
+            </>
+          ) : (
+            <label className="field">
+              <span>ニックネーム (1行1人)</span>
+              <textarea className="input textarea" rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'はやぶさ\nつばめ\nひばり'} spellCheck={false} />
+              <span className="muted small">{labels.length} 人</span>
+            </label>
+          )}
           <div className="row">
             <label className="field field--short">
-              <span>有効日数</span>
+              <span>コードの期限 (日後まで)</span>
               <input className="input" type="number" min={1} max={3000} value={days} disabled={noExpiry} onChange={(e) => setDays(e.target.value)} />
             </label>
             <label className="check">
               <input type="checkbox" checked={noExpiry} onChange={(e) => setNoExpiry(e.target.checked)} /> 期限なし
             </label>
           </div>
+          {isTemp ? (
+            <>
+              <div className="row">
+                <label className="field field--short">
+                  <span>仮IDの期限 (日後まで)</span>
+                  <input className="input" type="number" min={1} max={3000} value={tempDays} disabled={tempNoExpiry} onChange={(e) => setTempDays(e.target.value)} />
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={tempNoExpiry} onChange={(e) => setTempNoExpiry(e.target.checked)} /> 期限なし
+                </label>
+              </div>
+              <p className="muted small">
+                仮IDの期限は、名前が決まるまでの期限です (コードの期限とは別で、早いほうが効きます)。過ぎると、名前が決まっていない人は、ログインできなくなります (記録は残ります)。「参加者」で期限を延ばすと、また使えます。名前が決まると、仮IDの期限はなくなります。
+              </p>
+            </>
+          ) : null}
           <p className="muted small">
             {groupChoice === '__new'
-              ? '新しいグループの既定の有効日数は、ここで決めた日数 (期限なし) になります。'
+              ? '新しいグループの既定のコードの期限は、ここで決めた日数 (期限なし) になります。'
               : selectedGroup
-                ? `有効日数の既定は、このグループの値です (${selectedGroup.validityDays === null ? '期限なし' : `${selectedGroup.validityDays} 日`})。変えると、この発行だけに効きます。`
+                ? `コードの期限の既定は、このグループの値です (${selectedGroup.validityDays === null ? '期限なし' : `${selectedGroup.validityDays} 日`})。変えると、この発行だけに効きます。`
                 : ''}
           </p>
           {error ? (
@@ -228,9 +280,9 @@ export function IssuePage({ serverUrl }: { serverUrl: string }) {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>ニックネーム</th>
+                    <th>{isTemp ? '仮ID' : 'ニックネーム'}</th>
                     <th>招待コード</th>
-                    <th>有効期限</th>
+                    <th>{isTemp ? '期限' : '有効期限'}</th>
                   </tr>
                 </thead>
                 <tbody>

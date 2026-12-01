@@ -31,6 +31,8 @@ export const MAX_BATCH = 500;
 export const GROUP_NAME_MAX = 20;
 /** 有効日数の上限 */
 export const CODE_DAYS_MAX = 3000;
+/** 仮IDの期限の既定の日数 (講習会の翌週までに、名前を決めてもらう) */
+export const PROVISIONAL_DAYS_DEFAULT = 7;
 /** 選んだコードへの、まとめての操作の上限 */
 export const MAX_SELECT = 5000;
 
@@ -59,7 +61,17 @@ export class CodeAdmin {
    * どちらか一方。どちらもなければ、公開申請のグループ。
    * days: 有効日数。省略すると、入れるグループの既定 (新しいグループ・公開申請のグループは、サーバーの既定 LEAGUE_CODE_DAYS)。noExpiry: 期限なし
    */
-  issueBatch(rawLabels: unknown, options: { group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown } = {}): IssueResult {
+  issueBatch(rawLabels: unknown, options: { group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown; provisional?: unknown; provisionalDays?: unknown } = {}): IssueResult {
+    if (options.provisional !== undefined && typeof options.provisional !== 'boolean') throw new UserError('仮IDにするかどうかの指定が正しくありません');
+    const provisional = options.provisional === true;
+    // 仮IDの期限 (日数。null: なし。省略: 既定の 7 日)。仮IDでないときは、指定できない
+    let provisionalDays: number | null = PROVISIONAL_DAYS_DEFAULT;
+    if (options.provisionalDays !== undefined) {
+      if (!provisional) throw new UserError('仮IDの期限は、仮IDで発行するときだけ指定できます');
+      const d = options.provisionalDays;
+      if (d !== null && (typeof d !== 'number' || !Number.isInteger(d) || d < 1 || d > CODE_DAYS_MAX)) throw new UserError(`仮IDの期限は 1〜${CODE_DAYS_MAX} の整数 (日数) にするか、期限なしにしてください`);
+      provisionalDays = d;
+    }
     if (!Array.isArray(rawLabels) || rawLabels.length === 0) throw new UserError('ニックネームの一覧を指定してください');
     if (rawLabels.length > MAX_BATCH) throw new UserError(`一度に発行できるのは ${MAX_BATCH} 人までです`);
 
@@ -104,11 +116,12 @@ export class CodeAdmin {
 
     const now = this.now();
     const expiryDay = days === null ? null : expiryDayOf(now) + days - 1;
+    const provisionalExpiryDay = provisional && provisionalDays !== null ? expiryDayOf(now) + provisionalDays - 1 : null;
     // 新しいグループは、この発行の有効日数を、グループの既定にして、発行と同じ保存で作る
-    const created = this.ledger.allocate(labels, group === undefined ? { newGroup: { name: groupName!, validityDays: days }, expiryDay, now } : { group, expiryDay, now });
+    const created = this.ledger.allocate(labels, group === undefined ? { newGroup: { name: groupName!, validityDays: days }, expiryDay, now, provisional, provisionalExpiryDay } : { group, expiryDay, now, provisional, provisionalExpiryDay });
     console.log(`[league] 管理 API で、招待コードを ${created.length} 件発行しました (グループ「${groupName ?? PUBLIC_APPLY_GROUP_NAME}」)`);
     return {
-      entries: created.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e) })),
+      entries: created.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.effectiveExpiresAt(e), ...(e.provisional ? { provisional: true } : {}) })),
       warnings,
     };
   }
@@ -168,7 +181,7 @@ export class CodeAdmin {
     }
     const changed = [...buckets].flatMap(([expiryDay, list]) => this.ledger.extend(list, expiryDay));
     console.log(`[league] 管理 API で、コード ${changed.length} 件の期限を延ばしました`);
-    return { entries: changed.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e) })) };
+    return { entries: changed.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.effectiveExpiresAt(e), ...(e.provisional ? { provisional: true } : {}) })) };
   }
 
   /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */
@@ -182,7 +195,7 @@ export class CodeAdmin {
     const n = typeof serial === 'string' && /^\d{1,9}$/.test(serial) ? Number(serial) : serial;
     const e = typeof n === 'number' && Number.isInteger(n) ? this.ledger.entry(n) : undefined;
     if (!e) throw new UserError('発行したコードではありません', 404);
-    return { serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.expiresAt(e), status: this.ledger.status(e) };
+    return { serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.effectiveExpiresAt(e), status: this.ledger.status(e), ...(e.provisional ? { provisional: true } : {}) };
   }
 
   /** グループの一覧 (公開申請のグループが先頭) */

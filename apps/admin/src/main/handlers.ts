@@ -132,6 +132,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         const o = options ?? {};
         return await client().issue(labels, {
           ...(o.noExpiry ? { noExpiry: true } : {}),
+          ...(o.provisional === true ? { provisional: true } : {}),
+          ...(o.provisional === true && (typeof o.provisionalDays === 'number' || o.provisionalDays === null) ? { provisionalDays: o.provisionalDays } : {}),
           ...(typeof o.days === 'number' ? { days: o.days } : {}),
           ...(typeof o.group === 'number' ? { group: o.group } : {}),
           ...(typeof o.groupName === 'string' ? { groupName: o.groupName } : {}),

@@ -108,6 +108,8 @@ export class AdminClient {
       ...(options.group !== undefined ? { group: options.group } : {}),
       ...(options.days !== undefined ? { days: options.days } : {}),
       ...(options.noExpiry ? { noExpiry: true } : {}),
+      ...(options.provisional ? { provisional: true } : {}),
+      ...(options.provisional && options.provisionalDays !== undefined ? { provisionalDays: options.provisionalDays } : {}),
     };
     const r = await this.call<IssueResult>('POST', '/issue', body);
     return { entries: r.entries, warnings: r.warnings };

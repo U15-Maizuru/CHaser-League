@@ -295,6 +295,11 @@
 }
 
 /* 管理者のお知らせ (画面の上に出す) */
+.login-badge__sub {
+  color: var(--c-muted, inherit);
+  opacity: 0.8;
+}
+
 .login-badge {
   margin: 0;
   padding: var(--sp-1) var(--sp-3);

@@ -6,6 +6,8 @@ export interface InviteCardData {
   nickname: string;
   code: string;
   expiresAt: number | null;
+  /** 仮のニックネーム (仮ID)。カードに「仮ID」と出す */
+  provisional?: boolean;
 }
 
 /**
@@ -17,6 +19,7 @@ export function InviteCards({ cards, serverUrl }: { cards: readonly InviteCardDa
     <div className="print-area cards">
       {cards.map((e) => (
         <article key={e.serial} className="ticket">
+          {e.provisional ? <p className="ticket__label">仮ID</p> : null}
           <h3>{e.nickname}</h3>
           <p className="ticket__label">招待コード</p>
           <p className="code">{e.code}</p>

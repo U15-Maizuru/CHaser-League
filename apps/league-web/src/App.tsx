@@ -145,6 +145,7 @@ export function App() {
           // ログインしていることを、どの画面でも見えるようにする (共用のパソコンで、前の人のままにしないため)
           <p className="login-badge" role="status">
             <span aria-hidden="true">👤</span> {tf('{name} でログイン中', { name: me.nickname })}
+            {me.provisional ? <span className="login-badge__sub"> {t('(ニックネームは、まだ決まっていません)')}</span> : null}
           </p>
         ) : null}
         {error ? (

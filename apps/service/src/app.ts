@@ -13,6 +13,7 @@ import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
+import { serialOfUserId } from '@league/invite';
 import type { Server } from 'socket.io';
 import { attachGameServer, listen, type Catalog, type GameServer } from '@blockly-chaser/server';
 import { AgentState } from './agent-state.js';
@@ -68,6 +69,11 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   const store = new FileStore(config.dataDir);
   const service = new LeagueService(store, config, now);
   const ledger = new ServerLedger(store, config.inviteSecret, now);
+  // 仮のニックネーム (仮ID) のままの人は、画面に仮IDを出さず、呼び名で出す
+  service.useProvisional((userId) => {
+    const serial = serialOfUserId(userId);
+    return serial !== null && ledger.isProvisional(serial);
+  });
   const signer = new SessionSigner(config.inviteSecret);
   const nicknames = new NicknameRules(ledger, store);
   const apply = new ApplyService(store, ledger, nicknames, config, now);

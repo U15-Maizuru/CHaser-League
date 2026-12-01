@@ -97,6 +97,8 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   const me = (res: Response): Session => res.locals.session as Session;
   /** この人のニックネーム (台帳のラベル)。ログインできた人には、必ずある */
   const nicknameOf = (s: Session): string => ledger.labelOf(s.serial) ?? s.userId;
+  /** 画面に出す、この人の名前 (仮ID のままなら、呼び名) */
+  const shownNameOf = (s: Session): string => service.displayName(s.userId, nicknameOf(s));
 
   router.post(
     '/login',
@@ -111,7 +113,9 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
         const msg =
           r.reason === 'expired'
             ? '招待コードの期限が切れています'
-            : r.reason === 'revoked'
+            : r.reason === 'temp-expired'
+              ? '仮のIDの期限が過ぎています。ニックネームを決めるために、管理者に伝えてください'
+              : r.reason === 'revoked'
               ? 'この招待コードは使えなくなりました'
               : '招待コードが違います。入力を確かめてください。それでもだめなときは、管理者に伝えてください (サーバー側の都合で、コードが使えなくなっていることもあります)';
         throw new UserError(msg, 401);
@@ -143,7 +147,9 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     res.json({
       ok: true,
       userId: s.userId,
-      nickname: nicknameOf(s),
+      nickname: shownNameOf(s),
+      // 仮のニックネーム (仮ID) のまま。名前が決まるまで、ニックネームの代わりに呼び名が出る
+      provisional: ledger.isProvisional(s.serial),
       languages: config.languages,
       entries: service.entriesOf(s.userId),
       profile: service.profiles.profileOf(s.userId),
@@ -167,7 +173,7 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   router.get('/me/entries/:id/source', auth, (req, res) => {
     const sub = service.sourceOf(me(res).userId, String(req.params.id));
     if (!sub) return void res.status(404).json({ ok: false });
-    res.json({ ok: true, entryId: sub.entryId, name: sub.name, language: sub.language, source: sub.source, createdAt: sub.createdAt });
+    res.json({ ok: true, entryId: sub.entryId, name: service.displayName(me(res).userId, sub.name), language: sub.language, source: sub.source, createdAt: sub.createdAt });
   });
 
   router.post(
