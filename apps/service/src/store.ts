@@ -6,6 +6,9 @@
 //   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
 //   applications/<id>.json 公開申請 (ニックネーム案と、承認の状態)。受付キーそのものは持たず、ハッシュだけ
 //   profiles.json          参加者ごとの設定 (公開用の呼び名・ニックネームを公開で出してよいか・管理者の非表示と除外)
+//   devices.json           管理に使うスマホの台帳 (登録した端末。秘密のハッシュだけ)・通知の宛先
+//   vapid.json             通知 (Web Push) の鍵。なければ最初に作る
+//   mobile-audit.jsonl     スマホからの管理操作の記録
 //   settings.json          管理アプリで決めた、実行中に切り替える設定 (ランキングの公開・申請の受付の期限など)
 //
 // 書き込みは、一時ファイルに書いてから置き換える (途中で止まっても、壊れたファイルが残らない)。
@@ -100,6 +103,30 @@ export interface Notice {
   /** 表示の期限 (ms)。null は、消すまで */
   until: number | null;
 }
+
+/** スマホの端末の台帳。secretHash は、クッキーに入れる秘密の HMAC (秘密そのものは持たない) */
+export interface DeviceRecord {
+  id: string;
+  name: string;
+  secretHash: string;
+  createdAt: number;
+  lastSeenAt: number;
+  /** 通知 (Web Push) の宛先 */
+  push?: { endpoint: string; keys: { p256dh: string; auth: string } };
+}
+
+export interface StoredDevices {
+  version: 1;
+  devices: DeviceRecord[];
+}
+
+export interface VapidKeys {
+  publicKey: string;
+  privateKey: string;
+}
+
+const AUDIT_MAX_BYTES = 256 * 1024;
+const AUDIT_KEEP_LINES = 500;
 
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -282,6 +309,45 @@ export class FileStore {
 
   saveProfiles(profiles: Record<string, Profile>): void {
     this.write(path.join(this.dir, 'profiles.json'), profiles);
+  }
+
+  /** スマホ (管理) の端末の台帳 */
+  loadDevices(): StoredDevices {
+    return this.read<StoredDevices>(path.join(this.dir, 'devices.json')) ?? { version: 1, devices: [] };
+  }
+
+  saveDevices(d: StoredDevices): void {
+    this.write(path.join(this.dir, 'devices.json'), d);
+  }
+
+  /** 通知 (Web Push) の VAPID 鍵。なければ null (最初に必要になったときに作る) */
+  loadVapid(): VapidKeys | null {
+    return this.read<VapidKeys>(path.join(this.dir, 'vapid.json'));
+  }
+
+  saveVapid(k: VapidKeys): void {
+    this.write(path.join(this.dir, 'vapid.json'), k);
+  }
+
+  /** スマホからの操作の記録 (1 行 1 件の JSON)。大きくなりすぎたら、新しい側だけ残す */
+  appendAudit(line: string): void {
+    const file = path.join(this.dir, 'mobile-audit.jsonl');
+    fs.appendFileSync(file, `${line}\n`, 'utf8');
+    if (fs.statSync(file).size > AUDIT_MAX_BYTES) {
+      const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+      fs.writeFileSync(file, `${lines.slice(-AUDIT_KEEP_LINES).join('\n')}\n`, 'utf8');
+    }
+  }
+
+  /** 新しい順の最近の記録 (JSON の文字列) */
+  recentAudit(limit: number): string[] {
+    try {
+      const lines = fs.readFileSync(path.join(this.dir, 'mobile-audit.jsonl'), 'utf8').split('\n').filter(Boolean);
+      return lines.slice(-limit).reverse();
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw e;
+    }
   }
 
   /** 招待コードの台帳 (なければ、通し番号がランダムな位置から始まる空の台帳) */

@@ -4,21 +4,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Router } from 'express';
-import type { AdminStatus, LeagueSettings } from '@league/invite';
+import { buildLeagueSettings, buildStatus } from './admin-views.js';
 import type { AgentState } from './agent-state.js';
 import type { ApplyService } from './apply.js';
 import { createBackup, parseBackup, restoreBackup, summarize } from './backup.js';
 import type { CodeAdmin } from './codes.js';
+import { MAX_DEVICES, type DeviceRegistry } from './devices.js';
 import { ACTIVE_DAYS_MAX, type LeagueService } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
 import type { ParticipantAdmin } from './participants.js';
-import { TimedSwitch, type TimedState } from './runtime-settings.js';
+import { TimedSwitch } from './runtime-settings.js';
 import { UserError } from './errors.js';
 
-/** 時間を決めて有効にしているものの期限 (ms)。環境変数で常時、または有効でなければ null */
-function expiry(state: TimedState): number | null {
-  return state.active && !state.always ? state.until : null;
-}
 import type { ServerLedger } from './server-ledger.js';
 
 export interface AdminRouteDeps {
@@ -27,6 +24,8 @@ export interface AdminRouteDeps {
   service: LeagueService;
   ledger: ServerLedger;
   participants: ParticipantAdmin;
+  /** 管理に使うスマホの登録 */
+  devices: DeviceRegistry;
   token: string;
   /** 保守プログラムからの報告 (メモリ) */
   agent: AgentState;
@@ -85,22 +84,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
 
   // 管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う
   router.get('/status', (_req, res) => {
-    const st = service.status();
-    const status: AdminStatus = {
-      now: st.now,
-      diskBytes: st.diskBytes,
-      pendingCount: apply.pendingCount(),
-      issuedCount: codes.issuedCount(),
-      applyOpen: apply.open,
-      runner: { lastSeenAt: st.runner?.at ?? null, runnerId: st.runner?.runnerId ?? null, busy: st.inFlight !== null },
-      agent: { lastSeenAt: deps.agent.lastSeenAt(), agentId: deps.agent.agentId() },
-      load: st.load,
-      languages: st.languages,
-      paused: st.paused,
-      empty: codes.issuedCount() === 0 && apply.list('all').length === 0 && service.league.allEntries().every((e) => e.fixed),
-      expires: { publicRanking: expiry(service.publicRanking.state()), apply: expiry(apply.openState()) },
-    };
-    res.json({ ok: true, ...status });
+    res.json({ ok: true, ...buildStatus({ service, apply, codes, agent: deps.agent }) });
   });
 
   // 一括発行 (講習会で配る、など)。ニックネームは、その場でサーバーの台帳に登録される。応答に、コードが入る
@@ -114,15 +98,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
   );
 
   // リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・公開申請の受付)。変えた値は保存されて、再起動しても残る
-  const leagueSettings = (): LeagueSettings => ({
-    activeWithinDays: service.league.config.activeWithinDays,
-    defaultActiveWithinDays: service.defaultActiveWithinDays,
-    paused: service.operations.isPaused(),
-    notice: service.operations.noticeNow(),
-    anchors: service.anchorsState(),
-    publicRanking: service.publicRanking.state(),
-    apply: apply.openState(),
-  });
+  const leagueSettings = () => buildLeagueSettings(service, apply);
   router.get('/settings', (_req, res) => {
     res.json({ ok: true, ...leagueSettings() });
   });
@@ -345,6 +321,31 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     handle((req, res) => {
       const body = (req.body ?? {}) as { reason?: unknown };
       res.json({ ok: true, application: apply.reject(req.params.id, body.reason) });
+    }),
+  );
+
+  // ---- 管理に使うスマホの登録 (PC の管理アプリから)
+  // ペアリングのコードを出す (1 回きり・10 分)。スマホは、これと引き換えに、自分だけの資格を受け取る
+  router.post(
+    '/devices/pair-code',
+    requireJson,
+    handle((_req, res) => {
+      res.status(201).json({ ok: true, ...deps.devices.createPairCode() });
+    }),
+  );
+
+  // 登録したスマホの一覧と、最近の操作の記録
+  router.get('/devices', (_req, res) => {
+    res.json({ ok: true, devices: deps.devices.list(), audit: deps.devices.recent(50), max: MAX_DEVICES });
+  });
+
+  // スマホの登録を解除する (そのスマホの資格は、すぐに使えなくなる)
+  router.post(
+    '/devices/:id/delete',
+    requireJson,
+    handle((req, res) => {
+      if (!deps.devices.remove(String(req.params.id))) throw new UserError('そのスマホは登録されていません', 404);
+      res.json({ ok: true, devices: deps.devices.list() });
     }),
   );
 

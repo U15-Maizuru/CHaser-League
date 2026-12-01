@@ -41,6 +41,8 @@ pnpm --filter @league/service test        # 統合テスト (実行プログラ�
 | `LEAGUE_LANGUAGES` | | 提出を受け付ける言語 (`javascript`, `python`)。既定は `javascript` |
 | `LEAGUE_ANCHORS` | | `off` で、組み込みの AI (基準 Bot、[anchors.md](anchors.md)) を使わない。既定は使う (5 体が対戦相手になる。Python で動くので、実行プログラムに Python のイメージが要る) |
 | `LEAGUE_WEB_DIST` | | リーグの画面のビルドの場所。既定は `apps/league-web/dist` |
+| `MANAGE_WEB_DIST` | | スマホの管理画面 ([mobile.md](mobile.md)) のビルドの場所。既定は `apps/manage-web/dist` |
+| `LEAGUE_PUSH_SUBJECT` | | スマホへの通知の配信元に渡す連絡先 (URL か `mailto:`)。既定は `https://example.com` (個人や組織を特定しない) |
 | `PORT` | | 既定 3000 |
 | `NODE_ENV=production` | | クッキーを https だけで送る |
 | `COMMON_KEY`・`WEB_DIST` など | | Blockly CHaser の設定 (`apps/server/src/config.ts`)。`COMMON_KEY` は既定値が公開リポジトリにあるので、本番では必ず設定する |
@@ -75,6 +77,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | パス | 画面 | ビルドの場所 |
 |---|---|---|
 | `/` `/learn` `/create` … | Blockly CHaser の画面 (学ぶ・作る・戦う・マップ・設定) | `apps/web/dist` (Blockly CHaser のサーバーの部品が配信。`WEB_DIST` で変えられる) |
+| `/manage/` | スマホの管理画面 ([mobile.md](mobile.md)。`LEAGUE_ADMIN_TOKEN` があるときだけ) | `apps/manage-web/dist` (`MANAGE_WEB_DIST` で変えられる) |
 | `/league/` | リーグの画面 (ログイン・マイページ・ランキング・対戦の記録) | `apps/league-web/dist` (`LEAGUE_WEB_DIST` で変えられる) |
 | `/league/apply` | 招待コードの申請 (公開申請を受け付けているときだけ、ログインの画面に入口が出る)。受付キーで状態を見て、承認されたら、そのコードではじめられる | 同じ |
 
@@ -149,6 +152,28 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `GET /api/admin/applications?state=` | 公開申請の一覧 (`pending` / `approved` / `rejected`。省くと全部)。受付キーは入らない |
 | `POST /api/admin/applications/:id/approve` `{nickname?}` | 承認する (公開申請のグループに発行する)。`nickname` で直して承認もできる。承認・却下済みなら 409 |
 | `POST /api/admin/applications/:id/reject` `{reason?}` | 却下する。理由は申請した人に見える |
+| `POST /api/admin/devices/pair-code` | スマホの登録コードを出す (1 回きり・10 分。登録は 5 台まで) |
+| `GET /api/admin/devices` | 登録したスマホの一覧 (`devices`)・スマホからの最近の操作 (`audit`、新しい順 50 件)・台数の上限 (`max`) |
+| `POST /api/admin/devices/:id/delete` | スマホの登録を解除する (すぐ使えなくなる) |
+
+### API (スマホの管理画面から)
+登録したスマホのクッキー (`league_mobile`。[mobile.md](mobile.md))。**ここにある操作だけ**ができる。管理の合言葉は通らず、`/api/admin/*` はスマホの資格では通らない。書き換えは JSON だけ。
+| 操作 | 内容 |
+|---|---|
+| `POST /api/mobile/pair` `{code, name?}` | 登録コードと引き換えに、このスマホの資格を受け取る (クッキーを設定)。IP ごとに 15 分 10 回まで。ログイン不要 |
+| `GET /api/mobile/me` | 登録の確認 (端末の名前・通知の設定・通知の公開鍵)。クッキーの期限を延ばす |
+| `POST /api/mobile/logout` | このスマホの登録を解除する |
+| `GET /api/mobile/status` | 状況 (`status`: 管理 API の `/status` と同じ) とお知らせ (`notice`) |
+| `POST /api/mobile/pause` `{paused}` | 試合の一時停止・再開 |
+| `POST /api/mobile/notice` `{text, hours?}` | お知らせを出す (空で消す) |
+| `GET /api/mobile/applications?state=` | 公開申請の一覧 |
+| `POST /api/mobile/applications/:id/approve` ・ `.../reject` `{reason?}` | 承認・却下 |
+| `GET /api/mobile/participants` | 参加者の一覧 |
+| `POST /api/mobile/participants/:userId/excluded` `{excluded}` | 対戦とランキングから外す・戻す |
+| `GET /api/mobile/ranking` | 順位表 |
+| `POST /api/mobile/push/subscribe` `{subscription}` ・ `.../unsubscribe` ・ `.../test` | 通知の宛先の登録・解除・試しの通知 |
+
+書き換えは、`mobile-audit.jsonl` に記録される (どの端末が何をしたか。個人の情報は入らない)。
 
 ### API (実行プログラムから)
 `Authorization: Bearer <LEAGUE_RUNNER_TOKEN>`。約束は `packages/runner-protocol`。

@@ -77,6 +77,7 @@ Build Filters の案【未確認。パスの書き方・包含と除外の併用
 
 - Included Paths: `apps/service/**`, `apps/server/**`, `apps/web/**`, `apps/league-web/**`, `packages/**`, `data/**`, `scripts/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`
 - Ignored Paths: `docs/**`, `apps/desktop/**`, `apps/runner/**`, `e2e/**`
+  (スマホの管理画面 `apps/manage-web/**` はサービスが配るので、除かない。管理アプリ・常設 PC 用アプリの `apps/admin/**`・`apps/station/**`・`apps/watcher/**` は、サービスのビルドに入らないので、除いてよい【未確認】)
 
 サービスが依存するパッケージ（`packages/driver`・`referee`・`league`・`invite`・`runner-protocol`）は、実行プログラムとも共有しているので、
 `packages/**` は含めたままにする。

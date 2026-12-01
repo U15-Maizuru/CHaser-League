@@ -4,7 +4,9 @@
 //   /api/league/*  画面から使う。ログイン (招待コード) のあとは、署名つきクッキーのセッション   routes-league.ts
 //   /api/runner/*  試合の実行プログラムから使う。合言葉 (Authorization: Bearer ...) が要る     routes-runner.ts
 //   /api/admin/*   管理者の CLI から使う (招待コードの発行・失効・一覧、公開申請の承認)。別の合言葉が要る  routes-admin.ts
-//   /league/*      リーグの画面 (apps/league-web のビルド)。そのほかは Blockly CHaser
+//   /api/mobile/*  スマホの管理画面から使う。PC の管理アプリで登録したスマホのクッキー (許可リストの操作だけ)  routes-mobile.ts
+//   /manage/*      スマホの管理画面 (apps/manage-web のビルド)
+//   そのほかは Blockly CHaser
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -14,10 +16,14 @@ import helmet from 'helmet';
 import type { Server } from 'socket.io';
 import { attachGameServer, listen, type Catalog, type GameServer } from '@blockly-chaser/server';
 import { AgentState } from './agent-state.js';
+import { buildStatus } from './admin-views.js';
 import { ApplyService } from './apply.js';
 import { CodeAdmin } from './codes.js';
 import type { ServiceConfig } from './config.js';
 import { LeagueService } from './core.js';
+import { DeviceRegistry } from './devices.js';
+import { MobileNotifier, createWebPushSender, type PushSender } from './push.js';
+import { mobileRouter } from './routes-mobile.js';
 import { adminRouter } from './routes-admin.js';
 import { NicknameRules } from './nicknames.js';
 import { ParticipantAdmin } from './participants.js';
@@ -34,6 +40,8 @@ export interface RunningService {
   service: LeagueService;
   ledger: ServerLedger;
   apply: ApplyService;
+  /** スマホへの通知の判定 (管理 API を開いていないときは null) */
+  notifier: MobileNotifier | null;
   port: number;
   close(): Promise<void>;
 }
@@ -45,6 +53,10 @@ export interface StartOptions {
   catalog?: Catalog;
   loginLimit?: number;
   applyLimit?: number;
+  /** テスト用: スマホ登録の試行の上限 */
+  pairLimit?: number;
+  /** テスト用: 通知の送り先 (省略時は web-push で送る) */
+  push?: PushSender;
   /** 管理 API で復元したあとに呼ぶ (index.ts が、同じプロセスでサービスを作り直して、ファイルを読み直す) */
   onRestored?: () => void;
 }
@@ -70,9 +82,17 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.get('/healthz', (_req, res) => void res.json({ ok: true }));
   app.use('/api/league', leagueRouter({ service, ledger, apply, signer, config, now, loginLimit: options.loginLimit ?? 10, applyLimit: options.applyLimit ?? 5 }));
   if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
+  let notifier: MobileNotifier | null = null;
   if (config.adminToken) {
     const codes = new CodeAdmin(ledger, nicknames, service, config, now);
     const participants = new ParticipantAdmin(service, ledger, nicknames, store);
+    const agent = new AgentState(now);
+    const devices = new DeviceRegistry(store, config.inviteSecret, now);
+    const sender = options.push ?? createWebPushSender(store, config.pushSubject);
+    const status = () => buildStatus({ service, apply, codes, agent });
+    notifier = new MobileNotifier({ devices, sender, apply, now, status });
+    // スマホの管理画面 (登録したスマホだけ。管理の合言葉は使わない)
+    app.use('/api/mobile', mobileRouter({ devices, apply, service, participants, status, sender, notifier, secureCookies: config.secureCookies, pairLimit: options.pairLimit ?? 10 }));
     app.use(
       '/api/admin',
       adminRouter({
@@ -81,8 +101,9 @@ export async function startService(config: ServiceConfig, options: StartOptions 
         service,
         ledger,
         participants,
+        devices,
         token: config.adminToken,
-        agent: new AgentState(now),
+        agent,
         dataDir: config.dataDir,
         now,
         ...(options.onRestored ? { onRestored: options.onRestored } : {}),
@@ -98,6 +119,23 @@ export async function startService(config: ServiceConfig, options: StartOptions 
       res.sendFile(leagueIndex);
     });
   }
+  // スマホの管理画面 (apps/manage-web のビルド)。Service Worker (通知) も、このフォルダから配る
+  const manageIndex = path.join(config.manageWebDist, 'index.html');
+  if (config.adminToken && fs.existsSync(manageIndex)) {
+    app.use(
+      '/manage',
+      express.static(config.manageWebDist, {
+        index: false,
+        setHeaders: (res, file) => {
+          if (/(^|[\\/])(sw\.js|manifest\.webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); // 更新をすぐに反映する
+        },
+      }),
+    );
+    app.get(/^\/manage(\/.*)?$/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(manageIndex);
+    });
+  }
   app.use(game.handler);
 
   const port = await listen(httpServer, config.port);
@@ -106,6 +144,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   const leaseTimer = setInterval(() => {
     service.expireLease();
     apply.prune();
+    notifier?.check(); // スマホへの通知 (新しい申請・実行プログラムの停止・期限の 1 日前)
   }, 30_000);
   leaseTimer.unref();
 
@@ -116,6 +155,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     service,
     ledger,
     apply,
+    notifier,
     port,
     close: async () => {
       clearInterval(leaseTimer);
