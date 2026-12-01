@@ -15,11 +15,23 @@ const cleanEnv = (extra: Record<string, string>): Record<string, string> => {
 // Electron の実行ファイルは、デスクトップ版のパッケージに入っているものを使う
 const electronPath = createRequire(path.join(APP, 'package.json'))('electron') as unknown as string;
 
+// CI (Linux のヘッドレス環境) では、サンドボックスと GPU が使えないので、起動のオプションを足す。ふだんの手元 (Windows など) では足さない
+const CI_FLAGS = process.env.CI ? ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] : [];
+
+/** Electron を起動する。出力 (標準出力・エラー出力) を集めて返す (失敗したとき、どこで止まったかを、ログに出すため) */
+async function launchApp(port: number) {
+  const logs: string[] = [];
+  const app = await electron.launch({ executablePath: electronPath, args: [...CI_FLAGS, APP], env: cleanEnv({ BLOCKLY_CHASER_PORT: String(port) }), timeout: 60_000 });
+  app.process().stdout?.on('data', (d) => logs.push(String(d)));
+  app.process().stderr?.on('data', (d) => logs.push(String(d)));
+  return { app, logs };
+}
+
 test('デスクトップ版: 起動してホームが出て、まなぶ・対戦のサーバーも同じアプリの中で動く', async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'ブラウザの設定に関係ないので 1 回だけ');
   test.setTimeout(120_000);
 
-  const app = await electron.launch({ executablePath: electronPath, args: [APP], env: cleanEnv({ BLOCKLY_CHASER_PORT: String(PORT) }) });
+  const { app, logs } = await launchApp(PORT);
   try {
     const win = await app.firstWindow();
     await expect(win).toHaveTitle('Blockly CHaser');
@@ -47,6 +59,10 @@ test('デスクトップ版: 起動してホームが出て、まなぶ・対戦
     expect(app.windows().length).toBe(before);
     expect(win.url()).toContain(`127.0.0.1:${PORT}`);
     await win.screenshot({ path: testInfo.outputPath('desktop-app.png') });
+  } catch (e) {
+    console.log(`--- Electron の出力 ---
+${logs.join('')}`);
+    throw e;
   } finally {
     await app.close();
   }
@@ -60,13 +76,17 @@ test('デスクトップ版: 3000 番が使われていても、別のポート�
   const { createServer } = await import('node:net');
   const blocker = createServer();
   await new Promise<void>((resolve) => blocker.listen(PORT + 1, resolve));
-  const app = await electron.launch({ executablePath: electronPath, args: [APP], env: cleanEnv({ BLOCKLY_CHASER_PORT: String(PORT + 1) }) });
+  const { app, logs } = await launchApp(PORT + 1);
   try {
     const win = await app.firstWindow();
     await expect(win.getByRole('heading', { name: 'Blockly CHaser' })).toBeVisible({ timeout: 30_000 });
     const port = Number(new URL(win.url()).port);
     expect(port).not.toBe(PORT + 1);
     expect(port).toBeGreaterThan(0);
+  } catch (e) {
+    console.log(`--- Electron の出力 ---
+${logs.join('')}`);
+    throw e;
   } finally {
     await app.close();
     blocker.close();
