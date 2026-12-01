@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import fs from 'node:fs/promises';
 import { botArgs, writeBotSource, type BotLanguage, type BotSpec, type PreparedBot } from './bot.js';
 
 const DRIVER_DIR = path.resolve(import.meta.dirname, '..');
@@ -69,7 +70,12 @@ export function dockerRunArgs(containerName: string, hostDir: string, image: str
 }
 
 export async function prepareDocker(spec: BotSpec, override: Partial<DockerLimits> = {}): Promise<PreparedBot> {
-  const { dir } = await writeBotSource(spec);
+  const { dir, file } = await writeBotSource(spec);
+  // 作業ディレクトリは、作った人だけが読める権限 (0700) で作られる。コンテナの中のユーザー (10001) は別の人なので、読めない
+  // (Linux の Docker では、`Permission denied: /bot/bot.py` で Bot が起動できない。Windows の Docker Desktop では権限が緩く、気づけない)。
+  // コンテナには読み取り専用で渡す、この Bot のソースだけが入った、推測できない名前の一時フォルダなので、読めるようにする
+  await fs.chmod(dir, 0o755);
+  await fs.chmod(file, 0o644);
   const limits: DockerLimits = { ...DEFAULT_DOCKER_LIMITS[spec.language], ...override };
   const containerName = `league-bot-${randomUUID()}`;
   return {
