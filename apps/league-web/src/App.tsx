@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router';
 import { ApiError, api, type Me } from './api';
-import { t, tf } from './i18n';
+import { t } from './i18n';
 import { Apply } from './routes/Apply';
 import { Login } from './routes/Login';
 import { MyPage } from './routes/MyPage';
@@ -139,13 +139,6 @@ export function App() {
         {notice ? (
           <p className="league-notice" role="status">
             {notice}
-          </p>
-        ) : null}
-        {me ? (
-          // ログインしていることを、どの画面でも見えるようにする (共用のパソコンで、前の人のままにしないため)
-          <p className="login-badge" role="status">
-            <span aria-hidden="true">👤</span> {tf('{name} でログイン中', { name: me.nickname })}
-            {me.provisional ? <span className="login-badge__sub"> {t('(ニックネームは、まだ決まっていません)')}</span> : null}
           </p>
         ) : null}
         {error ? (
