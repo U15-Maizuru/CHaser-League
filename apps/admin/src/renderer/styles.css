@@ -966,3 +966,19 @@ h3 {
 .checklist .todo {
   color: var(--muted);
 }
+
+/* スマホの登録 (QR) */
+.phone-pair {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+
+.phone-pair img {
+  border: 1px solid var(--line, #dde2ec);
+  border-radius: 8px;
+  background: #fff;
+  padding: 4px;
+}

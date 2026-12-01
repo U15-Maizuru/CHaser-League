@@ -11,12 +11,16 @@ import type {
   BackupSummary,
   BatchIssueOptions,
   CodeView,
+  DeviceAuditEntry,
+  DevicesView,
+  DeviceView,
   GroupView,
   IssueResult,
   IssuedEntry,
   IssuedStatus,
   IssuedView,
   LeagueSettings,
+  PairCodeView,
   ParticipantView,
   RankingRowView,
   RankingView,
@@ -34,12 +38,16 @@ export type {
   BackupSummary,
   BatchIssueOptions,
   CodeView,
+  DeviceAuditEntry,
+  DevicesView,
+  DeviceView,
   GroupView,
   IssueResult,
   IssuedEntry,
   IssuedStatus,
   IssuedView,
   LeagueSettings,
+  PairCodeView,
   ParticipantView,
   RankingRowView,
   RankingView,
@@ -161,6 +169,12 @@ export interface AdminBridge {
   setApplyOpen(hours: number): Promise<Result<LeagueSettings>>;
   /** 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない */
   setParticipantExcluded(userId: string, excluded: boolean): Promise<Result<ParticipantView[]>>;
+  /** スマホの登録コードを出す (1 回きり・10 分)。url を QR にして、スマホで読み取る */
+  pairCode(): Promise<Result<PairCodeView>>;
+  /** 登録したスマホの一覧と、スマホからの最近の操作 */
+  devices(): Promise<Result<DevicesView>>;
+  /** スマホの登録を解除する (そのスマホは、すぐに使えなくなる)。残りの一覧を返す */
+  deleteDevice(id: string): Promise<Result<DeviceView[]>>;
   /** 順位表 (ニックネームが出る) */
   ranking(): Promise<Result<RankingView>>;
   /** 順位表を、CSV (Excel 用の BOM つき) で保存する */
@@ -235,6 +249,9 @@ export const METHODS = [
   'setAnchorsEnabled',
   'setPublicRanking',
   'setApplyOpen',
+  'pairCode',
+  'devices',
+  'deleteDevice',
   'ranking',
   'saveRankingCsv',
   'saveCsv',

@@ -470,3 +470,49 @@ describe('保守プログラム (常設の PC)', () => {
     expect((await t.handlers.setWatchSettings(null as never)).ok).toBe(false);
   });
 });
+
+describe('スマホの登録', () => {
+  const DEVICE = { id: 'a1b2c3d4e5f6', name: 'Android のスマホ', createdAt: 1, lastSeenAt: 2, pushEnabled: true };
+  const respond = (c: Call) => {
+    if (c.method === 'POST' && c.url.endsWith('/devices/pair-code')) return { status: 201, json: { ok: true, code: 'AbC-def_123456789xyz', expiresAt: 1_700_000_000_000 } };
+    if (c.method === 'GET' && c.url.endsWith('/devices')) return { json: { ok: true, devices: [DEVICE], audit: [{ at: 3, device: DEVICE.id, name: DEVICE.name, action: 'pause', detail: '' }], max: 5 } };
+    if (c.method === 'POST' && /\/devices\/[0-9a-f]+\/delete$/.test(c.url)) return { json: { ok: true, devices: [] } };
+    return { status: 404, json: { ok: false } };
+  };
+
+  it('pairCode: 管理の合言葉で登録コードを出す。スマホで開くアドレス (コードは # の後ろ) を作る', async () => {
+    const t = setup({ respond });
+    const r = await t.handlers.pairCode();
+    expect(r).toEqual({
+      ok: true,
+      value: { code: 'AbC-def_123456789xyz', expiresAt: 1_700_000_000_000, url: 'https://league.example/manage/#pair=AbC-def_123456789xyz' },
+    });
+    const call = t.calls.find((c) => c.url.endsWith('/devices/pair-code'))!;
+    expect(call.auth).toBe('Bearer tok');
+  });
+
+  it('pairCode: 設定がなければ、サーバーに送らない', async () => {
+    const t = setup({ configured: false, respond });
+    expect((await t.handlers.pairCode()).ok).toBe(false);
+    expect(t.calls).toHaveLength(0);
+  });
+
+  it('devices: 登録したスマホと、スマホからの操作の記録を見る', async () => {
+    const t = setup({ respond });
+    expect(await t.handlers.devices()).toEqual({
+      ok: true,
+      value: { devices: [DEVICE], audit: [{ at: 3, device: DEVICE.id, name: DEVICE.name, action: 'pause', detail: '' }], max: 5 },
+    });
+  });
+
+  it('deleteDevice: 登録を解除する。ID の形が違うもの (パスをすり替える文字を含む) は、サーバーに送らない', async () => {
+    const t = setup({ respond });
+    expect(await t.handlers.deleteDevice(DEVICE.id)).toEqual({ ok: true, value: [] });
+    expect(t.calls.some((c) => c.url.endsWith(`/devices/${DEVICE.id}/delete`))).toBe(true);
+    const before = t.calls.length;
+    for (const bad of ['', '../admin/restore', 'XYZ', 'a b', 5 as never, 'a'.repeat(33)]) {
+      expect((await t.handlers.deleteDevice(bad)).ok, String(bad)).toBe(false);
+    }
+    expect(t.calls.length).toBe(before);
+  });
+});

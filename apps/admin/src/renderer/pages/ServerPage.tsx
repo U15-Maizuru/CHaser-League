@@ -8,11 +8,13 @@ import { AccessSection } from './operations/AccessSection';
 import { MatchSection } from './operations/MatchSection';
 import { NoticeSection } from './operations/NoticeSection';
 import { DataSection } from './operations/DataSection';
+import { PhonesSection } from './operations/PhonesSection';
 
 const TABS = [
   { id: 'access', label: '公開と受付' },
   { id: 'match', label: '試合' },
   { id: 'notice', label: 'お知らせ' },
+  { id: 'phones', label: 'スマホ' },
   { id: 'data', label: 'データ' },
   { id: 'connection', label: '接続' },
 ] as const;
@@ -34,6 +36,7 @@ function ServerTabs({ settings, initialTab, onSaved }: { settings: SettingsView;
           {tab === 'access' ? <AccessSection settings={league} onChange={setValue} /> : null}
           {tab === 'match' ? <MatchSection settings={league} onChange={setValue} /> : null}
           {tab === 'notice' ? <NoticeSection settings={league} onChange={setValue} /> : null}
+          {tab === 'phones' ? <PhonesSection /> : null}
           {tab === 'data' ? <DataSection /> : null}
         </>
       ) : null}
