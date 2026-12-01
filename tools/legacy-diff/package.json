@@ -6,7 +6,7 @@
   "scripts": {
     "diff": "tsx src/run.ts",
     "typecheck": "tsc --noEmit",
-    "test": "echo skip (要旧版サーバー)"
+    "test": "echo \"skip (要旧版サーバー)\""
   },
   "dependencies": {
     "@blockly-chaser/engine": "workspace:*",
