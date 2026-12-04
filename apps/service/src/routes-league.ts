@@ -158,10 +158,11 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
       // 出したニックネームの申請 (確認待ち・却下)。なければ null
       nameRequest: nameRequests.stateOf(s.serial),
       languages: config.languages,
-      // 順位のついた参加者には、全体の順位 (rank) と、グループの中の順位 (groupRank。見られる人だけ) が付く
+      // 順位のついた参加者には、全体の順位 (rank) と、グループの中の順位 (groupRank。見られる人だけ) が付く。順位表にのせていなくても、のせていたら何位か
       entries: service.entriesOf(s.userId).map((e) => ({ ...e, ...ranks.get(e.id) })),
       groupRanking: group !== null,
-      profile: service.profiles.profileOf(s.userId),
+      // 呼び名と、順位表と名前を見せる範囲 (いま効いているものと、選べるもの)
+      profile: service.profileView(s.userId),
     });
   });
 
@@ -187,7 +188,7 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     }),
   );
 
-  // 公開ランキングでの名前: 呼び名の候補と、本人の設定 (ニックネームを出してよいか・呼び名)
+  // 呼び名の候補 (ほかの人が使っていないもの)
   router.get('/me/codenames', auth, (_req, res) => {
     res.json({ ok: true, candidates: service.profiles.codenameCandidates(me(res).userId) });
   });
@@ -197,7 +198,9 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     auth,
     requireJson,
     handle((req, res) => {
-      res.json({ ok: true, profile: service.profiles.setProfile(me(res).userId, (req.body ?? {}) as { codename?: unknown; showNickname?: unknown }) });
+      // 呼び名・順位表にのせる範囲 (ranking)・ニックネームを見せる範囲 (nickname)。範囲は、グループの上限まで
+      const { codename, ranking, nickname } = (req.body ?? {}) as { codename?: unknown; ranking?: unknown; nickname?: unknown };
+      res.json({ ok: true, profile: service.setProfile(me(res).userId, { codename, ranking, nickname }) });
     }),
   );
 
@@ -219,7 +222,7 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   );
 
   // ランキングは、管理アプリで公開している間だけ、ログインしていなくても見られる。
-  // ログインしている人には、ニックネーム。していない人 (公開) には、許可した人だけニックネーム、あとは呼び名
+  // のる人と名前は、見る人で決まる (本人が選んだ範囲。core.ts の ranking と nameFor)
   const rankingAuth = (req: Request, res: Response, next: NextFunction): void => (service.publicRanking.active ? next() : auth(req, res, next));
   // ?scope=group: ログインしている人の、自分のグループの中の順位 (グループは外から選ばせない。グループの名前は返さない)
   router.get('/ranking', rankingAuth, (req, res) => {
@@ -228,16 +231,16 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
       if (!s) return void res.status(401).json({ ok: false, error: 'ログインしてください' });
       const group = ledger.rankingGroupOf(s.serial);
       if (group === null) return void res.status(403).json({ ok: false, error: 'グループの中の順位は、見られません' });
-      return void res.json({ ok: true, ...service.ranking({ group }) });
+      return void res.json({ ok: true, ...service.ranking({ viewer: service.viewerOf(s.userId), group }) });
     }
-    res.json({ ok: true, ...service.ranking({ publicView: s === null }) });
+    res.json({ ok: true, ...service.ranking({ viewer: s ? service.viewerOf(s.userId) : { kind: 'public' } }) });
   });
 
   router.get('/pairs', auth, (req, res) => {
     const s = me(res);
     const mine = req.query.mine === '1' ? new Set(service.entriesOf(s.userId).map((e) => e.id)) : undefined;
     const limit = Number(req.query.limit ?? 50);
-    res.json({ ok: true, pairs: service.recentPairs({ ...(mine ? { entryIds: mine } : {}), limit: Number.isFinite(limit) ? limit : 50 }) });
+    res.json({ ok: true, pairs: service.recentPairs(service.viewerOf(s.userId), { ...(mine ? { entryIds: mine } : {}), limit: Number.isFinite(limit) ? limit : 50 }) });
   });
 
   router.get('/pairs/:id', auth, (req, res) => {

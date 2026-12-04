@@ -5,7 +5,19 @@
 // ここには、提出の受け付け・順位表・対戦の記録と状況を置く。
 
 import { anchorEntryId, type AnchorBot } from '@league/anchors';
-import type { AnchorsState } from '@league/invite';
+import {
+  effectiveVisibility,
+  isNicknameScope,
+  isRankingScope,
+  nicknameChoices,
+  nicknameCovers,
+  rankingChoices,
+  rankingCovers,
+  type AnchorsState,
+  type GroupVisibility,
+  type NicknameScope,
+  type RankingScope,
+} from '@league/invite';
 import { checkBotSource, type BotLanguage } from '@league/driver';
 import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
 import type { ClaimResponse } from '@league/runner-protocol';
@@ -30,13 +42,52 @@ export type PublicEntry = Pick<Entry, 'id' | 'name' | 'rating' | 'rd' | 'status'
   proxy?: true;
 };
 
-/** 画面に出す順位表。userId は出さない。グループで絞った表では、rank がグループの中の順位で、overallRank が全体の順位 (暫定の人は 0) */
-type PublicRow = Omit<RankingResult['ranked'][number], 'userId'> & { overallRank?: number };
+/**
+ * 画面に出す順位表。userId は出さない。グループで絞った表では、rank がグループの中の順位で、overallRank が全体の順位 (暫定の人と、全体の順位表にのせていない人は 0)。
+ * visibility は、管理者が見るときだけ (この人が選んでいる、順位表にのせる範囲)
+ */
+type PublicRow = Omit<RankingResult['ranked'][number], 'userId'> & { overallRank?: number; visibility?: RankingScope };
 export interface ServiceRanking {
   ranked: PublicRow[];
   provisional: PublicRow[];
   /** 組み込みの AI (順位はつけない。段階・戦い方・説明つき) */
   anchors: (PublicRow & Pick<AnchorBot, 'level' | 'style' | 'summary'>)[];
+}
+
+/**
+ * 順位表と名前を見る人。見る人によって、順位表にのる人と、ニックネームか呼び名かが変わる (visibility.ts):
+ *   admin        管理者 (全員・ニックネーム)
+ *   public       ログインしていない人 (公開の順位表)
+ *   participant  ログインした参加者。circle は、ニックネームを見せ合うグループ (公開申請のグループの人は、なし)。
+ *                userId のないものは、管理アプリの掲示用 (その範囲の、だれでもない参加者が見るのと同じ)
+ */
+export type Viewer = { kind: 'admin' } | { kind: 'public' } | { kind: 'participant'; userId?: string; circle?: number };
+
+/** 人について、台帳 (ServerLedger) に聞くこと。台帳のないテストなどでは、だれも仮IDでなく、グループにも入っていない */
+export interface PeopleDirectory {
+  /** 仮のニックネーム (仮ID) のままの人か */
+  isProvisional(userId: string): boolean;
+  /** グループの ID (グループの中の順位に使う。公開申請のグループも含む) */
+  groupOf(userId: string): number | undefined;
+  /** ニックネームを見せ合うグループの ID (公開申請のグループの人は undefined) */
+  circleOf(userId: string): number | undefined;
+  /** その人のグループの、順位表と名前を見せる範囲の決まり */
+  visibilityOf(userId: string): GroupVisibility | undefined;
+}
+
+const NO_LEDGER: PeopleDirectory = { isProvisional: () => false, groupOf: () => undefined, circleOf: () => undefined, visibilityOf: () => undefined };
+
+/** マイページに見せる、自分の設定 (呼び名と、順位表と名前を見せる範囲。範囲は、いま効いているものと、選べるもの) */
+export interface ProfileView {
+  codename: string;
+  /** 管理者が、公開の順位表でニックネームを見せないようにしている */
+  hidden: boolean;
+  ranking: RankingScope;
+  nickname: NicknameScope;
+  rankingChoices: RankingScope[];
+  nicknameChoices: NicknameScope[];
+  /** ニックネームを見せ合うグループに入っている (公開申請のグループの人は false) */
+  inGroup: boolean;
 }
 
 export class LeagueService {
@@ -45,7 +96,7 @@ export class LeagueService {
   private readonly anchors = new Map<string, AnchorBot>();
   /** 組み込みの AI を使うか (管理アプリで決めた値。なければ、環境変数の既定) */
   private anchorsOn: boolean;
-  /** 参加者ごとの設定 (公開用の呼び名・公開でニックネームを出すか・対戦から外すか) */
+  /** 参加者ごとの設定 (呼び名・順位表と名前を見せる範囲・対戦から外すか) */
   readonly profiles: Profiles;
   /** ランキングを、ログインなしで見せる (管理アプリで決めた期限まで) */
   readonly publicRanking: TimedSwitch;
@@ -55,10 +106,8 @@ export class LeagueService {
   readonly defaultActiveWithinDays: number;
   private readonly runner: RunnerQueue;
   private submits = new Map<string, number[]>();
-  /** 仮のニックネーム (仮ID) のままの人か (台帳が決める。台帳のないテストなどでは、だれも仮ではない) */
-  private isProvisional: (userId: string) => boolean = () => false;
-  /** この人のグループの ID (台帳が決める。台帳のないテストなどでは、だれもグループに入っていない) */
-  private groupOfUser: (userId: string) => number | undefined = () => undefined;
+  /** 人について、台帳に聞く (台帳ができたあとで、usePeople でつなぐ) */
+  private people: PeopleDirectory = NO_LEDGER;
   private usage = 0;
   private usageAt = -Infinity;
 
@@ -158,27 +207,77 @@ export class LeagueService {
     if (changed) this.save();
   }
 
-  /** 仮のニックネームかどうかを調べる関数を、つなぐ (台帳ができたあとで) */
-  useProvisional(check: (userId: string) => boolean): void {
-    this.isProvisional = check;
+  /** 人について台帳に聞く窓口を、つなぐ (台帳ができたあとで) */
+  usePeople(people: PeopleDirectory): void {
+    this.people = people;
   }
 
-  /** 人のグループを調べる関数を、つなぐ (台帳ができたあとで) */
-  useGroupOf(groupOf: (userId: string) => number | undefined): void {
-    this.groupOfUser = groupOf;
+  /** ログインした参加者としての、見る人 */
+  viewerOf(userId: string): Viewer {
+    const circle = this.people.circleOf(userId);
+    return { kind: 'participant', userId, ...(circle !== undefined ? { circle } : {}) };
+  }
+
+  /** この人の、いま効いている範囲 (本人の選択 → グループの最初の値 → 既定。グループの上限で狭める) */
+  visibilityOf(userId: string): { ranking: RankingScope; nickname: NicknameScope } {
+    return effectiveVisibility(this.profiles.ownVisibility(userId), this.people.visibilityOf(userId));
   }
 
   /**
-   * 画面に出す名前。仮のニックネーム (仮ID) のままの人は、仮IDを出さず、呼び名 (codename) にする (名前が決まるまで)。
-   * 保存してある名前 (entry.name・提出・棋譜) は、台帳のニックネームのまま。出すときに、ここを通す
+   * 本人に見せる名前。仮のニックネーム (仮ID) のままの人は、仮IDを出さず、呼び名 (codename) にする (名前が決まるまで)。
+   * 保存してある名前 (entry.name・提出・棋譜) は、台帳のニックネームのまま。ほかの人に見せるときは nameFor を通す
    */
   displayName(userId: string, name: string): string {
-    return this.isProvisional(userId) ? this.profiles.profileOf(userId).codename : name;
+    return this.people.isProvisional(userId) ? this.profiles.profileOf(userId).codename : name;
   }
 
-  /** ログインなしの公開で出す名前 (仮ID のままの人は、呼び名) */
+  /**
+   * 見る人に見せる、この人の名前: ニックネームか、呼び名か。
+   * 本人・管理者・同じグループの人にはニックネーム。ほかの参加者には、本人が「参加者みんな」以上にしていればニックネーム。
+   * ログインしていない人には、「だれでも」にしていて、管理者が止めていなければニックネーム。仮ID のままの人は、いつも呼び名
+   */
+  nameFor(userId: string, nickname: string, viewer: Viewer): string {
+    const codename = (): string => this.profiles.profileOf(userId).codename;
+    if (this.people.isProvisional(userId)) return codename();
+    if (viewer.kind === 'admin') return nickname;
+    const scope = this.visibilityOf(userId).nickname;
+    if (viewer.kind === 'public') return scope === 'public' && !this.profiles.profileOf(userId).hidden ? nickname : codename();
+    if (viewer.userId === userId) return nickname;
+    const circle = this.people.circleOf(userId);
+    if (circle !== undefined && circle === viewer.circle) return nickname;
+    return nicknameCovers(scope, 'all') ? nickname : codename();
+  }
+
+  /** ログインなしの公開の順位表で見える名前 (管理アプリの参加者の一覧) */
   publicNameOf(userId: string, nickname: string): string {
-    return this.isProvisional(userId) ? this.profiles.profileOf(userId).codename : this.profiles.publicNameOf(userId, nickname);
+    return this.nameFor(userId, nickname, { kind: 'public' });
+  }
+
+  /** マイページに見せる、自分の設定 */
+  profileView(userId: string): ProfileView {
+    const p = this.profiles.profileOf(userId);
+    const policy = this.people.visibilityOf(userId);
+    const v = this.visibilityOf(userId);
+    return {
+      codename: p.codename,
+      hidden: p.hidden,
+      ranking: v.ranking,
+      nickname: v.nickname,
+      rankingChoices: rankingChoices(policy),
+      nicknameChoices: nicknameChoices(policy),
+      inGroup: this.people.circleOf(userId) !== undefined,
+    };
+  }
+
+  /** 本人が、呼び名と、順位表と名前を見せる範囲を変える (渡したものだけ)。範囲は、グループの上限までしか選べない */
+  setProfile(userId: string, input: { codename?: unknown; ranking?: unknown; nickname?: unknown }): ProfileView {
+    const { codename, ranking, nickname } = input;
+    if (codename === undefined && ranking === undefined && nickname === undefined) throw new UserError('変える設定がありません');
+    const policy = this.people.visibilityOf(userId);
+    if (ranking !== undefined && !(isRankingScope(ranking) && rankingChoices(policy).includes(ranking))) throw new UserError('順位表にのせる範囲は、その中からは選べません');
+    if (nickname !== undefined && !(isNicknameScope(nickname) && nicknameChoices(policy).includes(nickname))) throw new UserError('ニックネームを見せる範囲は、その中からは選べません');
+    this.profiles.setProfile(userId, { codename, ...(ranking !== undefined ? { ranking } : {}), ...(nickname !== undefined ? { nickname } : {}) });
+    return this.profileView(userId);
   }
 
   entriesOf(userId: string): PublicEntry[] {
@@ -305,21 +404,36 @@ export class LeagueService {
   // ---------------------------------------------------------------- 見る
 
   /**
-   * 順位表。userId は返さない。publicView: ログインしていない人が見る (公開) とき、ニックネームを出してよいと言っていない人
-   * (と、管理者が非表示にした人) は、公開用の呼び名にする。組み込みの AI は、別枠 (anchors) で、名前はそのまま
+   * 順位表に、この人をのせるか。group: そのグループの中の順位表 (グループの人で、「グループ」以上にしている人)。
+   * ないときは全体の順位表 (参加者には「参加者みんな」以上、ログインしていない人には「だれでも」の人)。管理者には全員
    */
-  ranking(options: { publicView?: boolean; group?: number } = {}): ServiceRanking {
+  private onTable(userId: string, viewer: Viewer, group: number | undefined): boolean {
+    if (group !== undefined && !this.inGroup(userId, group)) return false;
+    if (viewer.kind === 'admin') return true;
+    const scope = this.visibilityOf(userId).ranking;
+    if (group !== undefined) return rankingCovers(scope, 'group');
+    return rankingCovers(scope, viewer.kind === 'public' ? 'public' : 'all');
+  }
+
+  /**
+   * 順位表。userId は返さない。見る人 (viewer。省略は管理者) によって、のる人と名前 (ニックネームか呼び名か) が変わる。
+   * のる人だけで順位を付け直す (番号が飛ぶと、だれかが抜けていることがわかるので)。group: そのグループの中の順位表 (全体の順位も付ける)。
+   * 対戦は全体の中で組むので、レーティングと並べる値 (score) は、どの表でも同じ。組み込みの AI は、別枠 (anchors) で、名前はそのまま
+   */
+  ranking(options: { viewer?: Viewer; group?: number } = {}): ServiceRanking {
+    const viewer = options.viewer ?? { kind: 'admin' };
+    const { group } = options;
     const r = this.league.ranking(this.now());
     const strip = (row: RankingResult['ranked'][number]): PublicRow => {
       const { userId, ...rest } = row;
-      return options.publicView ? { ...rest, name: this.publicNameOf(userId, row.name) } : { ...rest, name: this.displayName(userId, row.name) };
+      return { ...rest, name: this.nameFor(userId, row.name, viewer), ...(viewer.kind === 'admin' ? { visibility: this.visibilityOf(userId).ranking } : {}) };
     };
-    // group: そのグループの人だけにして、順位を付け直す。対戦は全体の中で組むので、レーティングと並べる値 (score) は、全体の表と同じ
-    const { group } = options;
-    const member = (row: RankingResult['ranked'][number]): boolean => this.inGroup(row.userId, group);
+    const listed = (row: RankingResult['ranked'][number]): boolean => this.onTable(row.userId, viewer, group);
+    // グループの表では、全体の順位 (同じ人が見る全体の順位表での順位。のっていなければ 0) も付ける
+    const overall = group === undefined ? undefined : new Map(this.ranking({ viewer }).ranked.map((row) => [row.id, row.rank]));
     return {
-      ranked: group === undefined ? r.ranked.map(strip) : r.ranked.filter(member).map((row, i) => ({ ...strip(row), rank: i + 1, overallRank: row.rank })),
-      provisional: group === undefined ? r.provisional.map(strip) : r.provisional.filter(member).map((row) => ({ ...strip(row), overallRank: 0 })),
+      ranked: r.ranked.filter(listed).map((row, i) => ({ ...strip(row), rank: i + 1, ...(overall ? { overallRank: overall.get(row.id) ?? 0 } : {}) })),
+      provisional: r.provisional.filter(listed).map((row) => ({ ...strip(row), ...(overall ? { overallRank: 0 } : {}) })),
       anchors: r.anchors.flatMap((row) => {
         const a = this.anchors.get(row.id);
         const { userId: _userId, ...rest } = row;
@@ -329,35 +443,38 @@ export class LeagueService {
   }
 
   /**
-   * この人の参加者の順位 (参加者の ID → 順位)。順位のついたものだけ。group を渡すと、そのグループの中の順位 (groupRank) も付ける。
-   * マイページに出す
+   * この人の参加者の順位 (参加者の ID → 順位)。順位のついたものだけ。マイページに見せる。
+   * rank はみんなの順位表、groupRank は group (渡したとき) の順位表での順位。本人が順位表にのせていなくても、のせていたら何位かを返す
    */
   ranksOf(userId: string, group?: number): Map<string, { rank: number; groupRank?: number }> {
-    const ranked = this.league.ranking(this.now()).ranked;
+    const viewer = this.viewerOf(userId);
     const out = new Map<string, { rank: number; groupRank?: number }>();
+    let rank = 0;
     let groupRank = 0;
-    for (const row of ranked) {
-      const member = this.inGroup(row.userId, group);
+    for (const row of this.league.ranking(this.now()).ranked) {
+      const self = row.userId === userId;
+      if (self || this.onTable(row.userId, viewer, undefined)) rank += 1;
+      const member = group !== undefined && (self || this.onTable(row.userId, viewer, group));
       if (member) groupRank += 1;
-      if (row.userId === userId) out.set(row.id, { rank: row.rank, ...(member ? { groupRank } : {}) });
+      if (self) out.set(row.id, { rank, ...(member ? { groupRank } : {}) });
     }
     return out;
   }
 
   /** この人が、そのグループに入っているか (group がなければ、入っていない) */
   private inGroup(userId: string, group: number | undefined): boolean {
-    return group !== undefined && this.groupOfUser(userId) === group;
+    return group !== undefined && this.people.groupOf(userId) === group;
   }
 
   // ---------------------------------------------------------------- 対戦の記録・状況
 
-  /** 最近のペア (新しい順)。entryIds を渡すと、その参加者のものだけ */
-  recentPairs(options: { entryIds?: ReadonlySet<string>; limit?: number } = {}) {
+  /** 最近のペア (新しい順)。entryIds を渡すと、その参加者のものだけ。名前は、見る人 (viewer) に合わせる */
+  recentPairs(viewer: Viewer, options: { entryIds?: ReadonlySet<string>; limit?: number } = {}) {
     const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
     const ids = options.entryIds;
     const name = (id: string) => {
       const e = this.league.entry(id);
-      return e ? this.displayName(e.userId, e.name) : id;
+      return e ? this.nameFor(e.userId, e.name, viewer) : id;
     };
     return this.league
       .allPairs()
@@ -379,11 +496,12 @@ export class LeagueService {
     const p = this.store.pair(id);
     if (!p) return null;
     const own = Object.fromEntries(Object.entries(p.logs).filter(([entryId]) => this.league.entry(entryId)?.userId === viewerUserId));
-    // 名前は、出すときに通す (仮ID のままの人は、呼び名)
+    // 名前は、見る人に合わせる (ニックネームか呼び名か。仮ID のままの人は、呼び名)
+    const viewer = this.viewerOf(viewerUserId);
     const names = Object.fromEntries(
       Object.entries(p.names).map(([entryId, n]) => {
         const e = this.league.entry(entryId);
-        return [entryId, e ? this.displayName(e.userId, n) : n];
+        return [entryId, e ? this.nameFor(e.userId, n, viewer) : n];
       }),
     );
     return { ...p, names, logs: own };

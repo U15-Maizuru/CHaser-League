@@ -37,19 +37,30 @@ export interface Me {
   entries: MyEntry[];
   /** 自分のグループの中の順位を見られるか (公開申請で入った人と、先生が見せないにしたグループの人は、見られない) */
   groupRanking: boolean;
-  /** 公開ランキング (ログインなし) での名前の設定 */
+  /** 呼び名と、順位表と名前を見せる範囲 */
   profile: Profile;
 }
 
 export type NameRequest = { nickname: string; state: 'pending' } | { nickname: string; state: 'rejected'; reason: string | null };
 
+/** 順位表にのせる範囲 (狭い順): のせない・自分のグループの順位表だけ・みんなの順位表まで・公開の順位表まで */
+export type RankingScope = 'none' | 'group' | 'all' | 'public';
+/** ニックネームを見せる範囲 (狭い順): 自分のグループの人だけ・参加者みんな・だれでも。範囲の外の人には、呼び名が見える */
+export type NicknameScope = 'group' | 'all' | 'public';
+
 export interface Profile {
-  /** 公開用の呼び名 (色 + 動物)。ニックネームを出さないとき、代わりに出る */
+  /** 呼び名 (色 + 動物)。ニックネームを見せない人に、代わりに見える */
   codename: string;
-  /** ニックネームも、公開のランキングに出してよいか (本人が決める。既定は出さない) */
-  showNickname: boolean;
-  /** 管理者が、公開ではニックネームを出さないようにしているか (本人の許可より優先) */
+  /** 管理者が、公開の順位表ではニックネームを見せないようにしているか (本人の選択より優先) */
   hidden: boolean;
+  /** いま効いている範囲 (本人の選択か、先生の決めた最初の値。先生の上限で狭まる) */
+  ranking: RankingScope;
+  nickname: NicknameScope;
+  /** 選べる範囲 (先生の上限まで) */
+  rankingChoices: RankingScope[];
+  nicknameChoices: NicknameScope[];
+  /** ニックネームを見せ合うグループに入っている (公開申請で入った人は false) */
+  inGroup: boolean;
 }
 
 export interface RankingRow {
@@ -63,7 +74,7 @@ export interface RankingRow {
   wins: number;
   draws: number;
   losses: number;
-  /** グループの中の順位表のときだけ: 全体での順位 (暫定の人は 0)。rank は、グループの中の順位 */
+  /** グループの中の順位表のときだけ: 全体での順位 (暫定の人と、みんなの順位表にのせていない人は 0)。rank は、グループの中の順位 */
   overallRank?: number;
 }
 
@@ -143,7 +154,7 @@ export const api = {
   applyStatus: (receiptKey: string) => call<ApplyStatus>('POST', '/api/league/apply/status', { receiptKey }),
   login: (code: string) => call<{ userId: string }>('POST', '/api/league/login', { code }),
   codenames: () => call<{ candidates: string[] }>('GET', '/api/league/me/codenames'),
-  setProfile: (input: { codename?: string; showNickname?: boolean }) => call<{ profile: Profile }>('POST', '/api/league/me/profile', input),
+  setProfile: (input: { codename?: string; ranking?: RankingScope; nickname?: NicknameScope }) => call<{ profile: Profile }>('POST', '/api/league/me/profile', input),
   /** ニックネームを申し込む (先生が確かめるまで、いまの名前のまま)。確認待ちの前の申請は、置き換わる */
   requestNickname: (nickname: string) => call<{ nameRequest: NameRequest }>('POST', '/api/league/me/nickname', { nickname }),
   cancelNicknameRequest: () => call('POST', '/api/league/me/nickname/cancel', {}),

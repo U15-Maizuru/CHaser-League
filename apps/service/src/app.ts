@@ -70,15 +70,16 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   const store = new FileStore(config.dataDir);
   const service = new LeagueService(store, config, now);
   const ledger = new ServerLedger(store, config.inviteSecret, now);
-  // 仮のニックネーム (仮ID) のままの人は、画面に仮IDを出さず、呼び名で出す
-  service.useProvisional((userId) => {
+  // 人について、台帳に聞く: 仮ID のままか (仮IDを出さず、呼び名にする)・グループ (グループの中の順位と、ニックネームを見せ合う仲間)・グループの範囲の決まり
+  const bySerial = <T>(userId: string, f: (serial: number) => T, none: T): T => {
     const serial = serialOfUserId(userId);
-    return serial !== null && ledger.isProvisional(serial);
-  });
-  // グループの中の順位 (リーグの画面・管理アプリ) のために、人のグループを台帳から引く
-  service.useGroupOf((userId) => {
-    const serial = serialOfUserId(userId);
-    return serial === null ? undefined : ledger.groupOf(serial);
+    return serial === null ? none : f(serial);
+  };
+  service.usePeople({
+    isProvisional: (userId) => bySerial(userId, (s) => ledger.isProvisional(s), false),
+    groupOf: (userId) => bySerial(userId, (s) => ledger.groupOf(s), undefined),
+    circleOf: (userId) => bySerial(userId, (s) => ledger.circleOf(s), undefined),
+    visibilityOf: (userId) => bySerial(userId, (s) => ledger.visibilityOf(s), undefined),
   });
   const signer = new SessionSigner(config.inviteSecret);
   const nicknames = new NicknameRules(ledger, store);

@@ -45,11 +45,13 @@ export class ParticipantAdmin {
       .sort((a, b) => b.createdAt - a.createdAt)
       .map((e) => {
         const p = profiles.profileOf(e.userId);
+        const v = this.service.visibilityOf(e.userId);
         return {
           userId: e.userId,
           nickname: e.name,
           codename: p.codename,
-          showNickname: p.showNickname,
+          rankingScope: v.ranking,
+          nicknameScope: v.nickname,
           hidden: p.hidden,
           publicName: this.service.publicNameOf(e.userId, e.name),
           excluded: p.excluded === true,

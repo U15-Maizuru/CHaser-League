@@ -10,7 +10,8 @@ import type { ApplyService } from './apply.js';
 import { createBackup, parseBackup, restoreBackup, summarize } from './backup.js';
 import type { CodeAdmin } from './codes.js';
 import { MAX_DEVICES, type DeviceRegistry } from './devices.js';
-import { ACTIVE_DAYS_MAX, type LeagueService } from './core.js';
+import { PUBLIC_APPLY_GROUP } from '@league/invite';
+import { ACTIVE_DAYS_MAX, type LeagueService, type Viewer } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
 import type { NameRequests } from './name-requests.js';
 import type { ParticipantAdmin } from './participants.js';
@@ -170,15 +171,19 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
-  // 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う。
-  // ?group=ID: そのグループの人だけにして、順位を付け直す (行に、全体の順位が付く)
+  // 順位表 (全員と、ニックネーム。行に、本人が選んでいる、順位表にのせる範囲が付く)。大会の結果の書き出し・印刷に使う。
+  // ?group=ID: そのグループの人だけにして、順位を付け直す (行に、全体の順位が付く)。
+  // ?posting=1: 掲示用。参加者が見るのと同じ (順位表にのせていない人を除いて、順位を付け直す。名前も、その範囲の参加者に見せるもの)
   router.get(
     '/ranking',
     handle((req, res) => {
-      if (req.query.group === undefined) return void res.json({ ok: true, ...service.ranking() });
-      const id = groupId(String(req.query.group));
-      if (!ledger.groupById(id)) throw new UserError('そのグループはありません', 404);
-      res.json({ ok: true, ...service.ranking({ group: id }) });
+      const posting = req.query.posting === '1';
+      const id = req.query.group === undefined ? undefined : groupId(String(req.query.group));
+      if (id !== undefined && !ledger.groupById(id)) throw new UserError('そのグループはありません', 404);
+      // 掲示用の見る人: グループの表はそのグループの (だれでもない) 参加者、全体の表はどのグループでもない参加者
+      const circle = id === undefined || id === PUBLIC_APPLY_GROUP ? undefined : id;
+      const viewer: Viewer = posting ? { kind: 'participant', ...(circle !== undefined ? { circle } : {}) } : { kind: 'admin' };
+      res.json({ ok: true, ...service.ranking({ viewer, ...(id !== undefined ? { group: id } : {}) }) });
     }),
   );
 
@@ -211,11 +216,9 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/groups/:id',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown };
-      res.json({
-        ok: true,
-        groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays, loginKeep: body.loginKeep, showRanking: body.showRanking }),
-      });
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown };
+      const { name, validityDays, loginKeep, showRanking, visibility } = body;
+      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name, validityDays, loginKeep, showRanking, visibility }) });
     }),
   );
   // このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに)

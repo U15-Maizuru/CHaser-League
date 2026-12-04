@@ -15,6 +15,7 @@ import {
   userIdOf,
   type GroupRecord,
   type GroupView,
+  type GroupVisibility,
   type IssuedStatus,
   type IssuedView,
   type Ledger,
@@ -168,6 +169,7 @@ export class ServerLedger {
           fixed,
           ...(g.loginKeep !== undefined ? { loginKeep: g.loginKeep } : {}),
           ...(g.hideRanking && !fixed ? { hideRanking: true as const } : {}),
+          ...(g.visibility && !fixed ? { visibility: { ...g.visibility } } : {}),
         };
       });
   }
@@ -188,8 +190,26 @@ export class ServerLedger {
     return g && !g.hideRanking ? id : null;
   }
 
-  /** グループの名前・有効日数・ログインを残す長さ・順位を見せるかを変える (名前の検査は、呼び出し側)。公開申請のグループは変えられない。ほかと同じ名前は断る。保存する */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean }): GroupChange {
+  /**
+   * 名前を見せるときの、この人の仲間のグループの ID。同じ値の人どうしには、ニックネームを見せる。
+   * 公開申請のグループの人と、台帳にない人は undefined (知らない人どうしなので、仲間にしない)
+   */
+  circleOf(serial: number): number | undefined {
+    const id = this.groupOf(serial);
+    return id === PUBLIC_APPLY_GROUP ? undefined : id;
+  }
+
+  /** この人のグループの、順位表と名前を見せる範囲の決まり (ないときは undefined) */
+  visibilityOf(serial: number): GroupVisibility | undefined {
+    const id = this.groupOf(serial);
+    return id === undefined ? undefined : this.groupById(id)?.visibility;
+  }
+
+  /**
+   * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲を変える (検査は、呼び出し側)。
+   * 公開申請のグループは変えられない。ほかと同じ名前は断る。保存する
+   */
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility }): GroupChange {
     const g = this.groupById(id);
     if (!g) return 'not-found';
     if (id === PUBLIC_APPLY_GROUP) return 'fixed';
@@ -204,6 +224,11 @@ export class ServerLedger {
     else if (changes.loginKeep !== undefined) g.loginKeep = changes.loginKeep;
     if (changes.showRanking === true) delete g.hideRanking;
     else if (changes.showRanking === false) g.hideRanking = true;
+    // 範囲は、まるごと置き換える (空なら、決まりなし)
+    if (changes.visibility !== undefined) {
+      if (Object.keys(changes.visibility).length === 0) delete g.visibility;
+      else g.visibility = { ...changes.visibility };
+    }
     this.store.saveInviteLedger(this.ledger);
     return 'ok';
   }

@@ -60,7 +60,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `codes.ts` | `CodeAdmin`: 管理者による一括発行 (グループ名の検査)・失効 |
 | `apply.ts` | `ApplyService`: 公開申請 (申請・受付キーでの状態の確認・承認・却下・古い申請の削除) |
 | `participants.ts` | `ParticipantAdmin`: 参加者の一覧・ニックネームの付け直し・公開で名前を出さない・対戦から外す |
-| `profiles.ts` / `codename.ts` | 参加者ごとの設定 (公開用の呼び名・本人の許可・管理者の非表示と除外) と、呼び名の表 ([codenames.md](codenames.md)) |
+| `profiles.ts` / `codename.ts` | 参加者ごとの設定 (呼び名・順位表と名前を見せる範囲・管理者の非表示と除外) と、呼び名の表 ([codenames.md](codenames.md)) |
 | `runtime-settings.ts` | 期限つきで有効にするもの (`TimedSwitch`: ランキングの公開・公開申請の受付) と、試合の一時停止・お知らせ (`Operations`)。`settings.json` に残す |
 | `session.ts` | ログインのセッション (署名つきのクッキー) |
 | `store.ts` / `config.ts` / `errors.ts` | ファイルへの保存・環境変数の読み込み・利用者に見せてよい失敗 (`UserError`) |
@@ -110,12 +110,12 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/league/logout` | |
 | `POST /api/league/me/nickname` `{nickname}` | ニックネームを申し込む (検査を通ったものだけ。確認待ちの前の申請は置き換わる)。管理者が承認するまで、名前は変わらない |
 | `POST /api/league/me/nickname/cancel` | 出した申請を取り下げる (確認待ち・却下の、どちらも消す) |
-| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、出した申請 (`nameRequest`: 確認待ち `pending`、または却下 `rejected` と理由。なければ null)、ニックネーム (`nickname`。発行のときに決まったもの。**仮IDのままの人は、呼び名**が入り、`provisional: true`)、公開での名前の設定 (`profile`)。順位のついた参加者には、全体の順位 (`rank`) と、自分のグループの中の順位 (`groupRank`。見られる人だけ) が付く。`groupRanking`: 自分のグループの中の順位を見られるか ([グループの中の順位](#グループの中の順位)) |
+| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、出した申請 (`nameRequest`: 確認待ち `pending`、または却下 `rejected` と理由。なければ null)、ニックネーム (`nickname`。発行のときに決まったもの。**仮IDのままの人は、呼び名**が入り、`provisional: true`)、呼び名と、順位表と名前を見せる範囲 (`profile`: `codename`・いま効いている `ranking` と `nickname`・選べる `rankingChoices` と `nicknameChoices`・`inGroup`・`hidden`)。順位のついた参加者には、全体の順位 (`rank`) と、自分のグループの中の順位 (`groupRank`。見られる人だけ) が付く (順位表にのせていなくても、のせていたら何位か)。`groupRanking`: 自分のグループの中の順位を見られるか ([グループの中の順位](#グループの中の順位)) |
 | `GET /api/league/me/codenames` | 公開用の呼び名の候補 (ほかの人が使っていないもの 4 つ) |
-| `POST /api/league/me/profile` `{codename?, showNickname?}` | 公開用の呼び名 (候補の表のもの) と、ニックネームを公開ランキングに出してよいか |
+| `POST /api/league/me/profile` `{codename?, ranking?, nickname?}` | 呼び名 (候補の表のもの) と、順位表にのせる範囲・ニックネームを見せる範囲 ([順位表と名前を見せる範囲](#順位表と名前を見せる範囲))。グループの「選べるのは」より広いものは 400 |
 | `GET /api/league/me/entries/:id/source` | 自分が提出したプログラム |
 | `POST /api/league/submissions` `{language, source}` | 提出。30秒に1回・1日30回まで。**名前を送っても使わず、ニックネームが表示名になる** |
-| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`、組み込みの AI は別枠の `anchors` に段階・戦い方つき)。`userId` は返さない。管理アプリで公開している間は、ログインなしでも見られる (そのときの名前は、許可した人だけニックネーム、ほかは呼び名)。`?scope=group`: ログインしている人の、**自分のグループの中の順位** (見られない人は 403、ログインしていなければ 401) |
+| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`、組み込みの AI は別枠の `anchors` に段階・戦い方つき)。`userId` は返さない。のる人と名前は、見る人で決まる ([順位表と名前を見せる範囲](#順位表と名前を見せる範囲))。のる人だけで順位を付け直す。管理アプリで公開している間は、ログインなしでも見られる (「だれでも」にした人だけがのる)。`?scope=group`: ログインしている人の、**自分のグループの中の順位** (見られない人は 403、ログインしていなければ 401) |
 | `GET /api/league/pairs?mine=1` | 最近の対戦 |
 | `GET /api/league/pairs/:id` | 2試合の記録 (棋譜)。Bot のログは本人のぶんだけ |
 | `GET /api/league/status` | 負荷の状況・実行プログラムの状態 (最後の問い合わせ・試合中か)・データの置き場の使用量 (`diskBytes`。永続ディスクが足りなくなる前に気づくための目安) |
@@ -132,7 +132,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/name-requests/:serial/reject` `{reason?}` | 却下する (理由は本人に見える) |
 | `POST /api/admin/name-requests/approve-all` `{serials?}` | 警告のない申請を、まとめて承認する。承認した数 `approved` と、承認しなかったもの `skipped` を返す |
 | `POST /api/admin/groups` `{name, validityDays?, loginKeep?}` | グループを作る (同じ名前は 409。コードの期限（日数）を省くとサーバーの既定、`null` は期限なし。`loginKeep`: `"browser"` か 1〜30 の日数) |
-| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?, showRanking?}` | グループの名前・既定のコードの期限（日数）・ログインを残す長さ・参加者にグループの中の順位を見せるか (`showRanking`。既定は見せる。一覧では、見せないグループに `hideRanking: true`) を変える (`loginKeep: null` は「決めない」。公開申請のグループは 409) |
+| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?, showRanking?, visibility?}` | グループの名前・既定のコードの期限（日数）・ログインを残す長さ・参加者にグループの中の順位を見せるか (`showRanking`。既定は見せる。一覧では、見せないグループに `hideRanking: true`)・順位表と名前を見せる範囲の「はじめは」と「選べるのは」 (`visibility`: `{rankingDefault?, rankingMax?, nicknameDefault?, nicknameMax?}`。まるごと置き換える。`{}` で決まりなし。「はじめは」が「選べるのは」より広いと 400) を変える (`loginKeep: null` は「決めない」。公開申請のグループは 409) |
 | `POST /api/admin/groups/:id/cut-sessions` | このグループの全員をログアウトさせる (コードもプログラムも、そのまま) |
 | `POST /api/admin/groups/:id/delete` | グループを消す (メンバーがいる・公開申請のグループは 409) |
 | `POST /api/admin/codes/move` `{serials, group}` | 選んだコードを、既存のグループへ移す (公開申請のグループへは移せない) |
@@ -145,7 +145,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/participants/:userId/submission` `{language, source}` | 代理提出 (本人の許可を得て預かったプログラムを、その人の提出として登録する)。表示名・検査・頻度の制限は本人の提出と同じ。失効したコードの人は 409。本人のマイページに「管理者が代わりにエントリー」と出る (`proxy`) |
 | `POST /api/admin/participants/:userId/hidden` `{hidden}` | 公開ランキングで、ニックネームを出さない (本人の許可より優先)・出せるようにする |
 | `GET /api/admin/settings` / `POST /api/admin/settings` `{activeWithinDays?, paused?, anchorsEnabled?, publicRankingHours?, applyHours?}` | 対戦から外すまでの日数 (環境変数より優先)・試合の一時停止 (実行プログラムに新しい試合を渡さない)・組み込みの AI を使うか (環境変数より優先。設定の `anchors` に定義と成績)・ランキングの公開と公開申請の受付 (時間を決めて始める。1〜720 時間。0 ですぐにやめる。時間が来ると自動で戻る)。どれかが正しくなければ、何も変えない。`settings.json` に残る |
-| `GET /api/admin/ranking` `?group=ID` | 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う。`group` を付けると、そのグループの中の順位 (見せない設定のグループ・公開申請のグループも見られる。ないグループは 404) |
+| `GET /api/admin/ranking` `?group=ID&posting=1` | 順位表 (全員とニックネーム。行に、本人が選んだ順位表にのせる範囲 `visibility`)。大会の結果の書き出し・印刷に使う。`posting=1` は**掲示用**: 参加者が見るのと同じ (のせていない人を除いて順位を付け直し、名前も、その表を見る参加者に見せるもの)。`group` を付けると、そのグループの中の順位 (見せない設定のグループ・公開申請のグループも見られる。ないグループは 404) |
 | `POST /api/admin/notice` `{text, hours?}` | リーグの画面の上に出すお知らせ (200 文字まで。空で消す。`hours` を省くと、消すまで出す) |
 | `POST /api/admin/participants/:userId/excluded` `{excluded}` | 対戦とランキングから外す・戻す。外している間は、提出し直しもできない (`profiles.json` に残る) |
 | `GET /api/admin/status` | 状況 (確認待ちの件数・発行数・申請の受付・実行プログラムの最後の問い合わせ・今日の負荷・言語・データの使用量)。管理アプリのホームと定期確認に使う。データが空か (`empty`。ディスクが消えたサーバーを見分けて、自動で戻すため)・保守プログラムの最後の報告 (`agent`)・時間を決めて始めた公開と受付の期限 (`expires`。期限の 1 日前の通知に使う) |
@@ -196,7 +196,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 ### 保存するもの (`LEAGUE_DATA_DIR`)
 `league.json` (League の状態)、`submissions/` (提出)、`pairs/` (棋譜、14日で消す)、
 `invite-ledger.json` (発行したコードの台帳。ニックネームとグループは入るが、コードは持たない)、
-`applications/` (公開申請。受付キーは持たず、秘密鍵つきのハッシュだけ)、`profiles.json` (参加者ごとの設定: 公開用の呼び名・本人の許可・管理者の非表示と除外)、`settings.json` (管理アプリで切り替えた、公開と受付の期限・一時停止・お知らせ・対戦から外すまでの日数)。
+`applications/` (公開申請。受付キーは持たず、秘密鍵つきのハッシュだけ)、`profiles.json` (参加者ごとの設定: 呼び名・順位表と名前を見せる範囲・管理者の非表示と除外。前の形の `showNickname: true` は、どちらの範囲も「だれでも」と読む)、`settings.json` (管理アプリで切り替えた、公開と受付の期限・一時停止・お知らせ・対戦から外すまでの日数)。
 
 **Render の無料枠では、これらはスピンダウンや再デプロイのたびに消える** (無料の Web サービスには永続ディスクがない)。
 永続ディスクの付く有料のインスタンスにして、`LEAGUE_DATA_DIR` をディスクの接続先にする ([deploy.md](deploy.md))。
@@ -210,6 +210,21 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 - 見られないのは: **公開申請のグループ**の人 (知らない人どうしの集まりなので)、管理者が「見せない」にしたグループ (台帳のグループの `hideRanking`。比べさせたくない授業など) の人、ログインしていない人 (公開ランキングには、グループの切り替えを出さない)。
 - リーグの画面のランキングに「みんな / 自分のグループ」の切り替えが出る (見られる人だけ。最初は「自分のグループ」、そのあとは最後に選んだ方をブラウザが覚える)。マイページの「いまのプログラム」に、「自分のグループで ◯ 位」「みんなの中で ◯ 位」が出る。
 - 管理アプリの「ランキング」でグループを選ぶと、そのグループの順位表になる (見せない設定のグループも見られる)。CSV (全体の順位の列つき。ファイル名にグループの名前) と印刷も、そのまま使える。「グループ」の行の「操作」→「グループの順位を見る」からも開ける。
+
+### 順位表と名前を見せる範囲
+順位表にのりたくない人・ニックネームを知らない人に見せたくない人のために、本人が選ぶ (実装は `packages/invite/src/visibility.ts` と `core.ts` の `ranking`・`nameFor`)。
+見る人の範囲は入れ子: **自分のグループ ⊂ リーグの参加者みんな (ログインした人) ⊂ だれでも (公開)**。
+
+| 本人が選ぶもの | 選べる値 (狭い順) | 既定 |
+|---|---|---|
+| 順位表にのせる範囲 (`ranking`) | のせない `none` / 自分のグループの順位表だけ `group` / みんなの順位表まで `all` / 公開の順位表まで `public` | `all` |
+| ニックネームを見せる人 (`nickname`) | 自分のグループの人だけ `group` / リーグの参加者みんな `all` / だれでも `public` | `group` |
+
+- **順位表にのる人は、表で決まる**: みんなの順位表には `all` 以上、公開の順位表には `public`、グループの順位表には、そのグループの `group` 以上の人。のる人だけで順位を付け直す (番号が飛ぶと、だれかが抜けているとわかるので)。見る人ごとに順位の番号が変わらないよう、見る人では変えない。
+- **名前は、見る人で決まる**: 本人・同じグループの人 (公開申請のグループどうしは除く)・管理者にはニックネーム。ほかの参加者には `nickname` が `all` 以上ならニックネーム、ログインしていない人には `public` で管理者が止めていなければニックネーム。それ以外は呼び名 ([codenames.md](codenames.md))。順位表・対戦の一覧・対戦の記録の再生で、同じ決め方を通す。仮IDのままの人は、いつも呼び名。
+- **順位表にのせなくても、試合はする** (レーティングと対戦の組み方は変わらない)。マイページには、のせていたら何位かを見せる。
+- **グループの決まり (先生)**: グループごとに、本人が選ぶ前の値「**はじめは**」(`rankingDefault`・`nicknameDefault`) と、本人が選べるいちばん広い範囲「**選べるのは ◯◯ まで**」(`rankingMax`・`nicknameMax`) を決められる (台帳のグループの `visibility`)。選べる範囲を狭めても本人の選択は消さず、効く範囲だけを狭める (広げ直すと、また効く)。公開申請のグループには決めない (既定を使う)。
+- **管理アプリ**: 「ランキング」は、全員とニックネーム (本人の選択の印つき)。**掲示用**にすると、参加者が見るのと同じ表になる (教室に貼る・配るとき)。全体の掲示用は、どのグループでもない参加者が見る名前、グループの掲示用は、そのグループの人が見る名前。
 
 ## 実行プログラム (apps/runner)
 

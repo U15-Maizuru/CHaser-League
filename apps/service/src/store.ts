@@ -5,7 +5,7 @@
 //   pairs/<id>.json        1ペア (2試合) の記録とログ。League の保存期間を過ぎたら消す
 //   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
 //   applications/<id>.json 公開申請 (ニックネーム案と、承認の状態)。受付キーそのものは持たず、ハッシュだけ
-//   profiles.json          参加者ごとの設定 (公開用の呼び名・ニックネームを公開で出してよいか・管理者の非表示と除外)
+//   profiles.json          参加者ごとの設定 (呼び名・順位表と名前を見せる範囲・管理者の非表示と除外)
 //   devices.json           管理に使うスマホの台帳 (登録した端末。秘密のハッシュだけ)・通知の宛先
 //   vapid.json             通知 (Web Push) の鍵。なければ最初に作る
 //   mobile-audit.jsonl     スマホからの管理操作の記録
@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BotLanguage } from '@league/driver';
-import { loadLedger, saveLedger, type ApplicationState, type LabelWarning, type Ledger, type WatchSettings } from '@league/invite';
+import { loadLedger, saveLedger, type ApplicationState, type LabelWarning, type Ledger, type NicknameScope, type RankingScope, type WatchSettings } from '@league/invite';
 import type { LeagueSnapshot } from '@league/league';
 import type { MatchRecord, MatchResult } from '@league/referee';
 
@@ -72,9 +72,16 @@ export interface Application {
 export interface Profile {
   /** 公開用の呼び名 (色 + 動物)。最初に使うときに割り当てる */
   codename?: string;
-  /** 本人が、ニックネームを公開ランキングに出してよいと言っているか (既定は出さない) */
+  /** 本人が選んだ、順位表にのせる範囲 (visibility.ts)。ないときは、グループの最初の値か既定 */
+  rankingScope?: RankingScope;
+  /** 本人が選んだ、ニックネームを見せる範囲。ないときは、グループの最初の値か既定 */
+  nicknameScope?: NicknameScope;
+  /**
+   * 前の形: 本人が、ニックネームを公開ランキングに出してよいと言っているか。
+   * true は、順位表もニックネームも「だれでも」を選んだのと同じに読む (本人が範囲を選び直すと、消える)
+   */
   showNickname?: boolean;
-  /** 管理者が、公開ランキングでニックネームを出さないようにしているか (本人の許可より優先) */
+  /** 管理者が、公開の順位表でニックネームを見せないようにしているか (本人の選択より優先) */
   hidden?: boolean;
   /** 管理者が、対戦とランキングから外している (外している間は、提出し直しもできない) */
   excluded?: true;

@@ -1,12 +1,13 @@
-// 参加者 (ユーザー) ごとの設定: 公開用の呼び名・ニックネームを公開で出してよいか (本人)・公開で出さない (管理者)・対戦から外す (管理者)。
+// 参加者 (ユーザー) ごとの設定: 呼び名・順位表と名前を見せる範囲 (本人)・公開でニックネームを見せない (管理者)・対戦から外す (管理者)。
 // profiles.json に保存する。HTTP にも、リーグ (League) にも依存しない (リーグの表示や状態を変える操作は participants.ts)。
 
+import type { NicknameScope, OwnVisibility, RankingScope } from '@league/invite';
 import { isCodename, pickCodenames } from './codename.js';
 import { UserError } from './errors.js';
 import type { FileStore, Profile } from './store.js';
 
 /** 参加者の設定 (呼び名は、最初に使うときに割り当てるので、必ずある) */
-export type FullProfile = Required<Pick<Profile, 'codename' | 'showNickname' | 'hidden'>> & Pick<Profile, 'excluded'>;
+export type FullProfile = Required<Pick<Profile, 'codename' | 'hidden'>> & Pick<Profile, 'excluded'>;
 
 export class Profiles {
   private readonly map: Record<string, Profile>;
@@ -23,14 +24,24 @@ export class Profiles {
     return new Set(Object.values(this.map).flatMap((p) => (p.codename ? [p.codename] : [])));
   }
 
-  /** この参加者の設定 (呼び名がなければ、割り当てて保存する。既定は、ニックネームを公開で出さない) */
+  /** この参加者の設定 (呼び名がなければ、割り当てて保存する) */
   profileOf(userId: string): FullProfile {
     const p = (this.map[userId] ??= {});
     if (p.codename === undefined) {
       p.codename = pickCodenames(this.takenCodenames(), 1)[0]!;
       this.save();
     }
-    return { codename: p.codename, showNickname: p.showNickname === true, hidden: p.hidden === true, ...(p.excluded ? { excluded: true } : {}) };
+    return { codename: p.codename, hidden: p.hidden === true, ...(p.excluded ? { excluded: true } : {}) };
+  }
+
+  /** 本人が選んだ範囲 (選んでいないものは、ない)。前の形の「公開ランキングに出してよい」は、順位表もニックネームも「だれでも」と読む */
+  ownVisibility(userId: string): OwnVisibility {
+    const p = this.map[userId];
+    if (!p) return {};
+    const legacy = p.showNickname === true ? ('public' as const) : undefined;
+    const ranking = p.rankingScope ?? legacy;
+    const nickname = p.nicknameScope ?? legacy;
+    return { ...(ranking ? { ranking } : {}), ...(nickname ? { nickname } : {}) };
   }
 
   /** 管理者が、対戦とランキングから外しているか (外している間は、提出し直せない) */
@@ -58,27 +69,31 @@ export class Profiles {
     return pickCodenames(new Set([...this.takenCodenames(), mine]), count);
   }
 
-  /** 本人の設定を変える (渡したものだけ)。呼び名は、表の組み合わせで、ほかの人が使っていないものに限る */
-  setProfile(userId: string, input: { codename?: unknown; showNickname?: unknown }): FullProfile {
+  /**
+   * 本人の設定を変える (渡したものだけ)。呼び名は、表の組み合わせで、ほかの人が使っていないものに限る。
+   * 範囲の検査 (グループの上限) は、呼び出し側 (LeagueService.setProfile)
+   */
+  setProfile(userId: string, input: { codename?: unknown; ranking?: RankingScope; nickname?: NicknameScope }): FullProfile {
     this.profileOf(userId);
     const p = this.map[userId]!;
-    const { codename, showNickname } = input;
-    if (codename === undefined && showNickname === undefined) throw new UserError('変える設定がありません');
-    if (showNickname !== undefined && typeof showNickname !== 'boolean') throw new UserError('ニックネームを出すかどうかの指定が正しくありません');
+    const { codename, ranking, nickname } = input;
     if (codename !== undefined) {
       if (!isCodename(codename)) throw new UserError('その呼び名は選べません');
       const usedByOther = Object.entries(this.map).some(([id, other]) => id !== userId && other.codename === codename);
       if (usedByOther) throw new UserError('その呼び名は、もう使われています。別の呼び名を選んでください', 409);
       p.codename = codename;
     }
-    if (showNickname !== undefined) p.showNickname = showNickname;
+    if (ranking !== undefined || nickname !== undefined) {
+      // 前の形 (showNickname) は、いまの範囲に書き直してから消す (片方だけ変えても、もう片方が変わらないように)
+      const own = this.ownVisibility(userId);
+      delete p.showNickname;
+      const r = ranking ?? own.ranking;
+      const n = nickname ?? own.nickname;
+      if (r) p.rankingScope = r;
+      if (n) p.nicknameScope = n;
+    }
     this.save();
     return this.profileOf(userId);
   }
 
-  /** ログインなしの公開で、この人に出す名前 (本人が許可していて、非表示にされていなければニックネーム。ほかは呼び名) */
-  publicNameOf(userId: string, nickname: string): string {
-    const p = this.profileOf(userId);
-    return p.showNickname && !p.hidden ? nickname : p.codename;
-  }
 }

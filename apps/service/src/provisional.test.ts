@@ -104,9 +104,12 @@ describe('仮のニックネーム (仮ID)', () => {
     expect(JSON.stringify(inside.json)).not.toContain('A-02');
 
     expect((await admin().req('POST', '/api/admin/settings', { publicRankingHours: 1 })).status).toBe(200);
-    expect(names(await anon().req('GET', '/api/league/ranking'))).toContain(codename); // 公開は、ニックネームを出してよいと言うまで、呼び名
-    expect((await player.req('POST', '/api/league/me/profile', { showNickname: true })).status).toBe(200);
-    expect(names(await anon().req('GET', '/api/league/ranking'))).toContain('はやぶさ');
+    // 公開の順位表には、本人が「だれでも」にするまで、のらない。のせても、ニックネームを「だれでも」にするまで、呼び名
+    expect(names(await anon().req('GET', '/api/league/ranking'))).toEqual([]);
+    expect((await player.req('POST', '/api/league/me/profile', { ranking: 'public' })).status).toBe(200);
+    expect(names(await anon().req('GET', '/api/league/ranking'))).toEqual([codename]);
+    expect((await player.req('POST', '/api/league/me/profile', { nickname: 'public' })).status).toBe(200);
+    expect(names(await anon().req('GET', '/api/league/ranking'))).toEqual(['はやぶさ']);
   });
 
   it('ログインしている人にも、仮IDはニックネームとして出ない。ふつうの発行の人は、これまでどおり', async () => {
