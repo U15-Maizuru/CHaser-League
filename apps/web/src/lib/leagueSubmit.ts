@@ -62,7 +62,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   } catch {
     /* 本文が JSON でないとき */
   }
-  if (!res.ok) throw new LeagueError(json?.error ?? t('リーグに出せませんでした'), res.status);
+  if (!res.ok) throw new LeagueError(json?.error ?? t('リーグにエントリーできませんでした'), res.status);
   return json as T;
 }
 

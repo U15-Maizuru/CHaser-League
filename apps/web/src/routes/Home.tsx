@@ -33,7 +33,7 @@ export function Home() {
                 🏆
               </span>
               <span className="menu-tile__title">{t("リーグ")}</span>
-              <span className="menu-tile__desc">{t("作ったプログラムを出して、みんなと自動で対戦しよう")}</span>
+              <span className="menu-tile__desc">{t("作ったプログラムをエントリーして、みんなと自動で対戦しよう")}</span>
             </a>
           ) : null}
         </div>

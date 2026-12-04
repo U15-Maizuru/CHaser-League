@@ -1,4 +1,4 @@
-// リーグに出すための通信と判定。fetch は差し替える (サーバーは立てない)。
+// リーグにエントリーための通信と判定。fetch は差し替える (サーバーは立てない)。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkReady, latestEntry, league, LeagueError, type LeagueMe } from './leagueSubmit';
 
@@ -63,8 +63,8 @@ describe('通信', () => {
   });
 
   it('制限 (429) や検査の失敗の文言は、そのまま見せられる', async () => {
-    stubFetch([429, { ok: false, error: '続けて提出するときは、20 秒待ってください' }]);
-    await expect(league.submit('x')).rejects.toMatchObject({ status: 429, message: '続けて提出するときは、20 秒待ってください' });
+    stubFetch([429, { ok: false, error: '続けてエントリーするときは、20 秒待ってください' }]);
+    await expect(league.submit('x')).rejects.toMatchObject({ status: 429, message: '続けてエントリーするときは、20 秒待ってください' });
   });
 
   it('info: ログインなしで、公開申請を受け付けているかを聞く', async () => {
@@ -80,7 +80,7 @@ describe('通信', () => {
 
   it('本文が JSON でない失敗でも、決まった文言にする', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad Gateway</html>', { status: 502 })));
-    await expect(league.me()).rejects.toMatchObject({ status: 502, message: 'リーグに出せませんでした' });
+    await expect(league.me()).rejects.toMatchObject({ status: 502, message: 'リーグにエントリーできませんでした' });
   });
 });
 

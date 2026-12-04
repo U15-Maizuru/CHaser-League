@@ -17,7 +17,7 @@ import * as Blockly from 'blockly/core';
 import './Create.css';
 import { t, tf } from '../i18n';
 
-// 「リーグに出す」は、リーグに組み込んだビルド (VITE_LEAGUE_URL あり) だけ。条件をここに直接書くので、
+// 「リーグにエントリー」は、リーグに組み込んだビルド (VITE_LEAGUE_URL あり) だけ。条件をここに直接書くので、
 // ないビルド (デスクトップ版・単体) では、この行ごと取り除かれ、ダイアログの部品も、通信の部品も、入らない
 const LeagueSubmitDialog = import.meta.env.VITE_LEAGUE_URL ? lazy(() => import('../components/LeagueSubmitDialog')) : null;
 
@@ -216,7 +216,7 @@ export function Create() {
             </button>
             {LeagueSubmitDialog && (
               <button className="btn" onClick={() => setLeagueOpen(true)} disabled={!workspace || running}>
-                {t("リーグに出す")}
+                {t("リーグにエントリー")}
               </button>
             )}
           </div>

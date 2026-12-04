@@ -247,9 +247,9 @@ export class LeagueService {
     const recent = (this.submits.get(userId) ?? []).filter((t) => now - t < DAY_MS);
     const last = recent[recent.length - 1];
     if (last !== undefined && now - last < SUBMIT_INTERVAL_MS) {
-      throw new UserError(`続けて提出するときは、${Math.ceil((SUBMIT_INTERVAL_MS - (now - last)) / 1000)} 秒待ってください`, 429);
+      throw new UserError(`続けてエントリーするときは、${Math.ceil((SUBMIT_INTERVAL_MS - (now - last)) / 1000)} 秒待ってください`, 429);
     }
-    if (recent.length >= SUBMIT_PER_DAY) throw new UserError(`提出は1日 ${SUBMIT_PER_DAY} 回までです`, 429);
+    if (recent.length >= SUBMIT_PER_DAY) throw new UserError(`エントリーは1日 ${SUBMIT_PER_DAY} 回までです`, 429);
     return recent;
   }
 
