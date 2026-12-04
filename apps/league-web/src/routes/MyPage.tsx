@@ -30,6 +30,18 @@ function Current({ entry }: { entry: MyEntry }) {
         </p>
       ) : null}
       <dl className="league-stats">
+        {entry.groupRank ? (
+          <div className="league-stat">
+            <dd className="league-stat__value">{tf('{n} 位', { n: entry.groupRank })}</dd>
+            <dt className="league-stat__label">{t('自分のグループで')}</dt>
+          </div>
+        ) : null}
+        {entry.rank ? (
+          <div className="league-stat">
+            <dd className="league-stat__value">{tf('{n} 位', { n: entry.rank })}</dd>
+            <dt className="league-stat__label">{t('みんなの中で')}</dt>
+          </div>
+        ) : null}
         <div className="league-stat">
           <dd className="league-stat__value">{ratingText(entry.rating, entry.rd)}</dd>
           <dt className="league-stat__label">{t('レーティング')}</dt>

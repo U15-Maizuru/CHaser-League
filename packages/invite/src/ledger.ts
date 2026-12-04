@@ -66,6 +66,8 @@ export interface GroupRecord {
   loginKeep?: LoginKeep;
   /** この時刻 (ms) より前に作った、このグループの全員のログインは、使えない */
   sessionsSince?: number;
+  /** 参加者に、グループの中の順位を見せない (ないときは、見せる。公開申請のグループは、いつも見せない) */
+  hideRanking?: true;
 }
 
 export interface Ledger {
@@ -102,6 +104,7 @@ export function checkLedgerShape(value: unknown): string | null {
     const ok = g && Number.isInteger(g.id) && g.id >= 0 && typeof g.name === 'string' && g.name !== '' && typeof g.createdAt === 'number' && (g.validityDays === null || Number.isInteger(g.validityDays));
     if (!ok || ids.has(g.id)) return '台帳のグループの記録が正しくありません';
     if (g.loginKeep !== undefined && !isLoginKeep(g.loginKeep)) return '台帳のグループの、ログインを残す長さが正しくありません';
+    if (g.hideRanking !== undefined && g.hideRanking !== true) return '台帳のグループの、順位を見せるかどうかの設定が正しくありません';
     ids.add(g.id);
   }
   if ([...ids].some((id) => id >= (l.nextGroupId as number))) return '台帳のグループの番号が正しくありません';

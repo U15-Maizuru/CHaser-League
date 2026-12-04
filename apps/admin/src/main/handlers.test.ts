@@ -336,6 +336,31 @@ describe('操作', () => {
     expect(t.saved[0]!.content).toContain('(暫定),はな');
   });
 
+  it('グループの中の順位表: グループを付けて読む。CSV のファイル名に、グループの名前 (使えない文字は _) が入る', async () => {
+    const row = (rank: number, name: string) => ({ rank, id: name, name, rating: 1600, rd: 50, score: 1500, games: 9, wins: 5, draws: 1, losses: 3, overallRank: 7 });
+    const t = setup({
+      respond: (c) =>
+        c.url.endsWith('/groups') ? { json: { ok: true, groups: [{ id: 2, name: '舞鶴 11/3' }] } } : { json: { ok: true, ranked: [row(1, 'たろう')], provisional: [], anchors: [] } },
+    });
+    expect(await t.handlers.ranking(2)).toMatchObject({ ok: true, value: { ranked: [{ name: 'たろう', overallRank: 7 }] } });
+    expect(t.calls[0]!.url).toBe('https://league.example/api/admin/ranking?group=2');
+    expect(await t.handlers.saveRankingCsv(2)).toEqual({ ok: true, value: { path: 'C:\\out\\ranking-舞鶴_11_3-20261120.csv' } });
+    expect(t.saved[0]!.content).toContain('1,7,たろう,1600');
+    // 形が違うものは、送らない
+    const before = t.calls.length;
+    expect(await t.handlers.ranking('2' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.saveRankingCsv(-1)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(before);
+  });
+
+  it('グループの設定: 参加者にグループの中の順位を見せるかを送る。形が違えば送らない', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, groups: [] } }) });
+    await t.handlers.updateGroup(1, { showRanking: false });
+    expect(t.calls[0]).toMatchObject({ url: 'https://league.example/api/admin/groups/1', body: { showRanking: false } });
+    expect(await t.handlers.updateGroup(1, { showRanking: 'no' as never })).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(1);
+  });
+
   it('代理提出: 参加者・言語・プログラムをサーバーに送る。プログラムが空・だれかが選ばれていなければ、送らない', async () => {
     const t = setup({ respond: () => ({ status: 201, json: { ok: true, participants: [] } }) });
     expect(await t.handlers.submitForParticipant('u1', 'python', 'print(1)')).toEqual({ ok: true, value: [] });

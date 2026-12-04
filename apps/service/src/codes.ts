@@ -232,10 +232,16 @@ export class CodeAdmin {
   }
 
   /** グループの名前・有効日数を変える。公開申請のグループは変えられない (409)。ほかのグループと同じ名前は断る (409) */
-  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown; loginKeep?: unknown }): GroupView[] {
+  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown }): GroupView[] {
     const gid = this.groupIdOf(id);
-    if (changes.name === undefined && changes.validityDays === undefined && changes.loginKeep === undefined) throw new UserError('変えるもの (名前・有効日数・ログインを残す長さ) を指定してください');
-    const patch: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null } = {};
+    if (changes.name === undefined && changes.validityDays === undefined && changes.loginKeep === undefined && changes.showRanking === undefined) {
+      throw new UserError('変えるもの (名前・有効日数・ログインを残す長さ・グループの中の順位を見せるか) を指定してください');
+    }
+    const patch: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean } = {};
+    if (changes.showRanking !== undefined) {
+      if (typeof changes.showRanking !== 'boolean') throw new UserError('グループの中の順位を見せるかは、true か false にしてください');
+      patch.showRanking = changes.showRanking;
+    }
     if (changes.loginKeep !== undefined) patch.loginKeep = this.vetLoginKeep(changes.loginKeep);
     if (changes.name !== undefined) patch.name = this.vetGroupName(changes.name);
     if (changes.validityDays !== undefined) patch.validityDays = this.vetValidityDays(changes.validityDays);

@@ -73,6 +73,13 @@
   font-size: 0.9rem;
 }
 
+/* ランキングの「みんな / 自分のグループ」の切り替え (幅いっぱいに広げない)。
+   .seg は overflow: hidden なので、縦に並べる枠の中では、下の表が長いと高さが縮んで見えなくなる。縮ませない */
+.league-scope {
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+
 .league-rank {
   font-weight: 700;
   font-size: var(--fs-lg);

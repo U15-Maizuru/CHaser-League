@@ -87,4 +87,11 @@ describe('表示・CSV', () => {
     const csv = rankingToCsv({ ranked: [row(1, 'たろう', 1612.4)], provisional: [row(0, 'は,な', 1500)], anchors: [ai] });
     expect(csv.split('\r\n')).toEqual(['﻿順位,名前,レーティング,試合,勝ち,引き分け,負け', '1,たろう,1612,3,2,0,1', '(暫定),"は,な",1500,3,2,0,1', '(AI),スカウト,1445,3,2,0,1', '']);
   });
+
+  it('グループの中の順位表の CSV: 全体の順位の列が付く (暫定の人と AI は空)', () => {
+    const row = (rank: number, name: string, overallRank: number) => ({ rank, id: name, name, rating: 1500, rd: 50, score: 0, games: 3, wins: 2, draws: 0, losses: 1, overallRank });
+    const ai = { rank: 0, id: 'ai', name: 'スカウト', rating: 1445, rd: 50, score: 0, games: 3, wins: 2, draws: 0, losses: 1, level: 2, style: '偵察', summary: '' };
+    const csv = rankingToCsv({ ranked: [row(1, 'たろう', 4)], provisional: [row(0, 'はな', 0)], anchors: [ai] });
+    expect(csv.split('\r\n')).toEqual(['﻿順位,全体の順位,名前,レーティング,試合,勝ち,引き分け,負け', '1,4,たろう,1500,3,2,0,1', '(暫定),,はな,1500,3,2,0,1', '(AI),,スカウト,1445,3,2,0,1', '']);
+  });
 });

@@ -146,6 +146,9 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   router.get('/me', auth, (_req, res) => {
     const s = me(res);
     service.touchUser(s.userId);
+    // グループの中の順位を見られる人 (公開申請のグループと、管理者が「見せない」にしたグループの人は、見られない)
+    const group = ledger.rankingGroupOf(s.serial);
+    const ranks = service.ranksOf(s.userId, group ?? undefined);
     res.json({
       ok: true,
       userId: s.userId,
@@ -155,7 +158,9 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
       // 出したニックネームの申請 (確認待ち・却下)。なければ null
       nameRequest: nameRequests.stateOf(s.serial),
       languages: config.languages,
-      entries: service.entriesOf(s.userId),
+      // 順位のついた参加者には、全体の順位 (rank) と、グループの中の順位 (groupRank。見られる人だけ) が付く
+      entries: service.entriesOf(s.userId).map((e) => ({ ...e, ...ranks.get(e.id) })),
+      groupRanking: group !== null,
       profile: service.profiles.profileOf(s.userId),
     });
   });
@@ -216,8 +221,16 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   // ランキングは、管理アプリで公開している間だけ、ログインしていなくても見られる。
   // ログインしている人には、ニックネーム。していない人 (公開) には、許可した人だけニックネーム、あとは呼び名
   const rankingAuth = (req: Request, res: Response, next: NextFunction): void => (service.publicRanking.active ? next() : auth(req, res, next));
+  // ?scope=group: ログインしている人の、自分のグループの中の順位 (グループは外から選ばせない。グループの名前は返さない)
   router.get('/ranking', rankingAuth, (req, res) => {
-    res.json({ ok: true, ...service.ranking({ publicView: sessionOf(req) === null }) });
+    const s = sessionOf(req);
+    if (req.query.scope === 'group') {
+      if (!s) return void res.status(401).json({ ok: false, error: 'ログインしてください' });
+      const group = ledger.rankingGroupOf(s.serial);
+      if (group === null) return void res.status(403).json({ ok: false, error: 'グループの中の順位は、見られません' });
+      return void res.json({ ok: true, ...service.ranking({ group }) });
+    }
+    res.json({ ok: true, ...service.ranking({ publicView: s === null }) });
   });
 
   router.get('/pairs', auth, (req, res) => {

@@ -60,6 +60,8 @@ export interface GroupView {
   fixed: boolean;
   /** ログインを残す長さ (一人ずつの設定がなければ、これ)。ないときは、サーバーの既定 */
   loginKeep?: LoginKeep;
+  /** 参加者に、グループの中の順位を見せない (公開申請のグループは、いつも見せないので、付かない) */
+  hideRanking?: true;
 }
 
 export type IssuedStatus = 'active' | 'revoked' | 'expired';
@@ -99,9 +101,11 @@ export interface RankingRowView {
   wins: number;
   draws: number;
   losses: number;
+  /** グループで絞った順位表のときだけ: 全体での順位 (暫定の人は 0) */
+  overallRank?: number;
 }
 
-/** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る) */
+/** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。グループで絞ったときは、rank がグループの中の順位になる */
 export interface RankingView {
   ranked: RankingRowView[];
   /** 試合が足りない人 (暫定) */

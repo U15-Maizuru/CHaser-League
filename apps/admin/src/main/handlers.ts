@@ -157,10 +157,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         if (c.name !== undefined && typeof c.name !== 'string') throw new Error('グループの名前が正しくありません');
         if (c.validityDays !== undefined && c.validityDays !== null && (typeof c.validityDays !== 'number' || !Number.isInteger(c.validityDays))) throw new Error('有効日数は、整数か、期限なしにしてください');
         if (c.loginKeep !== undefined && c.loginKeep !== null && !isLoginKeep(c.loginKeep)) throw new Error('ログインを残す長さが正しくありません');
+        if (c.showRanking !== undefined && typeof c.showRanking !== 'boolean') throw new Error('グループの中の順位を見せるかが正しくありません');
         return await client().updateGroup(id, {
           ...(c.name !== undefined ? { name: c.name } : {}),
           ...(c.validityDays !== undefined ? { validityDays: c.validityDays } : {}),
           ...(c.loginKeep !== undefined ? { loginKeep: c.loginKeep } : {}),
+          ...(c.showRanking !== undefined ? { showRanking: c.showRanking } : {}),
         });
       }),
 
@@ -305,16 +307,24 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return await client().deleteDevice(id);
       }),
 
-    ranking: () => wrap(() => client().ranking()),
+    ranking: (group) =>
+      wrap(async () => {
+        if (group !== undefined && (typeof group !== 'number' || !Number.isInteger(group) || group < 0)) throw new Error('グループが正しくありません');
+        return await client().ranking(group);
+      }),
 
-    saveRankingCsv: () =>
-      wrap(async () =>
-        deps.saveFile({
-          defaultName: `ranking-${stamp(now())}.csv`,
-          content: rankingToCsv(await client().ranking()),
+    saveRankingCsv: (group) =>
+      wrap(async () => {
+        if (group !== undefined && (typeof group !== 'number' || !Number.isInteger(group) || group < 0)) throw new Error('グループが正しくありません');
+        // グループの順位表は、ファイル名にグループの名前を入れる (ファイル名に使えない文字は _ にする)
+        const name = group === undefined ? undefined : (await client().groups()).find((g) => g.id === group)?.name;
+        const part = name === undefined ? '' : `-${name.replace(/[\\/:*?"<>|\s]/g, '_')}`;
+        return deps.saveFile({
+          defaultName: `ranking${part}-${stamp(now())}.csv`,
+          content: rankingToCsv(await client().ranking(group)),
           filter: { name: 'CSV', extension: 'csv' },
-        }),
-      ),
+        });
+      }),
 
     saveCsv: (entries) =>
       wrap(async () => {

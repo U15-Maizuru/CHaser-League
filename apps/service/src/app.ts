@@ -75,6 +75,11 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     const serial = serialOfUserId(userId);
     return serial !== null && ledger.isProvisional(serial);
   });
+  // グループの中の順位 (リーグの画面・管理アプリ) のために、人のグループを台帳から引く
+  service.useGroupOf((userId) => {
+    const serial = serialOfUserId(userId);
+    return serial === null ? undefined : ledger.groupOf(serial);
+  });
   const signer = new SessionSigner(config.inviteSecret);
   const nicknames = new NicknameRules(ledger, store);
   const apply = new ApplyService(store, ledger, nicknames, config, now);

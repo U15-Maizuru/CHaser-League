@@ -15,7 +15,17 @@ export type GroupsTab = (typeof TABS)[number]['id'];
  * 講習会の準備は「グループを作る → コードを発行 → 印刷」と続くので、発行は、グループの中にある。
  * 発行したコードの再表示・期限の延長・印刷・失効は、「参加者」の一覧で行う。承認は、「申請」で行う
  */
-export function GroupsSection({ serverUrl, initialTab, onShowMembers }: { serverUrl: string; initialTab: GroupsTab | null; onShowMembers: (id: number) => void }) {
+export function GroupsSection({
+  serverUrl,
+  initialTab,
+  onShowMembers,
+  onShowRanking,
+}: {
+  serverUrl: string;
+  initialTab: GroupsTab | null;
+  onShowMembers: (id: number) => void;
+  onShowRanking: (id: number) => void;
+}) {
   const [tab, setTab] = useState<GroupsTab>(initialTab ?? 'list');
   /** 「コードを発行…」を押したグループ (発行の画面で、最初から選んでおく) */
   const [preset, setPreset] = useState<number | null>(null);
@@ -33,6 +43,7 @@ export function GroupsSection({ serverUrl, initialTab, onShowMembers }: { server
       {tab === 'list' ? (
         <GroupsPage
           onShowMembers={onShowMembers}
+          onShowRanking={onShowRanking}
           onIssue={(id) => {
             setPreset(id);
             setTab('issue');

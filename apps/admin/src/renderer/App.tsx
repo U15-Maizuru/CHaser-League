@@ -19,6 +19,8 @@ export function App() {
   const [serverTab, setServerTab] = useState<ServerTab | null>(null);
   // 「グループ」から、そのグループの人の一覧へ行くときの、絞り込み先
   const [peopleGroup, setPeopleGroup] = useState<number | null>(null);
+  // 「グループ」から、そのグループの中の順位表へ行くときの、グループ
+  const [rankingGroup, setRankingGroup] = useState<number | null>(null);
   // 確認待ちの件数 (メインが定期的に見に行く)。null: 取れない (設定がない・つながらない)
   const [pending, setPending] = useState<number | null>(null);
   // 件数が変わったら、申請の一覧とホームを読み直す
@@ -101,9 +103,13 @@ export function App() {
               setPeopleGroup(id);
               go('people');
             }}
+            onShowRanking={(id) => {
+              setRankingGroup(id);
+              go('ranking');
+            }}
           />
         ) : null}
-        {current === 'ranking' ? <RankingMenuPage /> : null}
+        {current === 'ranking' ? <RankingMenuPage jumpGroup={rankingGroup} onJumpHandled={() => setRankingGroup(null)} /> : null}
         {current === 'server' ? (
           <ServerPage
             settings={settings}

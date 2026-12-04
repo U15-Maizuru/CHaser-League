@@ -42,6 +42,8 @@ export interface AdminRouteDeps {
 export function adminRouter(deps: AdminRouteDeps): Router {
   const { codes, apply, service, ledger, participants, nameRequests } = deps;
   const router = express.Router();
+  /** URL の中のグループの ID */
+  const groupId = (raw: string): number => (/^[0-9]{1,9}$/.test(raw) ? Number(raw) : Number.NaN);
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、招待コードが入る
@@ -168,10 +170,17 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
-  // 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う
-  router.get('/ranking', (_req, res) => {
-    res.json({ ok: true, ...service.ranking() });
-  });
+  // 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う。
+  // ?group=ID: そのグループの人だけにして、順位を付け直す (行に、全体の順位が付く)
+  router.get(
+    '/ranking',
+    handle((req, res) => {
+      if (req.query.group === undefined) return void res.json({ ok: true, ...service.ranking() });
+      const id = groupId(String(req.query.group));
+      if (!ledger.groupById(id)) throw new UserError('そのグループはありません', 404);
+      res.json({ ok: true, ...service.ranking({ group: id }) });
+    }),
+  );
 
   // リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (省略は、消すまで)
   router.post(
@@ -190,7 +199,6 @@ export function adminRouter(deps: AdminRouteDeps): Router {
   });
 
   // グループを作る・名前と有効日数を変える・消す (メンバーがいないものだけ)。ID は、画面には出さない
-  const groupId = (raw: string): number => (/^[0-9]{1,9}$/.test(raw) ? Number(raw) : Number.NaN);
   router.post(
     '/groups',
     requireJson,
@@ -203,8 +211,11 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/groups/:id',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown };
-      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays, loginKeep: body.loginKeep }) });
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown };
+      res.json({
+        ok: true,
+        groups: codes.updateGroup(groupId(String(req.params.id)), { name: body.name, validityDays: body.validityDays, loginKeep: body.loginKeep, showRanking: body.showRanking }),
+      });
     }),
   );
   // このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに)
