@@ -154,7 +154,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
     case 'login': {
       const saveBlock = (
         <>
-          <p>{t('あとで出すときは、先に保存しておこう。招待コードをもらったら、保存したファイルを「読み込み」で開いて、もういちど「リーグに出す」を押そう。')}</p>
+          <p>{t('あとでエントリーするときは、先に保存しておこう。招待コードをもらったら、保存したファイルを「読み込み」で開いて、もういちど「リーグにエントリー」を押そう。')}</p>
           <p className="league-dialog__sub">
             {draftSaved
               ? t('ブロックは、このブラウザにも保存しました。ページを開き直しても、もどります。')
@@ -169,7 +169,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       );
       body = (
         <>
-          <p>{t('作ったプログラムを出すと、ほかの人のプログラムと自動で対戦して、ランキングが出ます。')}</p>
+          <p>{t('作ったプログラムをエントリーすると、ほかの人のプログラムと自動で対戦して、ランキングが出ます。')}</p>
           <p>
             <strong>{t('まず、リーグにログインしてください。')}</strong>
           </p>
@@ -260,13 +260,13 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       body = (
         <>
           <p>
-            <strong>{tf('{name} さんとして出します。', { name: me.nickname })}</strong>
+            <strong>{tf('{name} さんとしてエントリーします。', { name: me.nickname })}</strong>
           </p>
           <p>{tf('ブロック {n} 個', { n: blocks.current })}</p>
           <p>
             {latest
-              ? tf('いまの提出 (レーティング {rating}・{games} 試合) と入れ替わります。レーティングは引き継ぎます。', { rating: Math.round(latest.rating), games: latest.games })
-              : t('はじめての提出です。')}
+              ? tf('いまのプログラム (レーティング {rating}・{games} 試合) と入れ替わります。レーティングは引き継ぎます。', { rating: Math.round(latest.rating), games: latest.games })
+              : t('はじめてのエントリーです。')}
           </p>
           {error && (
             <p className="notice" role="alert">
@@ -278,7 +278,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       actions = (
         <>
           <button className="btn btn--primary" onClick={() => void send(me)} disabled={sending}>
-            {sending ? t('出しています…') : t('出す')}
+            {sending ? t('エントリーしています…') : t('エントリー')}
           </button>
           <button className="btn" onClick={close} disabled={sending}>
             {t('やめる')}
@@ -307,7 +307,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       body = (
         <>
           <p>
-            <strong>{t('出しました。')}</strong>
+            <strong>{t('エントリーしました。')}</strong>
           </p>
           <p>{t('対戦は、自動で行われます。結果は、リーグの画面で見られます。')}</p>
           <a className="btn btn--primary" href={leagueUrl} target="_blank" rel="noopener noreferrer">
@@ -342,7 +342,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
   }
 
   return (
-    <Modal title={t('リーグに出す')} onClose={close} actions={actions}>
+    <Modal title={t('リーグにエントリー')} onClose={close} actions={actions}>
       <div className="league-dialog">{body}</div>
     </Modal>
   );

@@ -28,7 +28,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done: bo
 /**
  * 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する (ブラウザを使えない人など)。
  * ① だれの提出か (発行済みのコードと、提出のある参加者から、探して選ぶ) → ② プログラム (ファイルか貼り付け) → ③ 確認して提出。
- * ニックネーム・提出の検査・頻度の制限は、本人の提出と同じ。本人のマイページには、「管理者が代理で提出」と出る。
+ * ニックネーム・提出の検査・頻度の制限は、本人の提出と同じ。本人のマイページには、「管理者が代わりにエントリー」と出る。
  * initialUserId: 参加者の一覧の「代理で提出」から来たとき、最初から選んでおく人
  */
 export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
@@ -272,7 +272,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
       <Step n={3} title="確認して、提出します" done={false}>
         {usable && hasSource && lang !== '' ? (
           <p className="step__summary">
-            <strong>{target!.nickname}</strong> さんの提出として、{languageText(lang)}のプログラム ({stats.lines} 行{converted ? '。ブロックのファイルから変換' : ''}) を登録します。本人のマイページには、「管理者が代理で提出」と出ます。
+            <strong>{target!.nickname}</strong> さんの提出として、{languageText(lang)}のプログラム ({stats.lines} 行{converted ? '。ブロックのファイルから変換' : ''}) を登録します。本人のマイページには、「管理者が代わりにエントリー」と出ます。
           </p>
         ) : (
           <ul className="checklist">

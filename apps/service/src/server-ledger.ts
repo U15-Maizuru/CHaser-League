@@ -167,12 +167,29 @@ export class ServerLedger {
           active: mine.filter((e) => e.revokedAt === undefined).length,
           fixed,
           ...(g.loginKeep !== undefined ? { loginKeep: g.loginKeep } : {}),
+          ...(g.hideRanking && !fixed ? { hideRanking: true as const } : {}),
         };
       });
   }
 
-  /** グループの名前・有効日数を変える (名前の検査は、呼び出し側)。公開申請のグループは変えられない。ほかと同じ名前は断る。保存する */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null }): GroupChange {
+  /** この人 (通し番号) のグループの ID。台帳にない人は undefined */
+  groupOf(serial: number): number | undefined {
+    return this.entries.get(serial)?.group;
+  }
+
+  /**
+   * この人に見せる、グループの中の順位のグループの ID。見せないときは null:
+   * 公開申請のグループ (知らない人どうしの集まりなので、グループとしての順位に意味がない) と、管理者が「見せない」にしたグループ
+   */
+  rankingGroupOf(serial: number): number | null {
+    const id = this.groupOf(serial);
+    if (id === undefined || id === PUBLIC_APPLY_GROUP) return null;
+    const g = this.groupById(id);
+    return g && !g.hideRanking ? id : null;
+  }
+
+  /** グループの名前・有効日数・ログインを残す長さ・順位を見せるかを変える (名前の検査は、呼び出し側)。公開申請のグループは変えられない。ほかと同じ名前は断る。保存する */
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean }): GroupChange {
     const g = this.groupById(id);
     if (!g) return 'not-found';
     if (id === PUBLIC_APPLY_GROUP) return 'fixed';
@@ -185,6 +202,8 @@ export class ServerLedger {
     // null は「決めない (サーバーの既定に戻す)」
     if (changes.loginKeep === null) delete g.loginKeep;
     else if (changes.loginKeep !== undefined) g.loginKeep = changes.loginKeep;
+    if (changes.showRanking === true) delete g.hideRanking;
+    else if (changes.showRanking === false) g.hideRanking = true;
     this.store.saveInviteLedger(this.ledger);
     return 'ok';
   }

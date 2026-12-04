@@ -30,8 +30,8 @@ export type PublicEntry = Pick<Entry, 'id' | 'name' | 'rating' | 'rd' | 'status'
   proxy?: true;
 };
 
-/** 画面に出す順位表。userId は出さない */
-type PublicRow = Omit<RankingResult['ranked'][number], 'userId'>;
+/** 画面に出す順位表。userId は出さない。グループで絞った表では、rank がグループの中の順位で、overallRank が全体の順位 (暫定の人は 0) */
+type PublicRow = Omit<RankingResult['ranked'][number], 'userId'> & { overallRank?: number };
 export interface ServiceRanking {
   ranked: PublicRow[];
   provisional: PublicRow[];
@@ -57,6 +57,8 @@ export class LeagueService {
   private submits = new Map<string, number[]>();
   /** 仮のニックネーム (仮ID) のままの人か (台帳が決める。台帳のないテストなどでは、だれも仮ではない) */
   private isProvisional: (userId: string) => boolean = () => false;
+  /** この人のグループの ID (台帳が決める。台帳のないテストなどでは、だれもグループに入っていない) */
+  private groupOfUser: (userId: string) => number | undefined = () => undefined;
   private usage = 0;
   private usageAt = -Infinity;
 
@@ -161,6 +163,11 @@ export class LeagueService {
     this.isProvisional = check;
   }
 
+  /** 人のグループを調べる関数を、つなぐ (台帳ができたあとで) */
+  useGroupOf(groupOf: (userId: string) => number | undefined): void {
+    this.groupOfUser = groupOf;
+  }
+
   /**
    * 画面に出す名前。仮のニックネーム (仮ID) のままの人は、仮IDを出さず、呼び名 (codename) にする (名前が決まるまで)。
    * 保存してある名前 (entry.name・提出・棋譜) は、台帳のニックネームのまま。出すときに、ここを通す
@@ -240,9 +247,9 @@ export class LeagueService {
     const recent = (this.submits.get(userId) ?? []).filter((t) => now - t < DAY_MS);
     const last = recent[recent.length - 1];
     if (last !== undefined && now - last < SUBMIT_INTERVAL_MS) {
-      throw new UserError(`続けて提出するときは、${Math.ceil((SUBMIT_INTERVAL_MS - (now - last)) / 1000)} 秒待ってください`, 429);
+      throw new UserError(`続けてエントリーするときは、${Math.ceil((SUBMIT_INTERVAL_MS - (now - last)) / 1000)} 秒待ってください`, 429);
     }
-    if (recent.length >= SUBMIT_PER_DAY) throw new UserError(`提出は1日 ${SUBMIT_PER_DAY} 回までです`, 429);
+    if (recent.length >= SUBMIT_PER_DAY) throw new UserError(`エントリーは1日 ${SUBMIT_PER_DAY} 回までです`, 429);
     return recent;
   }
 
@@ -301,21 +308,45 @@ export class LeagueService {
    * 順位表。userId は返さない。publicView: ログインしていない人が見る (公開) とき、ニックネームを出してよいと言っていない人
    * (と、管理者が非表示にした人) は、公開用の呼び名にする。組み込みの AI は、別枠 (anchors) で、名前はそのまま
    */
-  ranking(options: { publicView?: boolean } = {}): ServiceRanking {
+  ranking(options: { publicView?: boolean; group?: number } = {}): ServiceRanking {
     const r = this.league.ranking(this.now());
     const strip = (row: RankingResult['ranked'][number]): PublicRow => {
       const { userId, ...rest } = row;
       return options.publicView ? { ...rest, name: this.publicNameOf(userId, row.name) } : { ...rest, name: this.displayName(userId, row.name) };
     };
+    // group: そのグループの人だけにして、順位を付け直す。対戦は全体の中で組むので、レーティングと並べる値 (score) は、全体の表と同じ
+    const { group } = options;
+    const member = (row: RankingResult['ranked'][number]): boolean => this.inGroup(row.userId, group);
     return {
-      ranked: r.ranked.map(strip),
-      provisional: r.provisional.map(strip),
+      ranked: group === undefined ? r.ranked.map(strip) : r.ranked.filter(member).map((row, i) => ({ ...strip(row), rank: i + 1, overallRank: row.rank })),
+      provisional: group === undefined ? r.provisional.map(strip) : r.provisional.filter(member).map((row) => ({ ...strip(row), overallRank: 0 })),
       anchors: r.anchors.flatMap((row) => {
         const a = this.anchors.get(row.id);
         const { userId: _userId, ...rest } = row;
         return a ? [{ ...rest, level: a.level, style: a.style, summary: a.summary }] : [];
       }),
     };
+  }
+
+  /**
+   * この人の参加者の順位 (参加者の ID → 順位)。順位のついたものだけ。group を渡すと、そのグループの中の順位 (groupRank) も付ける。
+   * マイページに出す
+   */
+  ranksOf(userId: string, group?: number): Map<string, { rank: number; groupRank?: number }> {
+    const ranked = this.league.ranking(this.now()).ranked;
+    const out = new Map<string, { rank: number; groupRank?: number }>();
+    let groupRank = 0;
+    for (const row of ranked) {
+      const member = this.inGroup(row.userId, group);
+      if (member) groupRank += 1;
+      if (row.userId === userId) out.set(row.id, { rank: row.rank, ...(member ? { groupRank } : {}) });
+    }
+    return out;
+  }
+
+  /** この人が、そのグループに入っているか (group がなければ、入っていない) */
+  private inGroup(userId: string, group: number | undefined): boolean {
+    return group !== undefined && this.groupOfUser(userId) === group;
   }
 
   // ---------------------------------------------------------------- 対戦の記録・状況

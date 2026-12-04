@@ -110,12 +110,12 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/league/logout` | |
 | `POST /api/league/me/nickname` `{nickname}` | ニックネームを申し込む (検査を通ったものだけ。確認待ちの前の申請は置き換わる)。管理者が承認するまで、名前は変わらない |
 | `POST /api/league/me/nickname/cancel` | 出した申請を取り下げる (確認待ち・却下の、どちらも消す) |
-| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、出した申請 (`nameRequest`: 確認待ち `pending`、または却下 `rejected` と理由。なければ null)、ニックネーム (`nickname`。発行のときに決まったもの。**仮IDのままの人は、呼び名**が入り、`provisional: true`)、公開での名前の設定 (`profile`) |
+| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、出した申請 (`nameRequest`: 確認待ち `pending`、または却下 `rejected` と理由。なければ null)、ニックネーム (`nickname`。発行のときに決まったもの。**仮IDのままの人は、呼び名**が入り、`provisional: true`)、公開での名前の設定 (`profile`)。順位のついた参加者には、全体の順位 (`rank`) と、自分のグループの中の順位 (`groupRank`。見られる人だけ) が付く。`groupRanking`: 自分のグループの中の順位を見られるか ([グループの中の順位](#グループの中の順位)) |
 | `GET /api/league/me/codenames` | 公開用の呼び名の候補 (ほかの人が使っていないもの 4 つ) |
 | `POST /api/league/me/profile` `{codename?, showNickname?}` | 公開用の呼び名 (候補の表のもの) と、ニックネームを公開ランキングに出してよいか |
 | `GET /api/league/me/entries/:id/source` | 自分が提出したプログラム |
 | `POST /api/league/submissions` `{language, source}` | 提出。30秒に1回・1日30回まで。**名前を送っても使わず、ニックネームが表示名になる** |
-| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`、組み込みの AI は別枠の `anchors` に段階・戦い方つき)。`userId` は返さない。管理アプリで公開している間は、ログインなしでも見られる (そのときの名前は、許可した人だけニックネーム、ほかは呼び名) |
+| `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`、組み込みの AI は別枠の `anchors` に段階・戦い方つき)。`userId` は返さない。管理アプリで公開している間は、ログインなしでも見られる (そのときの名前は、許可した人だけニックネーム、ほかは呼び名)。`?scope=group`: ログインしている人の、**自分のグループの中の順位** (見られない人は 403、ログインしていなければ 401) |
 | `GET /api/league/pairs?mine=1` | 最近の対戦 |
 | `GET /api/league/pairs/:id` | 2試合の記録 (棋譜)。Bot のログは本人のぶんだけ |
 | `GET /api/league/status` | 負荷の状況・実行プログラムの状態 (最後の問い合わせ・試合中か)・データの置き場の使用量 (`diskBytes`。永続ディスクが足りなくなる前に気づくための目安) |
@@ -132,7 +132,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/name-requests/:serial/reject` `{reason?}` | 却下する (理由は本人に見える) |
 | `POST /api/admin/name-requests/approve-all` `{serials?}` | 警告のない申請を、まとめて承認する。承認した数 `approved` と、承認しなかったもの `skipped` を返す |
 | `POST /api/admin/groups` `{name, validityDays?, loginKeep?}` | グループを作る (同じ名前は 409。コードの期限（日数）を省くとサーバーの既定、`null` は期限なし。`loginKeep`: `"browser"` か 1〜30 の日数) |
-| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?}` | グループの名前・既定のコードの期限（日数）・ログインを残す長さを変える (`loginKeep: null` は「決めない」。公開申請のグループは 409) |
+| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?, showRanking?}` | グループの名前・既定のコードの期限（日数）・ログインを残す長さ・参加者にグループの中の順位を見せるか (`showRanking`。既定は見せる。一覧では、見せないグループに `hideRanking: true`) を変える (`loginKeep: null` は「決めない」。公開申請のグループは 409) |
 | `POST /api/admin/groups/:id/cut-sessions` | このグループの全員をログアウトさせる (コードもプログラムも、そのまま) |
 | `POST /api/admin/groups/:id/delete` | グループを消す (メンバーがいる・公開申請のグループは 409) |
 | `POST /api/admin/codes/move` `{serials, group}` | 選んだコードを、既存のグループへ移す (公開申請のグループへは移せない) |
@@ -142,10 +142,10 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/codes/extend` `{serials, days?, noExpiry?}` | 選んだコードの期限を延ばす (縮めない。日数を省くと、それぞれのグループの既定)。コードは変わらない |
 | `GET /api/admin/participants` | 参加者 (提出した人) の一覧。ユーザーごとに、いちばん新しい提出の名前・成績・状態と、対戦から外しているか |
 | `POST /api/admin/participants/:userId/nickname` `{nickname}` | ニックネームの付け直し (検査を通ったものだけ)。台帳・リーグの表示名・提出・棋譜の名前を、まとめて変える |
-| `POST /api/admin/participants/:userId/submission` `{language, source}` | 代理提出 (本人の許可を得て預かったプログラムを、その人の提出として登録する)。表示名・検査・頻度の制限は本人の提出と同じ。失効したコードの人は 409。本人のマイページに「管理者が代理で提出」と出る (`proxy`) |
+| `POST /api/admin/participants/:userId/submission` `{language, source}` | 代理提出 (本人の許可を得て預かったプログラムを、その人の提出として登録する)。表示名・検査・頻度の制限は本人の提出と同じ。失効したコードの人は 409。本人のマイページに「管理者が代わりにエントリー」と出る (`proxy`) |
 | `POST /api/admin/participants/:userId/hidden` `{hidden}` | 公開ランキングで、ニックネームを出さない (本人の許可より優先)・出せるようにする |
 | `GET /api/admin/settings` / `POST /api/admin/settings` `{activeWithinDays?, paused?, anchorsEnabled?, publicRankingHours?, applyHours?}` | 対戦から外すまでの日数 (環境変数より優先)・試合の一時停止 (実行プログラムに新しい試合を渡さない)・組み込みの AI を使うか (環境変数より優先。設定の `anchors` に定義と成績)・ランキングの公開と公開申請の受付 (時間を決めて始める。1〜720 時間。0 ですぐにやめる。時間が来ると自動で戻る)。どれかが正しくなければ、何も変えない。`settings.json` に残る |
-| `GET /api/admin/ranking` | 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う |
+| `GET /api/admin/ranking` `?group=ID` | 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う。`group` を付けると、そのグループの中の順位 (見せない設定のグループ・公開申請のグループも見られる。ないグループは 404) |
 | `POST /api/admin/notice` `{text, hours?}` | リーグの画面の上に出すお知らせ (200 文字まで。空で消す。`hours` を省くと、消すまで出す) |
 | `POST /api/admin/participants/:userId/excluded` `{excluded}` | 対戦とランキングから外す・戻す。外している間は、提出し直しもできない (`profiles.json` に残る) |
 | `GET /api/admin/status` | 状況 (確認待ちの件数・発行数・申請の受付・実行プログラムの最後の問い合わせ・今日の負荷・言語・データの使用量)。管理アプリのホームと定期確認に使う。データが空か (`empty`。ディスクが消えたサーバーを見分けて、自動で戻すため)・保守プログラムの最後の報告 (`agent`)・時間を決めて始めた公開と受付の期限 (`expires`。期限の 1 日前の通知に使う) |
@@ -201,6 +201,15 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 **Render の無料枠では、これらはスピンダウンや再デプロイのたびに消える** (無料の Web サービスには永続ディスクがない)。
 永続ディスクの付く有料のインスタンスにして、`LEAGUE_DATA_DIR` をディスクの接続先にする ([deploy.md](deploy.md))。
 ディスク付きのサービスは、台数を増やせない。
+
+### グループの中の順位
+講習会などで、自分と同じグループの人の中での順位を見せる。
+
+- **全体の順位表を、グループの人だけに絞って、順位を付け直す**。対戦は、いままでどおり全体の中で組むので、レーティングと並べる値 (rating − 2×RD) は全体の表と同じ。行には、全体の順位 (`overallRank`。暫定の人は 0) も付く。組み込みの AI は、目安として、そのまま出す (順位はつけない)。
+- 参加者は、**自分のグループだけ**を見る (グループを外から選ばせない)。**グループの名前は返さない・出さない** (先生の管理用の名前なので)。画面には「自分のグループ」とだけ出る。
+- 見られないのは: **公開申請のグループ**の人 (知らない人どうしの集まりなので)、管理者が「見せない」にしたグループ (台帳のグループの `hideRanking`。比べさせたくない授業など) の人、ログインしていない人 (公開ランキングには、グループの切り替えを出さない)。
+- リーグの画面のランキングに「みんな / 自分のグループ」の切り替えが出る (見られる人だけ。最初は「自分のグループ」、そのあとは最後に選んだ方をブラウザが覚える)。マイページの「いまのプログラム」に、「自分のグループで ◯ 位」「みんなの中で ◯ 位」が出る。
+- 管理アプリの「ランキング」でグループを選ぶと、そのグループの順位表になる (見せない設定のグループも見られる)。CSV (全体の順位の列つき。ファイル名にグループの名前) と印刷も、そのまま使える。「グループ」の行の「操作」→「グループの順位を見る」からも開ける。
 
 ## 実行プログラム (apps/runner)
 

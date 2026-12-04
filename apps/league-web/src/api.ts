@@ -19,6 +19,10 @@ export interface MyEntry {
   losses: number;
   createdAt: number;
   language: Language | null;
+  /** 全体の順位 (順位のついたときだけ) */
+  rank?: number;
+  /** 自分のグループの中の順位 (順位がつき、グループの中の順位を見られるときだけ) */
+  groupRank?: number;
 }
 
 export interface Me {
@@ -31,6 +35,8 @@ export interface Me {
   nameRequest: NameRequest | null;
   languages: Language[];
   entries: MyEntry[];
+  /** 自分のグループの中の順位を見られるか (公開申請で入った人と、先生が見せないにしたグループの人は、見られない) */
+  groupRanking: boolean;
   /** 公開ランキング (ログインなし) での名前の設定 */
   profile: Profile;
 }
@@ -57,6 +63,8 @@ export interface RankingRow {
   wins: number;
   draws: number;
   losses: number;
+  /** グループの中の順位表のときだけ: 全体での順位 (暫定の人は 0)。rank は、グループの中の順位 */
+  overallRank?: number;
 }
 
 /** 組み込みの AI (レーティングは試合で動く。順位はつかない) */
@@ -145,7 +153,8 @@ export const api = {
     call<{ source: string; language: Language; name: string }>('GET', `/api/league/me/entries/${encodeURIComponent(entryId)}/source`),
   /** 表示名は、サーバーが、ニックネームから決める。名前は送らない */
   submit: (input: { language: Language; source: string }) => call<{ entry: MyEntry }>('POST', '/api/league/submissions', input),
-  ranking: () => call<Ranking>('GET', '/api/league/ranking'),
+  /** scope 'group': 自分のグループの中の順位 (ログインしていて、me.groupRanking のときだけ) */
+  ranking: (scope: 'all' | 'group' = 'all') => call<Ranking>('GET', scope === 'group' ? '/api/league/ranking?scope=group' : '/api/league/ranking'),
   myPairs: () => call<{ pairs: PairSummary[] }>('GET', '/api/league/pairs?mine=1&limit=30'),
   pair: (id: string) => call<{ pair: PairDetail }>('GET', `/api/league/pairs/${encodeURIComponent(id)}`),
 };

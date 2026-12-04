@@ -226,8 +226,11 @@ export class AdminClient {
     return (await this.call<{ groups: GroupView[] }>('POST', '/groups', { name, ...(validityDays !== undefined ? { validityDays } : {}), ...(loginKeep !== undefined ? { loginKeep } : {}) })).groups;
   }
 
-  /** グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定) を変える (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す */
-  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null }): Promise<GroupView[]> {
+  /**
+   * グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定)・参加者にグループの中の順位を見せるか を変える
+   * (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す
+   */
+  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean }): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
   }
 
@@ -319,9 +322,12 @@ export class AdminClient {
     return (await this.call<{ devices: DeviceView[] }>('POST', `/devices/${encodeURIComponent(id)}/delete`, {})).devices;
   }
 
-  /** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う */
-  async ranking(): Promise<RankingView> {
-    const r = await this.call<RankingView>('GET', '/ranking');
+  /**
+   * 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う。
+   * group を渡すと、そのグループの人だけにして、順位を付け直す (行に、全体の順位 overallRank が付く。AI は、そのまま)
+   */
+  async ranking(group?: number): Promise<RankingView> {
+    const r = await this.call<RankingView>('GET', group === undefined ? '/ranking' : `/ranking?group=${group}`);
     return { ranked: r.ranked, provisional: r.provisional, anchors: r.anchors };
   }
 

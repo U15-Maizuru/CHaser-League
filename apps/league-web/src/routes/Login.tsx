@@ -29,7 +29,7 @@ export function Login({ onLogin, applyOpen, publicRanking }: { onLogin: () => vo
       </header>
       <div className="page__scroll">
         <form className="card league-card league-login" onSubmit={submit}>
-          <p>{t("作ったプログラムを出すと、ほかの人のプログラムと自動で対戦して、ランキングが出ます。")}</p>
+          <p>{t("作ったプログラムをエントリーすると、ほかの人のプログラムと自動で対戦して、ランキングが出ます。")}</p>
           <label className="league-field">
             <span>{t("招待コード")}</span>
             <input

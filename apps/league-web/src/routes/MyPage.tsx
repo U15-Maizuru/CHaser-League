@@ -22,7 +22,7 @@ function Current({ entry }: { entry: MyEntry }) {
       <p className="league-current__name">{entry.name}</p>
       <p className="league-sub">
         {languageText(entry.language)} · {dateTime(entry.createdAt)}
-        {entry.proxy ? ` ${t('(管理者が代理で提出)')}` : ''}
+        {entry.proxy ? ` ${t('(管理者が代わりにエントリー)')}` : ''}
       </p>
       {entry.suspendedReason ? (
         <p className="notice" role="status">
@@ -30,6 +30,18 @@ function Current({ entry }: { entry: MyEntry }) {
         </p>
       ) : null}
       <dl className="league-stats">
+        {entry.groupRank ? (
+          <div className="league-stat">
+            <dd className="league-stat__value">{tf('{n} 位', { n: entry.groupRank })}</dd>
+            <dt className="league-stat__label">{t('自分のグループで')}</dt>
+          </div>
+        ) : null}
+        {entry.rank ? (
+          <div className="league-stat">
+            <dd className="league-stat__value">{tf('{n} 位', { n: entry.rank })}</dd>
+            <dt className="league-stat__label">{t('みんなの中で')}</dt>
+          </div>
+        ) : null}
         <div className="league-stat">
           <dd className="league-stat__value">{ratingText(entry.rating, entry.rd)}</dd>
           <dt className="league-stat__label">{t('レーティング')}</dt>
@@ -82,7 +94,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
       }
       // 名前は送らない (表示名は、発行のときに決まったニックネーム)
       await api.submit(program);
-      setMessage({ ok: true, text: t('提出しました。しばらくすると対戦が始まります。') });
+      setMessage({ ok: true, text: t('エントリーしました。しばらくすると対戦が始まります。') });
       setFile(null);
       if (fileInput.current) fileInput.current.value = '';
       onChange();
@@ -138,14 +150,20 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
         ) : (
           <section className="card league-card">
             <h2 className="league-h2">{t('いまのプログラム')}</h2>
-            <p className="league-sub">{t('まだプログラムを出していません。')}</p>
+            <p className="league-sub">{t('まだプログラムをエントリーしていません。')}</p>
           </section>
         )}
 
-        {/* 2. 操作: 出す・入れ替える */}
+        {/* 2. 操作: エントリーする・入れ替える */}
         <form className="card league-card" onSubmit={submit}>
-          <h2 className="league-h2">{current ? t('プログラムを入れ替える') : t('プログラムを出す')}</h2>
-          <p className="league-sub">{t('「作る」で保存したファイル (.blch) を選んで、出します。前のプログラムと入れ替わります (レーティングは引き継ぎます)。')}</p>
+          <h2 className="league-h2">{current ? t('プログラムを入れ替える') : t('プログラムをエントリーする')}</h2>
+          {/* Python は、サーバーが受け付けているとき (LEAGUE_LANGUAGES) だけ案内する。入れ替わりの説明は、前のプログラムがあるときだけ */}
+          <p className="league-sub">
+            {me.languages.includes('python')
+              ? t('「作る」で保存したファイル (.blch) か、Python のプログラム (.py) を選んで、「エントリー」を押してください。')
+              : t('「作る」で保存したファイル (.blch) を選んで、「エントリー」を押してください。')}
+            {current ? t('前のプログラムと入れ替わります (レーティングは引き継ぎます)。') : null}
+          </p>
           <label className="league-field">
             <span>{t('ファイル')}</span>
             <input ref={fileInput} type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -157,7 +175,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
           ) : null}
           <div className="league-actions">
             <button className="btn btn--primary btn--big" type="submit" disabled={busy || !file}>
-              {busy ? t('出しています…') : t('出す')}
+              {busy ? t('エントリーしています…') : t('エントリー')}
             </button>
           </div>
         </form>

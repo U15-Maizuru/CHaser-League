@@ -4,7 +4,7 @@ import { t, tf } from '../i18n';
 
 /**
  * ニックネームを申し込む入力 (最初のニックネームを決めるときと、付け直したいとき)。
- * 申し込んでも、先生が確かめるまでは、いまの名前 (仮IDのままの人は、呼び名) のまま。確認待ちの間は、出し直すと置き換わる。
+ * 申し込んでも、先生が確かめるまでは、いまの名前 (仮IDのままの人は、呼び名) のまま。確認待ちの間は、申し込み直すと置き換わる。
  */
 export function NicknameForm({ me, onChange }: { me: Me; onChange: () => void }) {
   const req = me.nameRequest;
@@ -56,7 +56,7 @@ export function NicknameForm({ me, onChange }: { me: Me; onChange: () => void })
         </p>
       ) : null}
       <label className="league-field">
-        <span>{req?.state === 'pending' ? t('出し直す') : t('新しいニックネーム')}</span>
+        <span>{req?.state === 'pending' ? t('申し込み直す') : t('新しいニックネーム')}</span>
         <input type="text" className="input" maxLength={16} value={value} placeholder={t('例: はやぶさ')} onChange={(e) => setValue(e.target.value)} />
       </label>
       {error ? (
@@ -66,7 +66,7 @@ export function NicknameForm({ me, onChange }: { me: Me; onChange: () => void })
       ) : null}
       <div className="league-actions">
         <button className="btn btn--primary" type="submit" disabled={busy || value.trim() === ''}>
-          {busy ? t('送っています…') : req?.state === 'pending' ? t('出し直す') : t('申し込む')}
+          {busy ? t('送っています…') : req?.state === 'pending' ? t('申し込み直す') : t('申し込む')}
         </button>
         {req ? (
           <button className="btn" type="button" disabled={busy} onClick={() => void cancel()}>
