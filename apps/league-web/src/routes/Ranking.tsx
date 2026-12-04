@@ -36,8 +36,55 @@ function withAnchors(ranked: RankingRow[], anchors: AnchorRow[]): Row[] {
   return rows.sort((x, y) => y.score - x.score);
 }
 
+/** 勝ち / 引き分け / 負け */
+const wdl = (r: RankingRow): string => `${r.wins} / ${r.draws} / ${r.losses}`;
+
+/**
+ * 組み込みの AI は、参加者の行のあいだに引く「強さの目安の線」にする (行全体に点線を通し、名前と成績を、小さな文字で線の上に乗せる)。順位はつけない。
+ * 広い画面: レーティング・試合・勝敗を、参加者と同じ列に出す。狭い画面: 名前の列が広がって見出しが折れるので、表の幅いっぱいの 1 つのセルに並べる (CSS で切り替える)
+ */
+function AnchorLine({ r, ai, ranked, grouped, columns }: { r: RankingRow; ai: AnchorRow; ranked: boolean; grouped: boolean; columns: number }) {
+  const label = (
+    <>
+      <span aria-hidden="true">🤖</span> Lv.{ai.level} {r.name}
+    </>
+  );
+  return (
+    <>
+      <tr className="league-row--ai league-row--ai-wide" title={ai.summary}>
+        {ranked ? <td /> : null}
+        <td>
+          <span className="league-ai-chip">
+            {label}
+            <span className="league-ai-style"> {ai.style}</span>
+          </span>
+        </td>
+        <td>
+          <span className="league-ai-chip">{ratingText(r.rating, r.rd)}</span>
+        </td>
+        <td>
+          <span className="league-ai-chip">{r.games}</span>
+        </td>
+        <td>
+          <span className="league-ai-chip">{wdl(r)}</span>
+        </td>
+        {grouped ? <td /> : null}
+      </tr>
+      <tr className="league-row--ai league-row--ai-narrow" title={ai.summary}>
+        <td colSpan={columns}>
+          <span className="league-ai-chip">
+            {label} · {ratingText(r.rating, r.rd)} · {tf('{n} 試合', { n: r.games })} · {wdl(r)}
+          </span>
+        </td>
+      </tr>
+    </>
+  );
+}
+
 /** grouped: 自分のグループの中の順位表 (みんなの中の順位の列を足す) */
 function Rows({ rows, mine, ranked, grouped = false }: { rows: Row[]; mine: Set<string>; ranked: boolean; grouped?: boolean }) {
+  // 全部の列の数 (狭い画面の AI の線は、これを 1 つのセルにする)
+  const columns = (ranked ? 1 : 0) + 4 + (grouped ? 1 : 0);
   return (
     <div className="league-table-wrap">
       <table className="league-table">
@@ -52,26 +99,20 @@ function Rows({ rows, mine, ranked, grouped = false }: { rows: Row[]; mine: Set<
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} className={r.ai ? 'league-row--ai' : mine.has(r.id) ? 'league-row--mine' : undefined}>
-              {ranked ? <td className="league-rank">{r.ai ? 'AI' : r.rank}</td> : null}
-              <td title={r.ai?.summary}>
-                {r.name}
-                {r.ai ? (
-                  <span className="league-ai-style">
-                    {' '}
-                    Lv.{r.ai.level} {r.ai.style}
-                  </span>
-                ) : null}
-              </td>
-              <td>{ratingText(r.rating, r.rd)}</td>
-              <td>{r.games}</td>
-              <td>
-                {r.wins} / {r.draws} / {r.losses}
-              </td>
-              {grouped ? <td>{r.overallRank ? tf('{n} 位', { n: r.overallRank }) : '—'}</td> : null}
-            </tr>
-          ))}
+          {rows.map((r) => {
+            if (r.ai) return <AnchorLine key={r.id} r={r} ai={r.ai} ranked={ranked} grouped={grouped} columns={columns} />;
+            const isMine = mine.has(r.id);
+            return (
+              <tr key={r.id} className={isMine ? 'league-row--mine' : undefined} aria-current={isMine ? 'true' : undefined}>
+                {ranked ? <td className="league-rank">{r.rank}</td> : null}
+                <td>{r.name}</td>
+                <td>{ratingText(r.rating, r.rd)}</td>
+                <td>{r.games}</td>
+                <td>{wdl(r)}</td>
+                {grouped ? <td>{r.overallRank ? tf('{n} 位', { n: r.overallRank }) : '—'}</td> : null}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -128,6 +169,8 @@ export function RankingPage({ me }: { me: Me | null }) {
   }, [grouped]);
 
   const mine = new Set(me?.entries.map((e) => e.id) ?? []);
+  // 表に並ぶ参加者の数 (グループの表では、グループの人数)
+  const people = data ? data.ranked.length + data.provisional.length : 0;
 
   return (
     <div className="page">
@@ -151,12 +194,12 @@ export function RankingPage({ me }: { me: Me | null }) {
         {data ? (
           <>
             <section className="card league-card">
-              {grouped ? <p className="league-sub">{tf('自分のグループの {n} 人の中での順位です。対戦の相手は、グループに関係なく、みんなの中から選ばれます。', { n: data.ranked.length + data.provisional.length })}</p> : null}
-              {grouped && data.ranked.length + data.provisional.length <= 1 ? <p className="league-sub">{t('自分のグループには、まだ順位をくらべる人がいません。')}</p> : null}
-              {data.ranked.length === 0 && data.provisional.length === 0 && data.anchors.length > 0 ? <p className="league-sub">{t('まだ、順位のついた参加者はいません。いまは、組み込みの AI だけを表示しています。')}</p> : null}
+              {grouped ? <p className="league-sub">{tf('自分のグループの {n} 人の中での順位です。対戦の相手は、グループに関係なく、みんなの中から選ばれます。', { n: people })}</p> : null}
+              {grouped && people <= 1 ? <p className="league-sub">{t('自分のグループには、まだ順位をくらべる人がいません。')}</p> : null}
+              {people === 0 && data.anchors.length > 0 ? <p className="league-sub">{t('まだ、順位のついた参加者はいません。いまは、組み込みの AI だけを表示しています。')}</p> : null}
               {data.ranked.length === 0 && data.anchors.length === 0 ? <p className="league-sub">{t('まだ順位が出ていません。')}</p> : <Rows rows={withAnchors(data.ranked, data.anchors)} mine={mine} ranked grouped={grouped} />}
               <p className="league-sub">{t('順位は、レーティング (強さの点数) から、不確かさ (試合が少ないほど大きい) を引いた値で決まります。試合が少ないうちは、順位がつきません。')}</p>
-              {data.anchors.length > 0 ? <p className="league-sub">{t('AI は、組み込みの対戦相手です。AI に順位はつきません。参加者と同じように、自動で対戦して、レーティングが変わります。強さの目安になります。')}</p> : null}
+              {data.anchors.length > 0 ? <p className="league-sub">{t('🤖 の線は、組み込みの AI の強さの目安です。AI も、参加者と同じように自動で対戦していて、強さが変わります。')}</p> : null}
             </section>
             {data.provisional.length > 0 ? (
               <section className="card league-card">

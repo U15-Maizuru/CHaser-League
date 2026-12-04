@@ -85,9 +85,17 @@
   font-size: var(--fs-lg);
 }
 
-.league-row--mine,
 .league-row--active {
   background: var(--c-surface-2);
+}
+
+/* 順位表の自分の行: いちばん目立たせる (左の色の帯・薄い色・太字。帯と太字があるので、色だけには頼らない) */
+.league-row--mine {
+  background: color-mix(in srgb, var(--c-primary) 14%, var(--c-surface));
+  font-weight: 700;
+}
+.league-row--mine > td:first-child {
+  box-shadow: inset 4px 0 0 var(--c-primary);
 }
 
 .league-pairs {
@@ -324,13 +332,39 @@
   font-weight: 600;
 }
 
-/* ランキング: 組み込みの AI の行 */
-.league-row--ai {
-  background: var(--c-surface-2);
-  font-style: italic;
+/* ランキングの組み込みの AI: 参加者の行のあいだに引く「強さの目安の線」。行全体に点線を通し、名前とレーティングは、線を切るように上に乗せる。
+   参加者の行より目立たせない (小さく、薄い文字) */
+.league-row--ai > td {
+  padding-block: 2px;
+  border-bottom: none;
+  color: var(--c-text-sub);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  background-image: linear-gradient(to right, var(--c-border) 60%, transparent 60%);
+  background-size: 10px 2px;
+  background-repeat: repeat-x;
+  background-position: left center;
 }
-
+.league-ai-chip {
+  /* 線を文字のところだけ切る (カードの背景と同じ色) */
+  background: var(--c-surface);
+  padding-inline: var(--sp-1, 4px);
+  margin-inline: calc(-1 * var(--sp-1, 4px));
+}
 .league-ai-style {
   color: var(--c-muted, inherit);
   font-size: var(--fs-sm, 0.85em);
+}
+/* AI の線は、広い画面と狭い画面 (タブレットの縦向きなど) で、形を切り替える (Ranking.tsx の Rows)。
+   狭い画面では、名前を名前の列に入れると、列が広がって見出しが折れるため、表の幅いっぱいの 1 つのセルにする */
+.league-row--ai-narrow {
+  display: none;
+}
+@media (max-width: 720px) {
+  .league-row--ai-wide {
+    display: none;
+  }
+  .league-row--ai-narrow {
+    display: table-row;
+  }
 }
