@@ -157,7 +157,12 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
         {/* 2. 操作: 出す・入れ替える */}
         <form className="card league-card" onSubmit={submit}>
           <h2 className="league-h2">{current ? t('プログラムを入れ替える') : t('プログラムを出す')}</h2>
-          <p className="league-sub">{t('「作る」で保存したファイル (.blch) を選んで、出します。前のプログラムと入れ替わります (レーティングは引き継ぎます)。')}</p>
+          {/* Python は、サーバーが受け付けているとき (LEAGUE_LANGUAGES) だけ案内する */}
+          <p className="league-sub">
+            {me.languages.includes('python')
+              ? t('「作る」で保存したファイル (.blch) か、Python のプログラム (.py) を選んで、出します。前のプログラムと入れ替わります (レーティングは引き継ぎます)。')
+              : t('「作る」で保存したファイル (.blch) を選んで、出します。前のプログラムと入れ替わります (レーティングは引き継ぎます)。')}
+          </p>
           <label className="league-field">
             <span>{t('ファイル')}</span>
             <input ref={fileInput} type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
