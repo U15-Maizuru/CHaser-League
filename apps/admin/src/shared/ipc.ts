@@ -15,6 +15,7 @@ import type {
   DevicesView,
   DeviceView,
   GroupView,
+  GroupVisibility,
   IssueResult,
   IssuedEntry,
   IssuedStatus,
@@ -45,6 +46,7 @@ export type {
   DevicesView,
   DeviceView,
   GroupView,
+  GroupVisibility,
   IssueResult,
   IssuedEntry,
   IssuedStatus,
@@ -130,7 +132,7 @@ export interface AdminBridge {
   /** グループを作る。validityDays: 既定のコードの期限 (日数。null: 期限なし。省略: サーバーの既定)。一覧を返す */
   createGroup(name: string, validityDays?: number | null, loginKeep?: LoginKeep): Promise<Result<GroupView[]>>;
   /** グループの名前・コードの期限・ログインを残す長さ (null: 決めない)・参加者にグループの中の順位を見せるか を変える (公開申請のグループは、変えられない)。一覧を返す */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean }): Promise<Result<GroupView[]>>;
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility }): Promise<Result<GroupView[]>>;
   /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
   cutGroupSessions(id: number): Promise<Result<null>>;
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
@@ -195,10 +197,13 @@ export interface AdminBridge {
   devices(): Promise<Result<DevicesView>>;
   /** スマホの登録を解除する (そのスマホは、すぐに使えなくなる)。残りの一覧を返す */
   deleteDevice(id: string): Promise<Result<DeviceView[]>>;
-  /** 順位表 (ニックネームが出る)。group: そのグループの人だけにして、順位を付け直す (行に、全体の順位が付く) */
-  ranking(group?: number): Promise<Result<RankingView>>;
-  /** 順位表を、CSV (Excel 用の BOM つき) で保存する。group: そのグループの中の順位表 (ファイル名に、グループの名前が入る) */
-  saveRankingCsv(group?: number): Promise<Result<SavedFile>>;
+  /**
+   * 順位表。group: そのグループの人だけにして、順位を付け直す (行に、全体の順位が付く)。
+   * posting: 掲示用 (参加者が見るのと同じ。順位表にのせていない人を除き、名前も、その範囲の参加者に見せるもの)。ないときは、全員とニックネーム
+   */
+  ranking(group?: number, posting?: boolean): Promise<Result<RankingView>>;
+  /** 順位表を、CSV (Excel 用の BOM つき) で保存する。group: そのグループの中の順位表 (ファイル名に、グループの名前が入る)。posting: 掲示用 */
+  saveRankingCsv(group?: number, posting?: boolean): Promise<Result<SavedFile>>;
   /** 発行したコードの一覧を、CSV (Excel 用の BOM つき) で保存する */
   saveCsv(entries: IssuedEntry[]): Promise<Result<SavedFile>>;
   /** 完全バックアップ (戻せる形式) を、好きな場所に保存する */

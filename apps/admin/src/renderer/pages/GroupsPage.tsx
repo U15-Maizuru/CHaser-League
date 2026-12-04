@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GroupView } from '../../shared/ipc';
+import type { GroupView, GroupVisibility } from '../../shared/ipc';
 import { ActionMenu, MenuItem, MenuSeparator } from '../components/ActionMenu';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner, Card } from '../components/Card';
@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { bridge, unwrap } from '../bridge';
 import { LOGIN_KEEP_OPTIONS, dateTime, loginKeepOfValue, loginKeepText, loginKeepValue } from '../format';
 import { useAction, useRemote } from '../hooks';
+import { GroupVisibilityFields, visibilityProblem, visibilitySummary } from './GroupVisibilityFields';
 
 const daysText = (days: number | null): string => (days === null ? 'コードは期限なし' : `コード期限 ${days} 日`);
 
@@ -15,13 +16,14 @@ function summaryOf(g: GroupView): string {
   const days = g.fixed ? `${daysText(g.validityDays)} (サーバーの設定)` : daysText(g.validityDays);
   const keep = g.loginKeep === undefined ? '' : ` ・ ログイン: ${loginKeepText(g.loginKeep)}`;
   const rank = g.hideRanking ? ' ・ グループの順位: 見せない' : '';
-  return `${days}${keep}${rank}`;
+  return `${days}${keep}${rank}${visibilitySummary(g.visibility)}`;
 }
 
 /**
  * グループ (講習会・大会などの単位) の管理: 作る・設定を直す・ログアウトさせる・消す。
  * 設定は、コードの期限 (日数。一括発行と期限の延長の既定) と、ログインを残す長さ (共用のパソコンの講習会は「ブラウザを閉じるまで」) と、
- * 参加者にグループの中の順位を見せるか (既定は見せる。公開申請のグループは、いつも見せない)。
+ * 参加者にグループの中の順位を見せるか (既定は見せる。公開申請のグループは、いつも見せない) と、
+ * 順位表と名前を見せる範囲 (参加者が選ぶ前の最初の値と、上限)。
  * 行に常に見えるのは「一覧で見る」と「操作」だけ。設定を直す・ログアウトさせる・消すは、「操作」の中 (消すのは、赤)。
  * メンバー (失効したコードも含む) がいるグループは、消せない (先に、別のグループへ移す)。
  * 公開申請のグループは、固定 (設定の変更と、削除はできない。コードの期限は、サーバーの設定)
@@ -36,7 +38,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
   const [newNoExpiry, setNewNoExpiry] = useState(false);
   const [newKeep, setNewKeep] = useState('');
   // 設定を直している (1 枚のダイアログ)
-  const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean; keep: string; showRanking: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean; keep: string; showRanking: boolean; visibility: GroupVisibility } | null>(null);
   // ログアウトさせる・消す の確認
   const [cutting, setCutting] = useState<GroupView | null>(null);
   const [deleting, setDeleting] = useState<GroupView | null>(null);
@@ -65,7 +67,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
       await run(async () => {
         const name = e.name.trim();
         const validityDays = e.noExpiry ? null : Number(e.days);
-        setGroups(await unwrap(bridge.updateGroup(e.id, { name, validityDays, loginKeep: loginKeepOfValue(e.keep) ?? null, showRanking: e.showRanking })));
+        setGroups(await unwrap(bridge.updateGroup(e.id, { name, validityDays, loginKeep: loginKeepOfValue(e.keep) ?? null, showRanking: e.showRanking, visibility: e.visibility })));
         return `グループ「${name}」の設定を直しました`;
       });
     } finally {
@@ -219,6 +221,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                                     noExpiry: g.validityDays === null,
                                     keep: loginKeepValue(g.loginKeep),
                                     showRanking: g.hideRanking !== true,
+                                    visibility: { ...g.visibility },
                                   });
                                 }}
                               >
@@ -276,7 +279,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
           title="グループの設定"
           confirmLabel="保存"
           busy={busy}
-          confirmDisabled={editing.name.trim() === '' || (!editing.noExpiry && editing.days.trim() === '')}
+          confirmDisabled={editing.name.trim() === '' || (!editing.noExpiry && editing.days.trim() === '') || visibilityProblem(editing.visibility) !== null}
           onConfirm={() => void save()}
           onCancel={() => setEditing(null)}
         >
@@ -310,6 +313,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
             </label>
             <p className="menu__note">コードの期限は、一括発行と期限の延長の既定です。ログインの設定は、次にログインしたときから効きます (いまのログインは、そのまま)。</p>
             <p className="menu__note">グループの中の順位は、リーグの画面のランキングに「自分のグループ」として出ます (グループの名前は出ません)。比べさせたくない授業などでは、外します。</p>
+            <GroupVisibilityFields value={editing.visibility} onChange={(visibility) => setEditing({ ...editing, visibility })} />
           </div>
         </ConfirmDialog>
       ) : null}

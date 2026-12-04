@@ -465,6 +465,21 @@ h3 {
   max-width: none;
 }
 
+/* ダイアログの中の項目のまとまり (グループの、順位表と名前の範囲など) */
+.menu__fieldset {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu__note.menu__note--error {
+  color: var(--danger);
+}
+
 .menu__note {
   margin: 0;
   max-width: 260px;
