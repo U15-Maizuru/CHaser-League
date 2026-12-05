@@ -1,13 +1,13 @@
 // 画面の切り替え (タブ) と、ペアリングのコードの受け取り。アドレスの # 以降だけで決める (サーバーに送られない)。
 //   #pair=<コード>     PC の管理アプリの QR から開いたとき。登録のあと、すぐ消す
-//   #/applications     通知から開いたときなど、開くタブ
+//   #/reviews          通知から開いたときなど、開くタブ (前の #/applications も、ここに来る)
 
-export const TABS = ['home', 'applications', 'people', 'ranking', 'settings'] as const;
+export const TABS = ['home', 'reviews', 'people', 'ranking', 'settings'] as const;
 export type Tab = (typeof TABS)[number];
 
 export const TAB_LABEL: Record<Tab, string> = {
   home: 'ホーム',
-  applications: '申請',
+  reviews: '確認待ち',
   people: '参加者',
   ranking: 'ランキング',
   settings: '設定',
@@ -31,6 +31,7 @@ export function pairCodeFrom(hash: string): string | null {
 /** アドレスの # 以降から、開くタブを決める。わからなければ「ホーム」 */
 export function tabFrom(hash: string): Tab {
   const name = hash.replace(/^#\/?/, '');
+  if (name === 'applications') return 'reviews';
   return (TABS as readonly string[]).includes(name) ? (name as Tab) : 'home';
 }
 

@@ -200,7 +200,7 @@ describe('仮のニックネーム (仮ID)', () => {
       expect((await login(forever!.code)).status).toBe(200);
       const denied = await login(codeFirst!.code);
       expect(denied.status).toBe(401);
-      expect(denied.json.error).toContain('招待コードの期限'); // コードの期限が先に切れた
+      expect(denied.json.error).toContain('参加コードの期限'); // コードの期限が先に切れた
 
       for (const bad of [0, -1, 1.5, 'x', true, 3001]) {
         expect((await issue({ labels: ['B-01'], provisionalDays: bad })).status, String(bad)).toBe(400);

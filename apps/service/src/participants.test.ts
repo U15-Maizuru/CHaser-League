@@ -45,6 +45,7 @@ describe('参加者の操作', () => {
         hidden: false,
         publicName: list[0].codename,
         excluded: false,
+        underReview: false,
         rating: 1500,
         games: 0,
         status: 'active',
@@ -88,6 +89,27 @@ describe('参加者の操作', () => {
     expect((await post(`/participants/${userId}/excluded`, { excluded: false })).json.participants[0]).toMatchObject({ excluded: false, status: 'active' });
     expect((await player.req('POST', '/api/league/submissions', { language: 'javascript', source: fixture('blockly_template.js') })).status).toBe(201);
     expect((await post(`/participants/${userId}/excluded`, { excluded: 'yes' })).status).toBe(400);
+  });
+
+  it('外すときのメモは運営の人だけに、本人には決めた文 (なければ決まった文) だけを見せる', async () => {
+    await start();
+    const { player, entryId } = await submitAs(101);
+    const userId = entryId.split('.')[0]!;
+    const mine = async () => (await player.req('GET', '/api/league/me')).json.entries[0] as { status: string; suspendedReason?: string };
+    // 決まった文 (理由は言わない)
+    await post(`/participants/${userId}/excluded`, { excluded: true, note: '名前がふざけている' });
+    expect(await mine()).toMatchObject({ status: 'suspended', suspendedReason: '運営の人が、対戦をお休みにしています' });
+    expect(JSON.stringify((await player.req('GET', '/api/league/me')).json)).not.toContain('ふざけている');
+    expect((await admin().req('GET', '/api/admin/participants')).json.participants[0]).toMatchObject({ excluded: true, excludedNote: '名前がふざけている' });
+    // 本人に見せる文を決めたとき
+    await post(`/participants/${userId}/excluded`, { excluded: false });
+    const list = (await post(`/participants/${userId}/excluded`, { excluded: true, message: '名前を変えたら戻すね' })).json.participants[0];
+    expect(list).toMatchObject({ excluded: true, excludedMessage: '名前を変えたら戻すね' });
+    expect(list.excludedNote).toBeUndefined(); // 外し直すと、前のメモは消える
+    expect((await mine()).suspendedReason).toBe('名前を変えたら戻すね');
+    // 戻すと、メモも文も消える
+    expect((await post(`/participants/${userId}/excluded`, { excluded: false })).json.participants[0].excludedMessage).toBeUndefined();
+    expect((await post(`/participants/${userId}/excluded`, { excluded: true, note: 'あ'.repeat(201) })).status).toBe(400);
   });
 
   it('まとめて失効: プログラムも消す。すでに失効している人は、残りのプログラムだけ消す。発行していない番号があれば、何もしない', async () => {

@@ -4,19 +4,20 @@
 //   submissions/<id>.json  提出されたプログラム
 //   pairs/<id>.json        1ペア (2試合) の記録とログ。League の保存期間を過ぎたら消す
 //   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
-//   applications/<id>.json 公開申請 (ニックネーム案と、承認の状態)。受付キーそのものは持たず、ハッシュだけ
+//   applications/<id>.json 前の公開申請の記録 (もう使わない。前のバックアップと形をそろえるため、フォルダだけ残す)
 //   profiles.json          参加者ごとの設定 (呼び名・順位表と名前を見せる範囲・管理者の非表示と除外)
+//   flags.json             プログラムに付いた印 (エラー・警告。管理アプリで見る)
 //   devices.json           管理に使うスマホの台帳 (登録した端末。秘密のハッシュだけ)・通知の宛先
 //   vapid.json             通知 (Web Push) の鍵。なければ最初に作る
 //   mobile-audit.jsonl     スマホからの管理操作の記録
-//   settings.json          管理アプリで決めた、実行中に切り替える設定 (ランキングの公開・申請の受付の期限など)
+//   settings.json          管理アプリで決めた、実行中に切り替える設定 (ランキングの公開・参加の受付の期限など)
 //
 // 書き込みは、一時ファイルに書いてから置き換える (途中で止まっても、壊れたファイルが残らない)。
 
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BotLanguage } from '@league/driver';
-import { loadLedger, saveLedger, type ApplicationState, type LabelWarning, type Ledger, type NicknameScope, type RankingScope, type WatchSettings } from '@league/invite';
+import { loadLedger, saveLedger, type FlagView, type Ledger, type NicknameScope, type RankingScope, type WatchSettings } from '@league/invite';
 import type { LeagueSnapshot } from '@league/league';
 import type { MatchRecord, MatchResult } from '@league/referee';
 
@@ -51,23 +52,6 @@ export interface StoredPair {
   logs: Record<string, [string, string]>;
 }
 
-/** 公開申請。個人情報は持たない (ニックネーム案と時刻だけ) */
-export interface Application {
-  /** 申請の ID (管理者が承認・却下で指定する) */
-  id: string;
-  /** 受付キーの HMAC (hex)。受付キーそのものは保存しない */
-  keyHash: string;
-  nickname: string;
-  state: ApplicationState;
-  createdAt: number;
-  decidedAt?: number;
-  /** 却下の理由 (申請した人に見える) */
-  reason?: string;
-  /** 承認したときの、台帳の通し番号 */
-  serial?: number;
-  warnings: LabelWarning[];
-}
-
 /** 参加者ごとの設定 */
 export interface Profile {
   /** 公開用の呼び名 (色 + 動物)。最初に使うときに割り当てる */
@@ -85,14 +69,20 @@ export interface Profile {
   hidden?: boolean;
   /** 管理者が、対戦とランキングから外している (外している間は、提出し直しもできない) */
   excluded?: true;
+  /** 外したときの、運営の人だけのメモ (本人には見せない) */
+  excludedNote?: string;
+  /** 外したときに、本人に見せる文 (ないときは、決まった文) */
+  excludedMessage?: string;
 }
 
 /** 管理アプリから変えられる設定 (settings.json)。ないものは、既定 (環境変数) の値 */
 export interface StoredSettings {
   /** ランキングを、ログインなしで見せる期限 (ms) */
   publicRankingUntil?: number;
-  /** 公開申請を受け付ける期限 (ms) */
+  /** 一般参加を受け付ける期限 (ms。名前は、前の公開申請のまま) */
   applyOpenUntil?: number;
+  /** 一般参加の人に強い警告が出たので、一般参加を止めている期限 (ms) */
+  joinPausedUntil?: number;
   /** 試合を一時停止している */
   paused?: true;
   /** リーグの画面の上に出すお知らせ */
@@ -263,31 +253,6 @@ export class FileStore {
     return removed;
   }
 
-  saveApplication(a: Application): void {
-    this.write(this.file('applications', a.id), a);
-  }
-
-  application(id: string): Application | null {
-    if (!SAFE_ID.test(id)) return null;
-    return this.read<Application>(this.file('applications', id));
-  }
-
-  applications(): Application[] {
-    const dir = path.join(this.dir, 'applications');
-    const out: Application[] = [];
-    for (const name of fs.readdirSync(dir)) {
-      if (!name.endsWith('.json')) continue;
-      const a = this.read<Application>(path.join(dir, name));
-      if (a) out.push(a);
-    }
-    return out;
-  }
-
-  deleteApplication(id: string): void {
-    if (SAFE_ID.test(id)) fs.rmSync(this.file('applications', id), { force: true });
-  }
-
-  /** データの置き場の使用量 (バイト)。ディスクが足りなくなる前に気づくための目安 */
   usageBytes(): number {
     const walk = (dir: string): number => {
       let total = 0;
@@ -316,6 +281,15 @@ export class FileStore {
 
   saveProfiles(profiles: Record<string, Profile>): void {
     this.write(path.join(this.dir, 'profiles.json'), profiles);
+  }
+
+  /** プログラムに付いた印 (エラー・警告)。参加者 (userId) ごとに、新しい順 (flags.ts) */
+  loadFlags(): Record<string, FlagView[]> {
+    return this.read<Record<string, FlagView[]>>(path.join(this.dir, 'flags.json')) ?? {};
+  }
+
+  saveFlags(flags: Record<string, FlagView[]>): void {
+    this.write(path.join(this.dir, 'flags.json'), flags);
   }
 
   /** スマホ (管理) の端末の台帳 */

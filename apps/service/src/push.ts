@@ -10,8 +10,8 @@
 
 import { ExpiryAlert, RunnerAlert } from '@league/ops';
 import { createRequire } from 'node:module';
-import type { AdminStatus } from '@league/invite';
-import type { ApplyService } from './apply.js';
+import type { AdminStatus, ReviewCause } from '@league/invite';
+import type { ServerLedger } from './server-ledger.js';
 import type { DeviceRegistry } from './devices.js';
 import type { FileStore, DeviceRecord } from './store.js';
 
@@ -73,7 +73,7 @@ export function createWebPushSender(store: FileStore, subject: string): PushSend
 export interface NotifierDeps {
   devices: DeviceRegistry;
   sender: PushSender;
-  apply: ApplyService;
+  ledger: ServerLedger;
   now: () => number;
   /** いまの状況 (実行プログラムの最後の問い合わせ・期限) */
   status: () => AdminStatus;
@@ -83,23 +83,23 @@ const URL_HOME = '/manage/';
 
 /** 通知を出す判定。check を、定期的に呼ぶ */
 export class MobileNotifier {
-  private seenApplications: Set<string>;
+  /** 知らせた確かめ待ち (通し番号と、確かめ待ちになった時刻) */
+  private seenReviews: Set<string>;
   private readonly runnerAlert: RunnerAlert;
   private readonly expiryAlert: ExpiryAlert;
 
   constructor(private readonly d: NotifierDeps) {
     // 起動の時点で確認待ちのものは、知らせない (再起動のたびに、同じ通知を送らないため)
-    this.seenApplications = new Set(d.apply.list('pending').map((a) => a.id));
+    this.seenReviews = this.reviewKeys().keys;
     this.runnerAlert = new RunnerAlert({
-      onStale: (minutes) =>
-        this.broadcast({ title: '実行プログラムが止まっています', body: `試合の実行プログラムから、${minutes} 分、問い合わせがありません`, tag: 'runner', url: URL_HOME }, true),
+      onStale: (minutes) => this.broadcast({ title: '実行プログラムが止まっています', body: `試合の実行プログラムから、${minutes} 分、問い合わせがありません`, tag: 'runner', url: URL_HOME }, true),
       onRecovered: () => this.broadcast({ title: '実行プログラムが戻りました', body: '試合が再開しています', tag: 'runner', url: URL_HOME }, false),
     });
     this.expiryAlert = new ExpiryAlert({
       onSoon: (key, hours) =>
         this.broadcast(
           {
-            title: key === 'publicRanking' ? 'ランキングの公開が、もうすぐ終わります' : '公開申請の受付が、もうすぐ終わります',
+            title: key === 'publicRanking' ? 'ランキングの公開が、もうすぐ終わります' : '参加の受付が、もうすぐ終わります',
             body: `あと約 ${hours} 時間です`,
             tag: `expiry-${key}`,
             url: URL_HOME,
@@ -115,12 +115,26 @@ export class MobileNotifier {
     this.runnerAlert.update(status.runner, status.now);
     this.expiryAlert.update(status.expires, status.now);
 
-    const pending = this.d.apply.list('pending');
-    const fresh = pending.filter((a) => !this.seenApplications.has(a.id)).length;
-    this.seenApplications = new Set(pending.map((a) => a.id));
-    if (fresh > 0) {
-      this.broadcast({ title: '新しい申請があります', body: `${fresh} 件の申請が届きました (確認待ち 合計 ${pending.length} 件)`, tag: 'applications', url: `${URL_HOME}#/applications` }, false);
+    // 強い警告で、新しく試合を止めた人。通知には数だけを入れる (呼び名やプログラムの中身は、画面で見る)。
+    // 一般参加で入った人は、知らせない (条件を満たせば自動で OK になるので、運営の人が見なくてよい)
+    const { keys, causes } = this.reviewKeys();
+    let warned = 0;
+    for (const [key, cause] of causes) {
+      if (this.seenReviews.has(key)) continue;
+      if (cause === 'warning') warned += 1;
     }
+    this.seenReviews = keys;
+    const url = `${URL_HOME}#/reviews`;
+    if (warned > 0) {
+      const waiting = [...causes.values()].filter((c) => c !== 'join').length;
+      this.broadcast({ title: '強い警告が出たプログラムがあります', body: `${warned} 人の試合を止めました (確認待ち 合計 ${waiting} 人)`, tag: 'review-warning', url }, true);
+    }
+  }
+
+  /** 確かめ待ちの人を見分ける鍵 (同じ人が、OK のあとでまた確かめ待ちになったり、一般参加の確かめ待ちから止める側に変わったりしたら、別のものとして数える) */
+  private reviewKeys(): { keys: Set<string>; causes: Map<string, ReviewCause> } {
+    const causes = new Map(this.d.ledger.reviewEntries().map((e) => [`${e.serial}@${e.review!.since}@${e.review!.cause}`, e.review!.cause] as const));
+    return { keys: new Set(causes.keys()), causes };
   }
 
   /** 登録済みの端末すべてに送る */

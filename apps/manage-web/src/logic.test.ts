@@ -16,14 +16,15 @@ describe('ペアリングのコード', () => {
 
 describe('タブ', () => {
   it('# から開くタブを決める。わからなければ、ホーム', () => {
-    expect(tabFrom('#/applications')).toBe('applications');
+    expect(tabFrom('#/reviews')).toBe('reviews');
+    expect(tabFrom('#/applications')).toBe('reviews'); // 前のアドレス (通知に残っているもの)
     expect(tabFrom('#ranking')).toBe('ranking');
     expect(tabFrom('#/')).toBe('home');
     expect(tabFrom('')).toBe('home');
     expect(tabFrom('#/unknown')).toBe('home');
   });
   it('タブから # を作って、読み戻せる', () => {
-    for (const t of ['home', 'applications', 'people', 'ranking', 'settings'] as const) expect(tabFrom(hashOf(t))).toBe(t);
+    for (const t of ['home', 'reviews', 'people', 'ranking', 'settings'] as const) expect(tabFrom(hashOf(t))).toBe(t);
   });
 });
 

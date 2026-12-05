@@ -38,7 +38,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
   const [newNoExpiry, setNewNoExpiry] = useState(false);
   const [newKeep, setNewKeep] = useState('');
   // 設定を直している (1 枚のダイアログ)
-  const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean; keep: string; showRanking: boolean; visibility: GroupVisibility } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean; keep: string; showRanking: boolean; allowNickname: boolean; visibility: GroupVisibility } | null>(null);
   // ログアウトさせる・消す の確認
   const [cutting, setCutting] = useState<GroupView | null>(null);
   const [deleting, setDeleting] = useState<GroupView | null>(null);
@@ -67,7 +67,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
       await run(async () => {
         const name = e.name.trim();
         const validityDays = e.noExpiry ? null : Number(e.days);
-        setGroups(await unwrap(bridge.updateGroup(e.id, { name, validityDays, loginKeep: loginKeepOfValue(e.keep) ?? null, showRanking: e.showRanking, visibility: e.visibility })));
+        setGroups(await unwrap(bridge.updateGroup(e.id, { name, validityDays, loginKeep: loginKeepOfValue(e.keep) ?? null, showRanking: e.showRanking, allowNickname: e.allowNickname, visibility: e.visibility })));
         return `グループ「${name}」の設定を直しました`;
       });
     } finally {
@@ -221,6 +221,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                                     noExpiry: g.validityDays === null,
                                     keep: loginKeepValue(g.loginKeep),
                                     showRanking: g.hideRanking !== true,
+                                    allowNickname: g.noNickname !== true,
                                     visibility: { ...g.visibility },
                                   });
                                 }}
@@ -311,6 +312,10 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
             <label className="check">
               <input type="checkbox" checked={editing.showRanking} onChange={(ev) => setEditing({ ...editing, showRanking: ev.target.checked })} /> 参加者に、グループの中の順位を見せる
             </label>
+            <label className="check">
+              <input type="checkbox" checked={editing.allowNickname} onChange={(ev) => setEditing({ ...editing, allowNickname: ev.target.checked })} /> 参加者が、ニックネームを申し込める
+            </label>
+            <p className="menu__note">外すと、このグループの人は呼び名 (色と動物) だけになり、ニックネームの申請もありません。名前を確かめる手間をなくしたいときや、本名を書いてしまいそうなときに外します。もう決まったニックネームは、そのままです。</p>
             <p className="menu__note">コードの期限は、一括発行と期限の延長の既定です。ログインの設定は、次にログインしたときから効きます (いまのログインは、そのまま)。</p>
             <p className="menu__note">グループの中の順位は、リーグの画面のランキングに「自分のグループ」として出ます (グループの名前は出ません)。比べさせたくない授業などでは、外します。</p>
             <GroupVisibilityFields value={editing.visibility} onChange={(visibility) => setEditing({ ...editing, visibility })} />

@@ -26,10 +26,17 @@ export function StationSection({ agent }: { agent: { value: AgentView | null; er
   const restore = (name: string) => {
     const b = a?.backups.find((x) => x.name === name);
     const detail = b?.summary
-      ? `作成: ${dateTime(b.at)} / 提出 ${b.summary.submissions} 件・申請 ${b.summary.applications} 件・発行したコード ${b.summary.codes} 件${b.summary.includesPairs ? `・棋譜 ${b.summary.pairs} 件` : ' (棋譜なし)'}`
+      ? `作成: ${dateTime(b.at)} / 提出 ${b.summary.submissions} 件・発行したコード ${b.summary.codes} 件${b.summary.includesPairs ? `・棋譜 ${b.summary.pairs} 件` : ' (棋譜なし)'}`
       : `作成: ${b ? dateTime(b.at) : ''}`;
     void run(async () => {
-      if (!(await confirm({ title: '常設の PC のバックアップから戻しますか？', message: `サーバーのデータを、常設の PC のこのバックアップの状態に置き換えます。\n${detail}\n\nこのバックアップより新しい提出・対戦の結果・申請は、なくなります (戻す前の状態は、サーバーに pre-restore.json として残ります)。進行中の Blockly CHaser の対戦は中断されます。戻しますか？`, confirmLabel: '戻す依頼を出す', level: 'danger' })))
+      if (
+        !(await confirm({
+          title: '常設の PC のバックアップから戻しますか？',
+          message: `サーバーのデータを、常設の PC のこのバックアップの状態に置き換えます。\n${detail}\n\nこのバックアップより新しい提出・対戦の結果・申請は、なくなります (戻す前の状態は、サーバーに pre-restore.json として残ります)。進行中の Blockly CHaser の対戦は中断されます。戻しますか？`,
+          confirmLabel: '戻す依頼を出す',
+          level: 'danger',
+        }))
+      )
         return;
       await unwrap(bridge.requestAgentRestore(name));
       void agent.reload();
@@ -75,7 +82,7 @@ export function StationSection({ agent }: { agent: { value: AgentView | null; er
                     <tr key={b.name}>
                       <td>{dateTime(b.at)}</td>
                       <td>{bytesText(b.bytes)}</td>
-                      <td>{b.summary ? `提出 ${b.summary.submissions} 件・申請 ${b.summary.applications} 件・コード ${b.summary.codes} 件${b.summary.includesPairs ? `・棋譜 ${b.summary.pairs} 件` : ''}` : '読めません'}</td>
+                      <td>{b.summary ? `提出 ${b.summary.submissions} 件・コード ${b.summary.codes} 件${b.summary.includesPairs ? `・棋譜 ${b.summary.pairs} 件` : ''}` : '読めません'}</td>
                       <td>
                         <button type="button" className="btn btn--danger" disabled={a.restoreRequest !== null || !b.summary} onClick={() => restore(b.name)}>
                           戻す

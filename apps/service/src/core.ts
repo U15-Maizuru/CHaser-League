@@ -6,6 +6,7 @@
 
 import { anchorEntryId, type AnchorBot } from '@league/anchors';
 import {
+  SELF_JOIN,
   effectiveVisibility,
   isNicknameScope,
   isRankingScope,
@@ -14,6 +15,7 @@ import {
   rankingChoices,
   rankingCovers,
   type AnchorsState,
+  type FlagView,
   type GroupVisibility,
   type NicknameScope,
   type RankingScope,
@@ -23,13 +25,17 @@ import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
 import type { ClaimResponse } from '@league/runner-protocol';
 import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
+import { FlagBook, scanGame, scanSource, type Finding } from './flags.js';
 import { Profiles } from './profiles.js';
+import { participantReason } from './suspension.js';
 import { RunnerQueue } from './runner-queue.js';
 import { Operations, TimedSwitch } from './runtime-settings.js';
-import type { FileStore, Submission } from './store.js';
+import type { FileStore, StoredPair, Submission } from './store.js';
 
 /** 対戦から外すまでの日数の上限 */
 export const ACTIVE_DAYS_MAX = 3650;
+/** 入口の画面に、にぎわい (参加者の数・今日の試合の数) を見せる、いちばん少ない参加者の数 */
+export const ACTIVITY_MIN_PLAYERS = 5;
 
 /** 提出の間隔と、1日の回数の上限 (1人あたり) */
 const SUBMIT_INTERVAL_MS = 30_000;
@@ -73,9 +79,26 @@ export interface PeopleDirectory {
   circleOf(userId: string): number | undefined;
   /** その人のグループの、順位表と名前を見せる範囲の決まり */
   visibilityOf(userId: string): GroupVisibility | undefined;
+  /** 確かめ待ちか (運営の人が OK するまで、順位表にのらない。止めている人も含む) */
+  isUnderReview(userId: string): boolean;
+  /** 強い警告で、試合を全部止めているか (確かめ待ちのうち、運営の人の確認を待つ人) */
+  isStopped(userId: string): boolean;
+  /** 一般参加のグループの人か (お休みまでの日数が短い・お休みのあいだは順位表にのらない) */
+  isSelfJoinGroup(userId: string): boolean;
+  /** 強い警告が出たので、試合を全部止める。止めたら true (もう止めていれば false) */
+  stopForWarning(userId: string): boolean;
 }
 
-const NO_LEDGER: PeopleDirectory = { isProvisional: () => false, groupOf: () => undefined, circleOf: () => undefined, visibilityOf: () => undefined };
+const NO_LEDGER: PeopleDirectory = {
+  isProvisional: () => false,
+  groupOf: () => undefined,
+  circleOf: () => undefined,
+  visibilityOf: () => undefined,
+  isUnderReview: () => false,
+  isStopped: () => false,
+  isSelfJoinGroup: () => false,
+  stopForWarning: () => false,
+};
 
 /** マイページに見せる、自分の設定 (呼び名と、順位表と名前を見せる範囲。範囲は、いま効いているものと、選べるもの) */
 export interface ProfileView {
@@ -106,8 +129,12 @@ export class LeagueService {
   readonly defaultActiveWithinDays: number;
   private readonly runner: RunnerQueue;
   private submits = new Map<string, number[]>();
+  /** プログラムに付いた印 (エラー・警告。管理アプリで見る) */
+  readonly flags: FlagBook;
   /** 人について、台帳に聞く (台帳ができたあとで、usePeople でつなぐ) */
   private people: PeopleDirectory = NO_LEDGER;
+  /** 強い警告で、試合を止めたとき (一般参加の受付を、しばらく止めるため。app.ts がつなぐ) */
+  onHold: ((userId: string) => void) | undefined;
   private usage = 0;
   private usageAt = -Infinity;
 
@@ -117,7 +144,9 @@ export class LeagueService {
     private readonly now: () => number = Date.now,
   ) {
     const snapshot = store.loadLeague();
-    this.league = snapshot ? League.fromJSON(snapshot, config.league) : new League(config.league);
+    // 確かめ待ちの人の 1 日の試合の上限は、一般参加の決まり (SELF_JOIN) に合わせる
+    const leagueConfig = { maxAnchorsOnlyGamesPerPlayerPerDay: SELF_JOIN.aiGamesPerDay, ...config.league };
+    this.league = snapshot ? League.fromJSON(snapshot, leagueConfig) : new League(leagueConfig);
     this.profiles = new Profiles(store);
     this.publicRanking = new TimedSwitch(store, 'publicRankingUntil', now, false, 'ランキングの公開');
     this.operations = new Operations(store, now);
@@ -137,7 +166,9 @@ export class LeagueService {
       save: () => this.save(),
       isPaused: () => this.operations.isPaused(),
       anchors: this.anchors,
+      onPair: (pair, details) => this.checkPair(pair, details),
     });
+    this.flags = new FlagBook(store);
   }
 
   /**
@@ -210,6 +241,15 @@ export class LeagueService {
   /** 人について台帳に聞く窓口を、つなぐ (台帳ができたあとで) */
   usePeople(people: PeopleDirectory): void {
     this.people = people;
+    // 確かめ待ちの人は、組み込みの AI とだけ (少なめに) 対戦する。強い警告で止めている人は、試合をしない (対戦の組み方は、そのつど台帳に聞く)
+    this.league.setAnchorsOnly((userId) => people.isUnderReview(userId) && !people.isStopped(userId));
+    this.league.setStopped((userId) => people.isStopped(userId));
+    this.league.setActiveDaysOf((userId) => (people.isSelfJoinGroup(userId) ? SELF_JOIN.activeDays : undefined));
+  }
+
+  /** 確かめ待ちか (組み込みの AI とだけ対戦し、順位表にのらない) */
+  isUnderReview(userId: string): boolean {
+    return this.people.isUnderReview(userId);
   }
 
   /** ログインした参加者としての、見る人 */
@@ -234,15 +274,19 @@ export class LeagueService {
   /**
    * 見る人に見せる、この人の名前: ニックネームか、呼び名か。
    * 本人・管理者・同じグループの人にはニックネーム。ほかの参加者には、本人が「参加者みんな」以上にしていればニックネーム。
-   * ログインしていない人には、「だれでも」にしていて、管理者が止めていなければニックネーム。仮ID のままの人は、いつも呼び名
+   * ログインしていない人には、「だれでも」にしていて、管理者が止めていなければニックネーム。仮ID のままの人は、いつも呼び名。
+   * 一般参加の人 (Web から入った、知らない人) が見るときは、ログインしていない人と同じにする
+   * (「参加者みんな」は、コードを配った人たちのつもりで選んでいるので、知らない人には広げない)
    */
   nameFor(userId: string, nickname: string, viewer: Viewer): string {
     const codename = (): string => this.profiles.profileOf(userId).codename;
     if (this.people.isProvisional(userId)) return codename();
     if (viewer.kind === 'admin') return nickname;
     const scope = this.visibilityOf(userId).nickname;
-    if (viewer.kind === 'public') return scope === 'public' && !this.profiles.profileOf(userId).hidden ? nickname : codename();
+    const publicName = (): string => (scope === 'public' && !this.profiles.profileOf(userId).hidden ? nickname : codename());
+    if (viewer.kind === 'public') return publicName();
     if (viewer.userId === userId) return nickname;
+    if (viewer.userId !== undefined && this.people.isSelfJoinGroup(viewer.userId)) return publicName();
     const circle = this.people.circleOf(userId);
     if (circle !== undefined && circle === viewer.circle) return nickname;
     return nicknameCovers(scope, 'all') ? nickname : codename();
@@ -302,7 +346,8 @@ export class LeagueService {
       losses: e.losses,
       createdAt: e.createdAt,
       language: sub?.language ?? null,
-      ...(e.suspendedReason ? { suspendedReason: e.suspendedReason } : {}),
+      // 参加者に見せる文にする (管理アプリは、リーグに残した理由を見る)
+      ...(e.suspendedReason ? { suspendedReason: participantReason(e.suspendedReason, this.profiles.excludedMessageOf(e.userId)) } : {}),
       ...(sub?.proxy ? { proxy: true as const } : {}),
     };
   }
@@ -324,7 +369,7 @@ export class LeagueService {
       throw new UserError(`この言語は、いまは受け付けていません (受け付けている言語: ${this.config.languages.join(', ')})`);
     }
     const language = input.language as BotLanguage;
-    if (this.profiles.isExcluded(userId)) throw new UserError('管理者が、対戦とランキングから外しています。くわしくは、管理者に聞いてください', 403);
+    if (this.profiles.isExcluded(userId)) throw new UserError('運営の人が、対戦とランキングから外しています。くわしくは、運営の人に聞いてください', 403);
     if (typeof input.source !== 'string') throw new UserError('プログラムがありません');
     const problem = checkBotSource({ language, source: input.source });
     if (problem) throw new UserError(problem);
@@ -338,7 +383,53 @@ export class LeagueService {
     this.save();
     recent.push(now);
     this.submits.set(userId, recent);
+    // ソースを確かめて、印を付ける (強い警告なら、試合を止める)。エントリーそのものは受け付ける
+    this.flag(userId, entryId, undefined, scanSource(language, input.source));
     return this.publicEntry(entry);
+  }
+
+  /** 印を帳面に付ける。強い警告があれば、試合を止めて、運営の人の確認を待つ (止めた印に、そのことを書く) */
+  private flag(userId: string, entryId: string, pairId: string | undefined, findings: Finding[]): void {
+    if (findings.length === 0) return;
+    const held = findings.some((f) => f.hold) && this.people.stopForWarning(userId);
+    if (held) this.onHold?.(userId);
+    const at = this.now();
+    const views: FlagView[] = findings.map((f) => ({
+      at,
+      level: f.level,
+      kind: f.kind,
+      entryId,
+      ...(pairId ? { pairId } : {}),
+      detail: f.detail,
+      ...(held && f.hold ? { held: true as const } : {}),
+    }));
+    this.flags.add(userId, views);
+    if (held) console.log(`[league] ${userId} のプログラム ${entryId} に強い警告が出たので、試合を止めて、運営の人の確認を待ちます`);
+  }
+
+  /**
+   * 試合が終わったら、両方のプログラムの跡を確かめる (組み込みの AI は除く)。
+   * details: 実行プログラムが送ってきた、各試合の負けの詳しい内容 (「process exited (code 137)」など)
+   */
+  private checkPair(pair: StoredPair, details: readonly [string | undefined, string | undefined]): void {
+    pair.games.forEach((g, i) => {
+      for (const side of ['cool', 'hot'] as const) {
+        const entryId = side === 'cool' ? g.cool : g.hot;
+        if (this.anchors.has(entryId)) continue;
+        const e = this.league.entry(entryId);
+        if (!e) continue;
+        const lost = g.result.winner !== side && g.result.winner !== 'draw';
+        const lostBy = lost && ['timeout', 'crash', 'violation'].includes(g.result.reason) ? g.result.reason : null;
+        const flooded = g.record.entries.some((r) => r.side === side && 'cmd' in r && r.cmd === '<flood>');
+        const log = pair.logs[entryId]?.[i] ?? '';
+        this.flag(e.userId, entryId, pair.id, scanGame({ lostBy, detail: lostBy ? details[i] : undefined, log, flooded }));
+      }
+    });
+  }
+
+  /** 呼び名 (管理アプリの一覧に出す) */
+  codenameOf(userId: string): string {
+    return this.profiles.profileOf(userId).codename;
   }
 
   /** 直近 1 日の提出の時刻。続けて提出しすぎ・1 日の回数の上限なら、断る */
@@ -407,9 +498,13 @@ export class LeagueService {
    * 順位表に、この人をのせるか。group: そのグループの中の順位表 (グループの人で、「グループ」以上にしている人)。
    * ないときは全体の順位表 (参加者には「参加者みんな」以上、ログインしていない人には「だれでも」の人)。管理者には全員
    */
-  private onTable(userId: string, viewer: Viewer, group: number | undefined): boolean {
+  private onTable(userId: string, entryId: string, viewer: Viewer, group: number | undefined): boolean {
     if (group !== undefined && !this.inGroup(userId, group)) return false;
     if (viewer.kind === 'admin') return true;
+    // 確かめ待ちの人は、運営の人が OK するまで、どの順位表にものせない (本人にも、順位はつけない)
+    if (this.people.isUnderReview(userId)) return false;
+    // 一般参加の人がお休み (しばらくログインがない) のあいだは、のせない。ログインし直して作ったアカウントと、同じ子が並ばないように
+    if (this.people.isSelfJoinGroup(userId) && this.league.isResting(entryId, this.now())) return false;
     const scope = this.visibilityOf(userId).ranking;
     if (group !== undefined) return rankingCovers(scope, 'group');
     return rankingCovers(scope, viewer.kind === 'public' ? 'public' : 'all');
@@ -428,7 +523,7 @@ export class LeagueService {
       const { userId, ...rest } = row;
       return { ...rest, name: this.nameFor(userId, row.name, viewer), ...(viewer.kind === 'admin' ? { visibility: this.visibilityOf(userId).ranking } : {}) };
     };
-    const listed = (row: RankingResult['ranked'][number]): boolean => this.onTable(row.userId, viewer, group);
+    const listed = (row: RankingResult['ranked'][number]): boolean => this.onTable(row.userId, row.id, viewer, group);
     // グループの表では、全体の順位 (同じ人が見る全体の順位表での順位。のっていなければ 0) も付ける
     const overall = group === undefined ? undefined : new Map(this.ranking({ viewer }).ranked.map((row) => [row.id, row.rank]));
     return {
@@ -451,10 +546,11 @@ export class LeagueService {
     const out = new Map<string, { rank: number; groupRank?: number }>();
     let rank = 0;
     let groupRank = 0;
+    if (this.people.isUnderReview(userId)) return out; // 確かめ待ちのあいだは、順位をつけない (組み込みの AI との成績だけ)
     for (const row of this.league.ranking(this.now()).ranked) {
       const self = row.userId === userId;
-      if (self || this.onTable(row.userId, viewer, undefined)) rank += 1;
-      const member = group !== undefined && (self || this.onTable(row.userId, viewer, group));
+      if (self || this.onTable(row.userId, row.id, viewer, undefined)) rank += 1;
+      const member = group !== undefined && (self || this.onTable(row.userId, row.id, viewer, group));
       if (member) groupRank += 1;
       if (self) out.set(row.id, { rank, ...(member ? { groupRank } : {}) });
     }
@@ -515,6 +611,15 @@ export class LeagueService {
     this.league.setActiveWithinDays(days);
     this.store.saveSettings({ ...this.store.loadSettings(), activeWithinDays: days });
     console.log(`[league] 管理アプリで、対戦から外すまでの日数を ${days} 日にしました`);
+  }
+
+  /**
+   * 入口の画面に見せる、にぎわい (いま対戦している参加者の数と、今日の試合の数)。だれかはわからない数だけ。
+   * 参加者が少ないうちは見せない (null): 少ない数は、さびしく見えるうえ、だれが参加しているか見当がつきやすい
+   */
+  activity(minPlayers = ACTIVITY_MIN_PLAYERS): { players: number; gamesToday: number } | null {
+    const load = this.league.loadStatus(this.now());
+    return load.activeEntries >= minPlayers ? { players: load.activeEntries, gamesToday: load.gamesToday } : null;
   }
 
   /** 状況: 対戦の負荷・実行プログラム・ディスクの使用量 */

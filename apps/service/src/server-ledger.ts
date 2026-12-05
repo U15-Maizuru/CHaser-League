@@ -4,7 +4,10 @@
 // ログインのとき、入力されたコードを、ここで引いて確かめる (verifyCode)。
 
 import {
+  LEGACY_PUBLIC_APPLY_GROUP_NAME,
   PUBLIC_APPLY_GROUP,
+  PUBLIC_APPLY_GROUP_NAME,
+  SELF_JOIN,
   deriveCode,
   expiryEndMs,
   formatCode,
@@ -22,14 +25,13 @@ import {
   type LedgerEntry,
   type LoginKeep,
   type NameRequest,
+  type ReviewCause,
 } from '@league/invite';
 import type { FileStore } from './store.js';
 
 export type VerifyFailure = 'format' | 'not-issued' | 'expired' | 'temp-expired' | 'revoked';
 
-export type VerifyResult =
-  | { ok: true; serial: number; userId: string; expiresAt: number | null }
-  | { ok: false; reason: VerifyFailure };
+export type VerifyResult = { ok: true; serial: number; userId: string; expiresAt: number | null } | { ok: false; reason: VerifyFailure };
 
 export interface AllocateOptions {
   /** 入れるグループの ID (台帳にあるもの)。newGroup とは、どちらか一方 */
@@ -38,6 +40,8 @@ export interface AllocateOptions {
   provisional?: boolean;
   /** 仮IDの期限の日 (provisional のときだけ。null・省略は、仮IDの期限なし) */
   provisionalExpiryDay?: number | null;
+  /** 一般参加 (本人が「参加する」で入った)。確かめ待ち (組み込みの AI とだけ対戦する) で始まる */
+  selfJoined?: boolean;
   /** 新しいグループを作って入れる (作るのは、発行と同じ 1 回の保存。発行に失敗したら、作らない) */
   newGroup?: { name: string; validityDays: number | null };
   /** 期限の日 (台帳の expiryDay)。null なら期限なし */
@@ -61,6 +65,9 @@ export class ServerLedger {
     private readonly now: () => number,
   ) {
     this.ledger = store.loadInviteLedger();
+    // 前の名前 (公開申請) のままなら、いまの名前 (一般参加) に直す (同じ名前のグループを作っていれば、そのまま)。次に書くときに残る
+    const fixed = this.ledger.groups.find((g) => g.id === PUBLIC_APPLY_GROUP);
+    if (fixed?.name === LEGACY_PUBLIC_APPLY_GROUP_NAME && !this.ledger.groups.some((g) => g.name === PUBLIC_APPLY_GROUP_NAME)) fixed.name = PUBLIC_APPLY_GROUP_NAME;
     this.reindex();
   }
 
@@ -108,11 +115,26 @@ export class ServerLedger {
     return iat >= since;
   }
 
-  /** この人のログインを残す長さ (一人ずつの設定 → グループの設定)。どちらもなければ undefined (サーバーの既定) */
+  /**
+   * この人のログインを残す長さ (一人ずつの設定 → グループの設定)。どちらもなければ undefined (サーバーの既定)。
+   * 一般参加のグループで、どちらもなければ SELF_JOIN.loginDays 日
+   */
   loginKeepOf(serial: number): LoginKeep | undefined {
     const e = this.entries.get(serial);
     if (!e) return undefined;
-    return e.loginKeep ?? this.groupById(e.group)?.loginKeep;
+    return e.loginKeep ?? this.groupById(e.group)?.loginKeep ?? (e.group === PUBLIC_APPLY_GROUP ? SELF_JOIN.loginDays : undefined);
+  }
+
+  /** 一般参加のグループの人か (呼び名だけ・お休みまでの日数が短い、などの決まりは、入ったときではなく、いまのグループで決める) */
+  isSelfJoinGroup(serial: number): boolean {
+    return this.entries.get(serial)?.group === PUBLIC_APPLY_GROUP;
+  }
+
+  /** ニックネームを申し込めるか。一般参加のグループと、運営の人が「ニックネームを使わない」にしたグループの人は、申し込めない */
+  nicknameAllowed(serial: number): boolean {
+    const id = this.groupOf(serial);
+    if (id === undefined || id === PUBLIC_APPLY_GROUP) return false;
+    return this.groupById(id)?.noNickname !== true;
   }
 
   /** ニックネーム (ランキングに出る名前)。台帳になければ null */
@@ -125,13 +147,67 @@ export class ServerLedger {
     return this.entries.get(serial)?.provisional === true;
   }
 
+  // ---------------------------------------------------------------- 確かめ待ち (組み込みの AI とだけ対戦する)
+
+  /** 確かめ待ちか (組み込みの AI とだけ対戦し、順位表にのらない)。台帳になければ false */
+  isUnderReview(serial: number): boolean {
+    return this.entries.get(serial)?.review !== undefined;
+  }
+
+  reviewOf(serial: number): { since: number; cause: ReviewCause } | undefined {
+    return this.entries.get(serial)?.review;
+  }
+
+  /** 強い警告で、試合を全部止めているか (運営の人の確認を待つ) */
+  isStopped(serial: number): boolean {
+    return this.entries.get(serial)?.review?.cause === 'warning';
+  }
+
+  /**
+   * 強い警告が出たので、試合を全部止めて、運営の人の確認を待つ。保存する。変わったら true。
+   * 一般参加の確かめ待ち (join) や、運営の人が戻した人 (manual) も、止める側に変える (もう止めていれば、何もしない)
+   */
+  stopForWarning(serial: number, now: number): boolean {
+    const e = this.entries.get(serial);
+    if (!e || e.review?.cause === 'warning') return false;
+    e.review = { since: now, cause: 'warning' };
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /**
+   * 確かめ待ちにする (cause) か、外す (null。運営の人の OK)。保存する。変わったら true。
+   * すでに確かめ待ちの人を、もう一度確かめ待ちにするときは、理由と時刻を変えない (最初の理由を残す)
+   */
+  setReview(serial: number, cause: ReviewCause | null, now: number): boolean {
+    const e = this.entries.get(serial);
+    if (!e) return false;
+    if (cause === null) {
+      if (!e.review) return false;
+      delete e.review;
+    } else {
+      if (e.review) return false;
+      e.review = { since: now, cause };
+    }
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /** 確かめ待ちの人 (失効していない)。古い順 */
+  reviewEntries(): LedgerEntry[] {
+    return this.ledger.entries.filter((e) => e.review !== undefined && e.revokedAt === undefined).sort((a, b) => a.review!.since - b.review!.since);
+  }
+
+  /** この時刻より後に、一般参加で入った人の数 (1 日の上限のため) */
+  selfJoinedSince(since: number): number {
+    return this.ledger.entries.filter((e) => e.selfJoined && e.issuedAt >= since).length;
+  }
+
   /** このニックネーム (表記ゆれを同じとみなす) を、失効していない発行済みの分が、すでに使っているか。exceptSerial の項目は数えない */
   usesLabel(label: string, exceptSerial?: number): boolean {
     const key = normalizeForMatch(label);
     // 確認待ちの、ニックネームの申請 (ほかの人の) も、使われているとみなす (同じ名前を、先に申し込んだ人が優先)
-    return this.ledger.entries.some(
-      (e) => e.serial !== exceptSerial && e.revokedAt === undefined && (normalizeForMatch(e.label) === key || (e.nameRequest?.state === 'pending' && normalizeForMatch(e.nameRequest.nickname) === key)),
-    );
+    return this.ledger.entries.some((e) => e.serial !== exceptSerial && e.revokedAt === undefined && (normalizeForMatch(e.label) === key || (e.nameRequest?.state === 'pending' && normalizeForMatch(e.nameRequest.nickname) === key)));
   }
 
   // ---------------------------------------------------------------- グループ
@@ -170,6 +246,7 @@ export class ServerLedger {
           ...(g.loginKeep !== undefined ? { loginKeep: g.loginKeep } : {}),
           ...(g.hideRanking && !fixed ? { hideRanking: true as const } : {}),
           ...(g.visibility && !fixed ? { visibility: { ...g.visibility } } : {}),
+          ...(g.noNickname || fixed ? { noNickname: true as const } : {}),
         };
       });
   }
@@ -209,7 +286,7 @@ export class ServerLedger {
    * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲を変える (検査は、呼び出し側)。
    * 公開申請のグループは変えられない。ほかと同じ名前は断る。保存する
    */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility }): GroupChange {
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): GroupChange {
     const g = this.groupById(id);
     if (!g) return 'not-found';
     if (id === PUBLIC_APPLY_GROUP) return 'fixed';
@@ -224,6 +301,8 @@ export class ServerLedger {
     else if (changes.loginKeep !== undefined) g.loginKeep = changes.loginKeep;
     if (changes.showRanking === true) delete g.hideRanking;
     else if (changes.showRanking === false) g.hideRanking = true;
+    if (changes.allowNickname === true) delete g.noNickname;
+    else if (changes.allowNickname === false) g.noNickname = true;
     // 範囲は、まるごと置き換える (空なら、決まりなし)
     if (changes.visibility !== undefined) {
       if (Object.keys(changes.visibility).length === 0) delete g.visibility;
@@ -252,12 +331,17 @@ export class ServerLedger {
     return 'ok';
   }
 
-  /** 選んだ項目を、グループへ移す (呼び出し側が、通し番号とグループの有無を確かめてから呼ぶ)。移した数を返す。保存する */
+  /**
+   * 選んだ項目を、グループへ移す (呼び出し側が、通し番号とグループの有無を確かめてから呼ぶ)。移した数を返す。保存する。
+   * 一般参加のグループから講習会などのグループへ移した人は、運営の人が誰か知っている人なので、一般参加の確かめ待ち (join) を外す
+   * (強い警告で止めている人・運営の人が戻した人は、そのまま)
+   */
   moveEntries(serials: readonly number[], group: number): number {
     let moved = 0;
     for (const serial of new Set(serials)) {
       const e = this.entries.get(serial);
       if (e && e.group !== group) {
+        if (e.group === PUBLIC_APPLY_GROUP && e.review?.cause === 'join') delete e.review;
         e.group = group;
         moved += 1;
       }
@@ -290,7 +374,13 @@ export class ServerLedger {
       if (group === undefined || !this.groupById(group)) throw new Error('グループがありません');
       for (const label of labels) {
         while (this.byCode.has(deriveCode(this.ledger.nextSerial, this.secret))) this.ledger.nextSerial += 1;
-        const [entry] = issue(this.ledger, [label], { group, expiryDay: options.expiryDay, now: options.now, ...(options.provisional ? { provisional: true, provisionalExpiryDay: options.provisionalExpiryDay ?? null } : {}) });
+        const [entry] = issue(this.ledger, [label], {
+          group,
+          expiryDay: options.expiryDay,
+          now: options.now,
+          ...(options.provisional ? { provisional: true, provisionalExpiryDay: options.provisionalExpiryDay ?? null } : {}),
+          ...(options.selfJoined ? { selfJoined: true } : {}),
+        });
         this.byCode.set(deriveCode(entry!.serial, this.secret), entry!);
         created.push(entry!);
       }

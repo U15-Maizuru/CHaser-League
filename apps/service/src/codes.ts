@@ -237,12 +237,16 @@ export class CodeAdmin {
    * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲 (visibility。まるごと置き換える。{} で決まりなし) を変える。
    * 公開申請のグループは変えられない (409)。ほかのグループと同じ名前は断る (409)
    */
-  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown }): GroupView[] {
+  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown; allowNickname?: unknown }): GroupView[] {
     const gid = this.groupIdOf(id);
-    if (changes.name === undefined && changes.validityDays === undefined && changes.loginKeep === undefined && changes.showRanking === undefined && changes.visibility === undefined) {
-      throw new UserError('変えるもの (名前・有効日数・ログインを残す長さ・グループの中の順位を見せるか・順位表と名前を見せる範囲) を指定してください');
+    if (Object.values(changes).every((v) => v === undefined)) {
+      throw new UserError('変えるもの (名前・有効日数・ログインを残す長さ・グループの中の順位を見せるか・順位表と名前を見せる範囲・ニックネームを使うか) を指定してください');
     }
-    const patch: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility } = {};
+    const patch: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean } = {};
+    if (changes.allowNickname !== undefined) {
+      if (typeof changes.allowNickname !== 'boolean') throw new UserError('ニックネームを使うかは、true か false にしてください');
+      patch.allowNickname = changes.allowNickname;
+    }
     if (changes.visibility !== undefined) {
       const problem = checkGroupVisibility(changes.visibility);
       if (problem) throw new UserError(problem);

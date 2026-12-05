@@ -40,6 +40,8 @@ export class NameRequests {
   request(serial: number, raw: unknown): OwnNameRequest {
     const entry = this.ledger.entry(serial);
     if (!entry || entry.revokedAt !== undefined) throw new UserError('ログインしなおしてください', 401);
+    // ニックネームは、講習会などのグループの人だけ (一般参加の人と、運営の人が「使わない」にしたグループの人は、呼び名だけ)
+    if (!this.ledger.nicknameAllowed(serial)) throw new UserError('ニックネームは、いまは使えません。呼び名を選んでください', 403);
     const r = this.nicknames.vetFormat(raw);
     if (!r.ok) throw new UserError(r.message);
     if (!entry.provisional && r.label === entry.label) throw new UserError('いまのニックネームと同じです');

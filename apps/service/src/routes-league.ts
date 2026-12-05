@@ -1,33 +1,44 @@
-// リーグの画面から使う API (/api/league/*)。ログイン (招待コード) のあとは、署名つきクッキーのセッション。
-// ログインなしで使えるのは、ログイン・受付の状態 (/info)・公開申請 (/apply) と、公開しているときのランキングだけ。
+// リーグの画面から使う API (/api/league/*)。ログイン (参加コード) か、一般参加 (/join) のあとは、署名つきクッキーのセッション。
+// ログインなしで使えるのは、ログイン・受付の状態 (/info)・一般参加 (/join) と、公開しているときのランキングだけ。
 
+import { randomBytes } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import type { ApplyService } from './apply.js';
 import type { ServiceConfig } from './config.js';
 import type { LeagueService } from './core.js';
 import { UserError } from './errors.js';
 import { handle, requireJson } from './http.js';
+import type { JoinService } from './join.js';
 import type { NameRequests } from './name-requests.js';
 import type { ServerLedger } from './server-ledger.js';
 import { SESSION_COOKIE, readCookie, sessionTerms, type Session, type SessionSigner } from './session.js';
 
+const DECOY_CHARS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+/** 罠の項目を埋めたボットに返す、それらしい参加コード (使えない) */
+const decoyCode = (): string => {
+  const c = Array.from(randomBytes(10), (b) => DECOY_CHARS[b & 31]).join('');
+  return `${c.slice(0, 5)}-${c.slice(5)}`;
+};
+
 export interface LeagueRouteDeps {
   service: LeagueService;
   ledger: ServerLedger;
-  apply: ApplyService;
+  join: JoinService;
   nameRequests: NameRequests;
   signer: SessionSigner;
   config: ServiceConfig;
   now: () => number;
   /** ログインの試行回数の上限 (IP ごと、15分あたり) */
   loginLimit: number;
-  /** 公開申請の回数の上限 (IP ごと、15分あたり)。状態の確認は、この 6 倍 */
-  applyLimit: number;
+  /**
+   * 一般参加の回数の上限 (IP ごと、1 時間あたり)。機械的な連打を止めるだけの、ゆるい値にする
+   * (学校などでは、教室の全員が同じ IP に見える。人数の上限は、全体の 1 日の上限で決める)
+   */
+  joinLimit: number;
 }
 
 export function leagueRouter(deps: LeagueRouteDeps): Router {
-  const { service, ledger, apply, nameRequests, signer, config } = deps;
+  const { service, ledger, join, nameRequests, signer, config } = deps;
   const router = express.Router();
   router.use(express.json({ limit: '256kb' }));
   router.use((_req, res, next) => {
@@ -43,47 +54,34 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     message: { ok: false, error: 'ログインの回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
   });
 
-  // 公開申請は、見知らぬ人が使う入口。申請は少なめ、状態の確認は多めに許す (受付キーは 60 ビットの秘密なので、当てずっぽうは通らない)
-  const applyLimiter = rateLimit({
-    windowMs: 15 * 60_000,
-    limit: deps.applyLimit,
+  // 一般参加の連打止め。人数の上限は、全体の 1 日の上限 (join.ts) で決める
+  const joinLimiter = rateLimit({
+    windowMs: 60 * 60_000,
+    limit: deps.joinLimit,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { ok: false, error: '申請の回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
-  });
-  const statusLimiter = rateLimit({
-    windowMs: 15 * 60_000,
-    limit: deps.applyLimit * 6,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { ok: false, error: '確かめる回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
+    message: { ok: false, error: '参加の回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
   });
 
-  // ログインしていなくても使える: 画面が、申請の案内・公開ランキングの入口・お知らせを出すため
+  // ログインしていなくても使える: 画面が、「参加する」・公開ランキングの入口・お知らせ・にぎわい (人数と試合の数) を出すため
   router.get('/info', (_req, res) => {
-    res.json({ ok: true, publicRanking: service.publicRanking.active, applyOpen: apply.open, notice: service.operations.noticeNow()?.text ?? null });
+    res.json({ ok: true, publicRanking: service.publicRanking.active, joinOpen: join.open, notice: service.operations.noticeNow()?.text ?? null, activity: service.activity() });
   });
 
-  router.post(
-    '/apply',
-    applyLimiter,
-    requireJson,
-    handle((req, res) => {
-      const body = (req.body ?? {}) as { nickname?: unknown; website?: unknown };
-      // 人には見えない罠の項目 (website)。ボットが埋めたら、受け付けた振りをして、何も保存しない
-      if (typeof body.website === 'string' && body.website !== '') return void res.status(201).json({ ok: true, ...apply.decoyKey() });
-      res.status(201).json({ ok: true, ...apply.apply(body.nickname) });
-    }),
-  );
-
-  router.post(
-    '/apply/status',
-    statusLimiter,
-    requireJson,
-    handle((req, res) => {
-      res.json({ ok: true, ...apply.status((req.body as { receiptKey?: unknown } | undefined)?.receiptKey) });
-    }),
-  );
+  /** ログインのクッキーを渡す。覚えておく長さは、この人の設定 → グループの設定 → サーバーの既定。共用のパソコン用の「ブラウザを閉じるまで」は、Cookie に期限を付けない */
+  const startSession = (res: Response, who: { serial: number; userId: string; expiresAt: number | null }): void => {
+    const now = deps.now();
+    const terms = sessionTerms(ledger.loginKeepOf(who.serial), config.sessionDays);
+    const exp = Math.min(now + terms.ttlMs, who.expiresAt ?? Number.POSITIVE_INFINITY);
+    res.cookie(SESSION_COOKIE, signer.sign({ userId: who.userId, serial: who.serial, exp, iat: now }), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.secureCookies,
+      path: '/',
+      ...(terms.persistent ? { maxAge: exp - now } : {}),
+    });
+    service.touchUser(who.userId);
+  };
 
   const sessionOf = (req: Request): Session | null => {
     const s = signer.verify(readCookie(req.headers.cookie, SESSION_COOKIE), deps.now());
@@ -108,33 +106,37 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     requireJson,
     handle((req, res) => {
       const code = (req.body as { code?: unknown } | undefined)?.code;
-      if (typeof code !== 'string' || code.length > 64) throw new UserError('招待コードを入れてください');
+      if (typeof code !== 'string' || code.length > 64) throw new UserError('参加コードを入れてください');
       const r = ledger.verifyCode(code);
       // 期限切れ・失効は本人に役立つので伝える。形の誤りと、台帳にないコードは区別しない (総当たりの手がかりにしない)
       if (!r.ok) {
         const msg =
           r.reason === 'expired'
-            ? '招待コードの期限が切れています'
+            ? '参加コードの期限が切れています'
             : r.reason === 'temp-expired'
-              ? '仮のIDの期限が過ぎています。ニックネームを決めるために、管理者に伝えてください'
+              ? '仮のIDの期限が過ぎています。ニックネームを決めるために、運営の人に伝えてください'
               : r.reason === 'revoked'
-              ? 'この招待コードは使えなくなりました'
-              : '招待コードが違います。入力を確かめてください。それでもだめなときは、管理者に伝えてください (サーバー側の都合で、コードが使えなくなっていることもあります)';
+                ? 'この参加コードは使えなくなりました'
+                : '参加コードが違います。入力を確かめてください。それでもだめなときは、運営の人に伝えてください (サーバー側の都合で、コードが使えなくなっていることもあります)';
         throw new UserError(msg, 401);
       }
-      const now = deps.now();
-      // 覚えておく長さは、この人の設定 → グループの設定 → サーバーの既定。共用のパソコン用の「ブラウザを閉じるまで」は、Cookie に期限を付けない
-      const terms = sessionTerms(ledger.loginKeepOf(r.serial), config.sessionDays);
-      const exp = Math.min(now + terms.ttlMs, r.expiresAt ?? Number.POSITIVE_INFINITY);
-      res.cookie(SESSION_COOKIE, signer.sign({ userId: r.userId, serial: r.serial, exp, iat: now }), {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: config.secureCookies,
-        path: '/',
-        ...(terms.persistent ? { maxAge: exp - now } : {}),
-      });
-      service.touchUser(r.userId);
+      startSession(res, r);
       res.json({ ok: true, userId: r.userId });
+    }),
+  );
+
+  // 一般参加: 呼び名の仮ID を作って、そのままログインする。参加コードは、別の端末で続けるときのために、本人に 1 回見せる
+  router.post(
+    '/join',
+    joinLimiter,
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { website?: unknown };
+      // 人には見えない罠の項目 (website)。ボットが埋めたら、参加した振りをして、何も作らない
+      if (typeof body.website === 'string' && body.website !== '') return void res.status(201).json({ ok: true, code: decoyCode() });
+      const j = join.join();
+      startSession(res, j);
+      res.status(201).json({ ok: true, code: j.code, expiresAt: j.expiresAt });
     }),
   );
 
@@ -161,6 +163,12 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
       // 順位のついた参加者には、全体の順位 (rank) と、グループの中の順位 (groupRank。見られる人だけ) が付く。順位表にのせていなくても、のせていたら何位か
       entries: service.entriesOf(s.userId).map((e) => ({ ...e, ...ranks.get(e.id) })),
       groupRanking: group !== null,
+      // 確かめ待ち (運営の人が確かめるまで、組み込みの AI とだけ対戦する)。理由は本人に見せない
+      underReview: ledger.isUnderReview(s.serial),
+      // 強い警告で、試合を止めている (運営の人の確認を待つ)。理由は本人に見せない
+      stopped: ledger.isStopped(s.serial),
+      // ニックネームを申し込めるか (一般参加の人などは、呼び名だけ)
+      nicknameAllowed: ledger.nicknameAllowed(s.serial),
       // 呼び名と、順位表と名前を見せる範囲 (いま効いているものと、選べるもの)
       profile: service.profileView(s.userId),
     });
@@ -174,6 +182,18 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     handle((req, res) => {
       const body = (req.body ?? {}) as { nickname?: unknown };
       res.json({ ok: true, nameRequest: nameRequests.request(me(res).serial, body.nickname) });
+    }),
+  );
+
+  // 自分の参加コード (別の端末で続けるときに使う)。ログインしている本人にだけ、もう一度見せる
+  // (ログインしている人は、この画面で何でもできるので、コードを見せても、新しくできることは増えない)
+  router.get(
+    '/me/code',
+    auth,
+    handle((_req, res) => {
+      const entry = ledger.entry(me(res).serial);
+      if (!entry || entry.revokedAt !== undefined) throw new UserError('ログインしなおしてください', 401);
+      res.json({ ok: true, code: ledger.code(entry) });
     }),
   );
 

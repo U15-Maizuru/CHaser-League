@@ -42,7 +42,7 @@ describe('ExpiryAlert: 公開と受付の期限の 1 日前を、1 回ずつ知�
     const calls: [string, number][] = [];
     return { calls, alert: new ExpiryAlert({ onSoon: (k, h) => calls.push([k, h]) }) };
   };
-  const none = { publicRanking: null, apply: null };
+  const none = { publicRanking: null, join: null };
 
   it('期限が 1 日より先なのを見たあと、1 日以内になったときに、1 回だけ知らせる (あと何時間かをつけて)', () => {
     const { calls, alert } = make();
@@ -59,34 +59,34 @@ describe('ExpiryAlert: 公開と受付の期限の 1 日前を、1 回ずつ知�
   it('始めたときに、すでに 1 日以内の短い時間は、知らせない。公開と受付は、別々に数える', () => {
     const { calls, alert } = make();
     const now = 5_000 * H;
-    alert.update({ publicRanking: now + 3 * H, apply: now + 100 * H }, now);
-    alert.update({ publicRanking: now + 3 * H, apply: now + 100 * H }, now + 1 * H);
+    alert.update({ publicRanking: now + 3 * H, join: now + 100 * H }, now);
+    alert.update({ publicRanking: now + 3 * H, join: now + 100 * H }, now + 1 * H);
     expect(calls).toEqual([]);
-    alert.update({ publicRanking: now + 3 * H, apply: now + 100 * H }, now + 80 * H);
-    expect(calls).toEqual([['apply', 20]]);
+    alert.update({ publicRanking: now + 3 * H, join: now + 100 * H }, now + 80 * H);
+    expect(calls).toEqual([['join', 20]]);
   });
 
   it('期限を延ばしたら、また知らせる。やめたら (null)・過ぎたら、状態を忘れる', () => {
     const { calls, alert } = make();
     const u1 = 500 * H;
-    alert.update({ ...none, apply: u1 }, 100 * H);
-    alert.update({ ...none, apply: u1 }, u1 - 2 * H);
+    alert.update({ ...none, join: u1 }, 100 * H);
+    alert.update({ ...none, join: u1 }, u1 - 2 * H);
     expect(calls).toHaveLength(1);
     const u2 = u1 + 720 * H; // 延ばした
-    alert.update({ ...none, apply: u2 }, u1 - 1 * H);
-    alert.update({ ...none, apply: u2 }, u2 - 10 * H);
+    alert.update({ ...none, join: u2 }, u1 - 1 * H);
+    alert.update({ ...none, join: u2 }, u2 - 10 * H);
     expect(calls).toHaveLength(2);
     alert.update(none, u2 - 5 * H); // やめた
-    alert.update({ ...none, apply: u2 }, u2 - 4 * H); // 1 日以内のものを、あとから見ても、知らせない
+    alert.update({ ...none, join: u2 }, u2 - 4 * H); // 1 日以内のものを、あとから見ても、知らせない
     expect(calls).toHaveLength(2);
   });
 
   it('reset のあとは、状態を忘れる (1 日より先を見直すまで、知らせない)', () => {
     const { calls, alert } = make();
     const until = 900 * H;
-    alert.update({ ...none, apply: until }, until - 50 * H);
+    alert.update({ ...none, join: until }, until - 50 * H);
     alert.reset();
-    alert.update({ ...none, apply: until }, until - 10 * H);
+    alert.update({ ...none, join: until }, until - 10 * H);
     expect(calls).toEqual([]);
   });
 });

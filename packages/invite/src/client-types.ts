@@ -1,5 +1,6 @@
 // 管理 API (/api/admin) の、CLI・サーバーで共有する型。実行時の処理は持たない。
 
+import type { ReviewCause } from './review.ts';
 import type { LabelWarning } from './label.ts';
 import type { Ledger } from './ledger.ts';
 import type { LoginKeep } from './login-keep.ts';
@@ -65,6 +66,8 @@ export interface GroupView {
   hideRanking?: true;
   /** 順位表と名前を見せる範囲の、最初の値と上限 (公開申請のグループには付かない) */
   visibility?: GroupVisibility;
+  /** このグループの人は、ニックネームを申し込めない (呼び名だけ)。一般参加のグループは、いつも付く */
+  noNickname?: true;
 }
 
 export type IssuedStatus = 'active' | 'revoked' | 'expired';
@@ -139,6 +142,12 @@ export interface ParticipantView {
   publicName: string;
   /** 管理者が、対戦とランキングから外しているか */
   excluded: boolean;
+  /** 外したときの、運営の人だけのメモ */
+  excludedNote?: string;
+  /** 外したときに、本人に見せる文 (ないときは、決まった文「運営の人が、対戦をお休みにしています」) */
+  excludedMessage?: string;
+  /** 確かめ待ち (組み込みの AI とだけ対戦し、順位表にのらない) */
+  underReview: boolean;
   rating: number;
   games: number;
   /** いちばん新しい提出の状態 (active / suspended / retired) */
@@ -161,14 +170,18 @@ export interface AdminStatus {
   now: number;
   /** データの置き場の使用量 (バイト) */
   diskBytes: number;
-  /** 確認待ちの公開申請の数 */
-  pendingCount: number;
+  /** 運営の人の確認を待っている人 (強い警告で試合を止めた人・運営の人が戻した人) の数。一般参加で入って、自動 OK を待っている人は入らない */
+  reviewCount: number;
+  /** 一般参加で入って、自動 OK を待っている人 (組み込みの AI とだけ対戦している) の数 */
+  joinWaitingCount: number;
   /** 確認待ちの、ニックネームの申請 (本人が出したもの) の数 */
   nameRequestCount: number;
   /** 発行したコードの数 (失効・期限切れも含む) */
   issuedCount: number;
-  /** 公開申請を受け付けているか */
-  applyOpen: boolean;
+  /** 一般参加を受け付けているか (受付を開いていて、強い警告で止めていない) */
+  joinOpen: boolean;
+  /** 一般参加の人に強い警告が出たので、一般参加を止めている期限 (ms)。止めていなければ null */
+  joinPausedUntil: number | null;
   /** 試合を実行するプログラム (別のマシン) の状態。lastSeenAt: 最後に試合を問い合わせた時刻 (ms)。まだ通信がなければ null */
   runner: { lastSeenAt: number | null; runnerId: string | null; busy: boolean };
   /** 保守プログラム (常設の PC) の状態。lastSeenAt: 最後に報告があった時刻 (ms)。まだ報告がなければ null */
@@ -189,13 +202,13 @@ export interface AdminStatus {
   languages: string[];
   /** 試合を一時停止しているか */
   paused: boolean;
-  /** データが空か (発行したコード・申請・参加者が 1 つもない)。ディスクが消えて、新しく始まったサーバーを見分けるのに使う */
+  /** データが空か (発行したコード・参加者が 1 つもない)。ディスクが消えて、新しく始まったサーバーを見分けるのに使う */
   empty: boolean;
-  /** 時間を決めて始めた、ランキングの公開と公開申請の受付の期限 (ms)。始めていないもの・環境変数で常時のものは null (期限の 1 日前の通知に使う) */
-  expires: { publicRanking: number | null; apply: number | null };
+  /** 時間を決めて始めた、ランキングの公開と参加の受付の期限 (ms)。始めていないもの・環境変数で常時のものは null (期限の 1 日前の通知に使う) */
+  expires: { publicRanking: number | null; join: number | null };
 }
 
-/** 時間を決めて有効にするもの (ランキングの公開・公開申請の受付) の状態 */
+/** 時間を決めて有効にするもの (ランキングの公開・参加の受付) の状態 */
 export interface TimedState {
   /** 環境変数で、常に有効 (管理アプリでは止められない) */
   always: boolean;
@@ -286,8 +299,10 @@ export interface LeagueSettings {
   anchors: AnchorsState;
   /** ランキングを、ログインなしで見せるか */
   publicRanking: TimedState;
-  /** 公開申請 (見知らぬ人が、ニックネーム案を出して、招待コードを申し込む) の受付 */
-  apply: TimedState;
+  /** 一般参加 (だれでも「作る」の「戦わせる」で、その場で参加できる。確かめるまでは組み込みの AI とだけ対戦) の受付 */
+  join: TimedState;
+  /** 一般参加の人に強い警告が出たので、一般参加を止めている期限 (ms)。止めていなければ null */
+  joinPausedUntil: number | null;
 }
 
 /** 組み込みの AI の、使うか・定義・成績 */
@@ -327,8 +342,10 @@ export interface LeagueSettingsInput {
   anchorsEnabled?: boolean;
   /** ランキングを、ログインなしで見せる時間 (1〜720 時間。0 で、すぐにやめる) */
   publicRankingHours?: number;
-  /** 公開申請を受け付ける時間 (1〜720 時間。0 で、すぐに閉じる) */
-  applyHours?: number;
+  /** 一般参加を受け付ける時間 (1〜720 時間。0 で、すぐに閉じる) */
+  joinHours?: number;
+  /** 強い警告で止めている、一般参加を再開する (true だけ) */
+  resumeJoin?: true;
 }
 
 /** 完全バックアップの中身の要約 (復元の確認に出す) */
@@ -341,15 +358,70 @@ export interface BackupSummary {
   hasLeague: boolean;
 }
 
-/** 台帳と申請の写し (バックアップ用)。受付キーのハッシュは入らない */
+/** 台帳の写し (バックアップ用) */
 export interface ExportData {
   ledger: Ledger;
-  applications: ApplicationView[];
 }
 
-export type ApplicationState = 'pending' | 'approved' | 'rejected';
+/**
+ * プログラムに付いた印 (管理アプリの中だけで見る。参加者の画面には「エラー」「警告」とは出さない)。
+ *   error   … 落ちる・時間切れ・反則・メモリを使い切った・出力が多すぎる (子どものプログラムでよくあること。続くと自動で止まる)
+ *   warning … 使えないことを試した跡・使えない部品が入っている。強いもの (hold) は、自動で確かめ待ち (組み込みの AI とだけ対戦) に戻す
+ */
+export type FlagLevel = 'error' | 'warning';
+export type FlagKind =
+  // エラー
+  | 'timeout'
+  | 'crash'
+  | 'violation'
+  | 'memory'
+  | 'flood'
+  // 警告
+  | 'network'
+  | 'spawn'
+  | 'file-write'
+  | 'source';
 
-/** 公開申請の一覧の1行 (受付キーは入らない) */
+export interface FlagView {
+  at: number;
+  level: FlagLevel;
+  kind: FlagKind;
+  /** どのプログラム (提出) で起きたか */
+  entryId: string;
+  /** どの対戦で起きたか (エントリーのときの中身の確認なら、ない) */
+  pairId?: string;
+  /** 起きたことの説明 (管理者向け。例: 「ソースに subprocess が入っている」) */
+  detail: string;
+  /** この印で、自動で確かめ待ちに戻した */
+  held?: true;
+}
+
+/** 確かめ待ちの人 1 人 (管理アプリ・スマホの「確かめ待ち」の一覧) */
+export interface ReviewView {
+  serial: number;
+  userId: string;
+  /** 呼び名 (画面に出ている名前) */
+  codename: string;
+  /** ニックネーム。仮ID のままなら null */
+  nickname: string | null;
+  groupName: string;
+  /** 確かめ待ちになった理由: join 一般参加 / warning 警告で自動で戻した / manual 運営の人が戻した */
+  cause: ReviewCause;
+  since: number;
+  selfJoined: boolean;
+  /** いまのプログラム。まだエントリーしていなければ null */
+  entry: { id: string; language: string | null; createdAt: number; rating: number; games: number; wins: number; draws: number; losses: number } | null;
+  /** 最近の印 (新しい順) */
+  flags: FlagView[];
+}
+
+/** 確かめ待ちの人の、いまのプログラム (OK を出す前に読む) */
+export interface ReviewProgram {
+  entryId: string;
+  language: string;
+  source: string;
+}
+
 /** 本人が出した、ニックネームの申請 (確認待ち)。管理者が、承認・直して承認・却下をする */
 export interface NameRequestView {
   /** 通し番号 (承認・却下で指定する) */
@@ -378,21 +450,6 @@ export interface NameRequestBulkResult {
   skipped: { serial: number; requested: string; reason: string }[];
 }
 
-export interface ApplicationView {
-  /** 申請の ID (管理者が承認・却下で指定する。8 文字) */
-  id: string;
-  nickname: string;
-  state: ApplicationState;
-  createdAt: number;
-  decidedAt?: number;
-  /** 却下の理由 (申請した人に見える) */
-  reason?: string;
-  /** 承認したときの、台帳の通し番号 */
-  serial?: number;
-  /** ニックネームの検査の警告 (本名らしい、など)。承認する前に見る */
-  warnings: LabelWarning[];
-}
-
 /** 管理に使うスマホ 1 台 (PC の管理アプリで登録したもの) */
 export interface DeviceView {
   id: string;
@@ -410,7 +467,7 @@ export interface DeviceAuditEntry {
   at: number;
   device: string;
   name: string;
-  /** pause / resume / notice-set / notice-clear / application-approve / application-reject / name-approve / name-reject / name-approve-all / participant-exclude / participant-restore */
+  /** pause / resume / notice-set / notice-clear / review-ok / review-hold / name-approve / name-reject / name-approve-all / participant-exclude / participant-restore */
   action: string;
   /** 対象の ID (申請の ID・参加者の識別子) */
   detail: string;

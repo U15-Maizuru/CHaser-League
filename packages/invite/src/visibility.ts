@@ -92,7 +92,7 @@ export function checkGroupVisibility(v: unknown): string | null {
   return null;
 }
 
-/** 管理アプリなどで見せる言葉 (先生向け) */
+/** 管理アプリなどで見せる言葉 (運営の人向け) */
 export const RANKING_SCOPE_TEXT: Record<RankingScope, string> = {
   none: 'のせない',
   group: 'グループの順位表だけ',

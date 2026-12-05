@@ -64,8 +64,7 @@ export function makeConfig(over: Partial<ServiceConfig> = {}): ServiceConfig {
     adminToken: ADMIN,
     codeDays: 30,
     applyMode: 'manual',
-    applyMaxPending: 200,
-    applyRevealDays: 7,
+    joinMaxPerDay: 50,
     // 基準 Bot は、使うテストだけで入れる (ほかのテストの対戦の組み方を変えないため)
     anchors: [],
     anchorsEnabled: false,
@@ -157,7 +156,7 @@ export async function reportRaw(s: RunningService, jobId: string, body: unknown)
 
 /**
  * 1 つの describe の中で、サービスを立てて使う共通の準備。テストが終わるたびに止める。
- * start: 設定を作って起動する (applyLimit: 公開申請の回数の上限)。applyFor: 申請して、受付キーを返す。statusOf: 受付キーで状態を見る
+ * start: 設定を作って起動する (joinLimit: 一般参加の連打止めの上限)。joinAs: 一般参加して、ログインした参加者と参加コードを返す
  */
 export function harness() {
   let s: RunningService | null = null;
@@ -169,19 +168,17 @@ export function harness() {
     s = null;
   });
 
-  async function start(over: Partial<ServiceConfig> = {}, applyLimit = 100): Promise<ServiceConfig> {
+  async function start(over: Partial<ServiceConfig> = {}, joinLimit = 100): Promise<ServiceConfig> {
     const config = makeConfig(over);
-    s = await startService(config, { now, applyLimit });
+    s = await startService(config, { now, joinLimit });
     return config;
   }
 
-  async function applyFor(nickname: string, client = anon()): Promise<string> {
-    const r = await client.req('POST', '/api/league/apply', { nickname });
+  async function joinAs(client = anon()): Promise<{ client: Client; code: string }> {
+    const r = await client.req('POST', '/api/league/join', {});
     expect(r.status, JSON.stringify(r.json)).toBe(201);
-    return r.json.receiptKey as string;
+    return { client, code: r.json.code as string };
   }
-
-  const statusOf = (key: unknown, client = anon()) => client.req('POST', '/api/league/apply/status', { receiptKey: key });
 
   return {
     /** 起動中のサービス (再起動するテストは、ここへ代入する) */
@@ -195,7 +192,6 @@ export function harness() {
     anon,
     admin,
     start,
-    applyFor,
-    statusOf,
+    joinAs,
   };
 }

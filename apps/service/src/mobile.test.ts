@@ -47,12 +47,12 @@ describe('スマホの管理画面', () => {
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     return c;
   }
-  /** 公開申請を 1 件出して、その ID を返す */
-  async function applyFor(nickname: string): Promise<string> {
-    const r = await phone().req('POST', '/api/league/apply', { nickname });
+  /** 一般参加で 1 人入れて、その通し番号を返す */
+  async function joinOne(): Promise<number> {
+    const r = await phone().req('POST', '/api/league/join', {});
     expect(r.status, JSON.stringify(r.json)).toBe(201);
-    const list = (await admin().req('GET', '/api/admin/applications?state=pending')).json.applications as { id: string; nickname: string }[];
-    return list.find((a) => a.nickname === nickname)!.id;
+    const list = (await admin().req('GET', '/api/admin/reviews')).json.reviews as { serial: number; since: number }[];
+    return list[list.length - 1]!.serial;
   }
 
   describe('登録 (ペアリング)', () => {
@@ -136,7 +136,7 @@ describe('スマホの管理画面', () => {
       for (const [method, p] of [
         ['GET', '/api/mobile/me'],
         ['GET', '/api/mobile/status'],
-        ['GET', '/api/mobile/applications'],
+        ['GET', '/api/mobile/reviews'],
         ['GET', '/api/mobile/name-requests'],
         ['POST', '/api/mobile/name-requests/approve-all'],
         ['POST', '/api/mobile/name-requests/5/approve'],
@@ -144,7 +144,7 @@ describe('スマホの管理画面', () => {
         ['GET', '/api/mobile/ranking'],
         ['POST', '/api/mobile/pause'],
         ['POST', '/api/mobile/notice'],
-        ['POST', '/api/mobile/applications/abc/approve'],
+        ['POST', '/api/mobile/reviews/5/ok'],
         ['POST', '/api/mobile/push/subscribe'],
       ] as const) {
         const r = await c.req(method, p, method === 'POST' ? {} : undefined);
@@ -237,7 +237,7 @@ describe('スマホの管理画面', () => {
       await start();
       const c = await pairedPhone();
       const st = await c.req('GET', '/api/mobile/status');
-      expect(st.json).toMatchObject({ ok: true, status: { paused: false, pendingCount: 0 }, notice: null });
+      expect(st.json).toMatchObject({ ok: true, status: { paused: false, reviewCount: 0 }, notice: null });
       expect((await c.req('POST', '/api/mobile/pause', { paused: true })).json.status.paused).toBe(true);
       expect((await admin().req('GET', '/api/admin/status')).json.paused).toBe(true);
       expect((await c.req('POST', '/api/mobile/pause', { paused: false })).json.status.paused).toBe(false);
@@ -248,23 +248,25 @@ describe('スマホの管理画面', () => {
       expect((await c.req('POST', '/api/mobile/notice', { text: '' })).json.notice).toBeNull();
     });
 
-    it('申請の一覧・承認・却下。承認した人は、受付キーでコードを受け取れる', async () => {
+    it('確かめ待ちの一覧・OK・戻す。状況に件数が出る', async () => {
       await start();
       const c = await pairedPhone();
-      const idA = await applyFor('はやぶさ');
-      const idB = await applyFor('ふくろう');
-      const pending = (await c.req('GET', '/api/mobile/applications?state=pending')).json.applications as { id: string }[];
-      expect(pending.map((a) => a.id).sort()).toEqual([idA, idB].sort());
-      expect((await c.req('GET', '/api/mobile/status')).json.status.pendingCount).toBe(2);
+      const a = await joinOne();
+      const b = await joinOne();
+      const list = (await c.req('GET', '/api/mobile/reviews')).json.reviews as { serial: number; cause: string }[];
+      expect(list.map((r) => r.serial).sort()).toEqual([a, b].sort());
+      expect(list.every((r) => r.cause === 'join')).toBe(true);
+      // 一般参加で入った人は、自動 OK を待つだけなので、運営の人の確認待ち (reviewCount) には数えない
+      expect((await c.req('GET', '/api/mobile/status')).json.status).toMatchObject({ reviewCount: 0, joinWaitingCount: 2 });
+      expect((await c.req('GET', `/api/mobile/reviews/${a}/source`)).json.program).toBeNull(); // まだエントリーしていない
 
-      const ok = await c.req('POST', `/api/mobile/applications/${idA}/approve`, {});
-      expect(ok.status, JSON.stringify(ok.json)).toBe(200);
-      expect(ok.json.application).toMatchObject({ id: idA, state: 'approved' });
-      const no = await c.req('POST', `/api/mobile/applications/${idB}/reject`, { reason: '名前を変えてください' });
-      expect(no.json.application).toMatchObject({ id: idB, state: 'rejected', reason: '名前を変えてください' });
-      expect((await c.req('GET', '/api/mobile/status')).json.status.pendingCount).toBe(0);
-      // もう決めたものは、もう一度は決められない
-      expect((await c.req('POST', `/api/mobile/applications/${idA}/reject`, {})).status).toBe(409);
+      expect((await c.req('POST', `/api/mobile/reviews/${a}/ok`, {})).status).toBe(200);
+      expect((await c.req('GET', '/api/mobile/status')).json.status).toMatchObject({ reviewCount: 0, joinWaitingCount: 1 });
+      expect((await c.req('POST', `/api/mobile/reviews/${a}/hold`, {})).status).toBe(200);
+      expect((await c.req('GET', '/api/mobile/status')).json.status).toMatchObject({ reviewCount: 1, joinWaitingCount: 1 });
+      const again = (await c.req('GET', '/api/mobile/reviews')).json.reviews as { serial: number; cause: string }[];
+      expect(again.find((r) => r.serial === a)?.cause).toBe('manual');
+      expect((await c.req('POST', '/api/mobile/reviews/999999999/ok', {})).status).toBe(404);
     });
 
     it('ニックネームの申請 (本人が出したもの): 一覧・承認・却下・警告のないものをまとめて承認。操作の記録に残る。状況に件数が出る', async () => {
@@ -312,14 +314,12 @@ describe('スマホの管理画面', () => {
     it('スマホからの操作は、どの端末が何をしたかが、記録に残る (中身は ID だけで、名前や理由は入らない)', async () => {
       await start();
       const c = await pairedPhone('先生のスマホ');
-      const id = await applyFor('はやぶさ');
+      const serial = await joinOne();
       await c.req('POST', '/api/mobile/pause', { paused: true });
-      await c.req('POST', `/api/mobile/applications/${id}/reject`, { reason: 'ひみつの理由' });
+      await c.req('POST', `/api/mobile/reviews/${serial}/ok`, {});
       const audit = (await admin().req('GET', '/api/admin/devices')).json.audit as { name: string; action: string; detail: string }[];
-      expect(audit.map((a) => a.action)).toEqual(['application-reject', 'pause']); // 新しい順
-      expect(audit[0]).toMatchObject({ name: '先生のスマホ', detail: id });
-      expect(JSON.stringify(audit)).not.toContain('ひみつの理由');
-      expect(JSON.stringify(audit)).not.toContain('はやぶさ');
+      expect(audit.map((a) => a.action)).toEqual(['review-ok', 'pause']); // 新しい順
+      expect(audit[0]).toMatchObject({ name: '先生のスマホ', detail: String(serial) });
     });
   });
 
@@ -362,24 +362,30 @@ describe('スマホの管理画面', () => {
       expect((await c.req('GET', '/api/mobile/me')).json.pushEnabled).toBe(false);
     });
 
-    it('新しい申請が届いたら、1 回だけ知らせる。中身は件数だけで、ニックネームは入らない', async () => {
+    it('一般参加で入っただけでは知らせない。強い警告で試合を止めたら、1 回だけ急ぎで知らせる。中身は件数だけで、呼び名は入らない', async () => {
       await start();
       const c = await pairedPhone();
       await c.req('POST', '/api/mobile/push/subscribe', { subscription: SUB });
-      await applyFor('はやぶさ');
+      const serial = await joinOne();
+      s!.notifier!.check();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(sender.sent).toHaveLength(0);
+      s!.ledger.stopForWarning(serial, now());
       s!.notifier!.check();
       await new Promise((r) => setTimeout(r, 20));
       expect(sender.sent).toHaveLength(1);
-      expect(sender.sent[0]!.payload).toMatchObject({ title: '新しい申請があります', tag: 'applications' });
-      expect(JSON.stringify(sender.sent[0]!.payload)).not.toContain('はやぶさ');
-      s!.notifier!.check(); // 同じ申請は、もう知らせない
+      expect(sender.sent[0]!.payload).toMatchObject({ title: '強い警告が出たプログラムがあります', tag: 'review-warning' });
+      expect(sender.sent[0]!.urgent).toBe(true);
+      const codename = ((await admin().req('GET', '/api/admin/reviews')).json.reviews as { serial: number; codename: string }[]).find((r) => r.serial === serial)!.codename;
+      expect(JSON.stringify(sender.sent[0]!.payload)).not.toContain(codename);
+      s!.notifier!.check(); // 同じ人は、もう知らせない
       await new Promise((r) => setTimeout(r, 20));
       expect(sender.sent).toHaveLength(1);
     });
 
-    it('起動の時点で確認待ちの申請は、知らせない (再起動のたびに通知しない)', async () => {
+    it('起動の時点で確かめ待ちの人は、知らせない (再起動のたびに通知しない)', async () => {
       const config = await start();
-      await applyFor('はやぶさ');
+      await joinOne();
       const c = await pairedPhone();
       await c.req('POST', '/api/mobile/push/subscribe', { subscription: SUB });
       await s!.close();
@@ -472,7 +478,7 @@ describe('スマホの管理画面', () => {
       const page = await fetch(`${url()}/manage/`);
       expect(page.status).toBe(200);
       expect(await page.text()).toContain('manage');
-      expect((await fetch(`${url()}/manage/applications`)).status).toBe(200); // 画面の中のパスも index.html
+      expect((await fetch(`${url()}/manage/reviews`)).status).toBe(200); // 画面の中のパスも index.html
       const sw = await fetch(`${url()}/manage/sw.js`);
       expect(sw.headers.get('cache-control')).toBe('no-cache');
       await s.close();

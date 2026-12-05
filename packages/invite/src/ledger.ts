@@ -8,6 +8,7 @@ import { MAX_SERIAL, PUBLIC_APPLY_GROUP, PUBLIC_APPLY_GROUP_NAME } from './code.
 import { checkGroupVisibility, type GroupVisibility } from './visibility.ts';
 import type { LabelWarning } from './label.ts';
 import { isLoginKeep, type LoginKeep } from './login-keep.ts';
+import { REVIEW_CAUSES, type ReviewCause } from './review.ts';
 
 /** 本人が出した、ニックネームの申請 (管理者が承認するまで、仮・いまの名前のまま)。1 人 1 件 */
 export interface NameRequest {
@@ -49,6 +50,10 @@ export interface LedgerEntry {
   loginKeep?: LoginKeep;
   /** この時刻 (ms) より前に作ったログインは、使えない (管理者が「ログアウトさせる」を押した時刻) */
   sessionsSince?: number;
+  /** 本人が「参加する」で入った (一般参加)。1 日に入れる人数を数えるのと、管理アプリの表示に使う */
+  selfJoined?: true;
+  /** これがあるあいだは、組み込みの AI とだけ対戦する (運営の人が OK すると消える)。順位表にも、のせない */
+  review?: { since: number; cause: ReviewCause };
 }
 
 /**
@@ -71,6 +76,8 @@ export interface GroupRecord {
   hideRanking?: true;
   /** 順位表と名前を見せる範囲の、最初の値と上限 (visibility.ts)。ないものは、決めていない。公開申請のグループには付けない */
   visibility?: GroupVisibility;
+  /** このグループの人は、ニックネームを申し込めない (呼び名だけ)。一般参加のグループは、いつも申し込めないので、付けない */
+  noNickname?: true;
 }
 
 export interface Ledger {
@@ -115,9 +122,18 @@ export function checkLedgerShape(value: unknown): string | null {
   if (!ids.has(PUBLIC_APPLY_GROUP)) return '台帳に、公開申請のグループの記録がありません';
   if (l.entries.some((e) => !ids.has(e.group))) return '台帳に、グループの記録がない項目があります';
   if (l.entries.some((e) => e.provisionalExpiryDay !== undefined && !Number.isInteger(e.provisionalExpiryDay))) return '台帳の項目の、仮IDの期限が正しくありません';
-  if (l.entries.some((e) => e.nameRequest !== undefined && !(typeof e.nameRequest.nickname === 'string' && Array.isArray(e.nameRequest.warnings) && typeof e.nameRequest.at === 'number' && (e.nameRequest.state === 'pending' || e.nameRequest.state === 'rejected')))) return '台帳の項目の、ニックネームの申請が正しくありません';
+  if (
+    l.entries.some(
+      (e) =>
+        e.nameRequest !== undefined &&
+        !(typeof e.nameRequest.nickname === 'string' && Array.isArray(e.nameRequest.warnings) && typeof e.nameRequest.at === 'number' && (e.nameRequest.state === 'pending' || e.nameRequest.state === 'rejected')),
+    )
+  )
+    return '台帳の項目の、ニックネームの申請が正しくありません';
   if (l.entries.some((e) => e.renameCount !== undefined && !Number.isInteger(e.renameCount))) return '台帳の項目の、申請の回数が正しくありません';
   if (l.entries.some((e) => e.loginKeep !== undefined && !isLoginKeep(e.loginKeep))) return '台帳の項目の、ログインを残す長さが正しくありません';
+  if (l.entries.some((e) => e.selfJoined !== undefined && e.selfJoined !== true)) return '台帳の項目の、一般参加の印が正しくありません';
+  if (l.entries.some((e) => e.review !== undefined && !(typeof e.review.since === 'number' && REVIEW_CAUSES.includes(e.review.cause)))) return '台帳の項目の、確かめ待ちの記録が正しくありません';
   return null;
 }
 
@@ -145,6 +161,8 @@ export interface IssueOptions {
   provisional?: boolean;
   /** 仮IDの期限の日 (provisional のときだけ。null・省略は、仮IDの期限なし) */
   provisionalExpiryDay?: number | null;
+  /** 一般参加 (本人が「参加する」で入った)。組み込みの AI とだけ対戦する状態 (review) で始まる */
+  selfJoined?: boolean;
 }
 
 /** ラベルごとに、通し番号を1つずつ割り当てる (台帳を書き換える)。保存は呼び出し側 */
@@ -159,6 +177,7 @@ export function issue(ledger: Ledger, labels: string[], options: IssueOptions): 
     issuedAt: options.now,
     ...(options.provisional ? { provisional: true as const } : {}),
     ...(options.provisional && options.provisionalExpiryDay != null ? { provisionalExpiryDay: options.provisionalExpiryDay } : {}),
+    ...(options.selfJoined ? { selfJoined: true as const, review: { since: options.now, cause: 'join' as const } } : {}),
   }));
   ledger.nextSerial += labels.length;
   ledger.entries.push(...created);

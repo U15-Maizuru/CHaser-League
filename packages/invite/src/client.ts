@@ -7,8 +7,6 @@ import type {
   AgentReport,
   AgentReportReply,
   AgentView,
-  ApplicationState,
-  ApplicationView,
   BackupSummary,
   BatchIssueOptions,
   CodeView,
@@ -26,6 +24,8 @@ import type {
   PairCodeView,
   ParticipantView,
   RankingView,
+  ReviewProgram,
+  ReviewView,
   WatchSettings,
 } from './client-types.ts';
 import type { LoginKeep } from './login-keep.ts';
@@ -39,6 +39,7 @@ export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime, rankingToCsv,
 // ニックネームの検査の警告の文言 (label.ts は、Node の部品を使わないので、画面でも読み込める)
 export { WARNING_TEXT, normalizeForMatch } from './label.ts';
 export * from './visibility.ts';
+export * from './review.ts';
 
 export class AdminError extends Error {
   /** HTTP の状態コード。サーバーにつながらなかったときは 0 */
@@ -176,25 +177,30 @@ export class AdminClient {
     await this.call('POST', '/agent/restore-request', { name });
   }
 
-  /** 台帳と申請の写し (バックアップ用。ニックネームが入る) */
+  /** 台帳の写し (バックアップ用。ニックネームが入る) */
   async exportAll(): Promise<ExportData> {
     const r = await this.call<ExportData>('GET', '/export');
-    return { ledger: r.ledger, applications: r.applications };
+    return { ledger: r.ledger };
   }
 
-  /** 公開申請の一覧 (古い順)。state で絞る */
-  async applications(state: ApplicationState | 'all' = 'all'): Promise<ApplicationView[]> {
-    return (await this.call<{ applications: ApplicationView[] }>('GET', `/applications?state=${encodeURIComponent(state)}`)).applications;
+  /** 確かめ待ちの人 (組み込みの AI とだけ対戦している人。古い順) */
+  async reviews(): Promise<ReviewView[]> {
+    return (await this.call<{ reviews: ReviewView[] }>('GET', '/reviews')).reviews;
   }
 
-  /** 承認する。nickname を渡すと、直してから承認する (直したものも、同じ検査を通す) */
-  async approve(id: string, nickname?: string): Promise<ApplicationView> {
-    return (await this.call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/approve`, nickname ? { nickname } : {})).application;
+  /** 確かめ待ちの人の、いまのプログラムの中身 (まだエントリーしていなければ null) */
+  async reviewSource(serial: number): Promise<ReviewProgram | null> {
+    return (await this.call<{ program: ReviewProgram | null }>('GET', `/reviews/${serial}/source`)).program;
   }
 
-  /** 却下する。理由は、申請した人に見える */
-  async reject(id: string, reason?: string): Promise<ApplicationView> {
-    return (await this.call<{ application: ApplicationView }>('POST', `/applications/${encodeURIComponent(id)}/reject`, reason ? { reason } : {})).application;
+  /** OK を出す (ほかの参加者とも対戦し、順位表にのる) */
+  async approveReview(serial: number): Promise<void> {
+    await this.call('POST', `/reviews/${serial}/ok`, {});
+  }
+
+  /** 確かめ待ちに戻す (組み込みの AI とだけ対戦する) */
+  async holdReview(serial: number): Promise<void> {
+    await this.call('POST', `/reviews/${serial}/hold`, {});
   }
 
   /** 本人が出した、ニックネームの申請 (確認待ち。古い順) */
@@ -232,7 +238,7 @@ export class AdminClient {
    * グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定)・参加者にグループの中の順位を見せるか を変える
    * (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す
    */
-  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility }): Promise<GroupView[]> {
+  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
   }
 
@@ -348,9 +354,12 @@ export class AdminClient {
     return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/nickname`, { nickname })).participants;
   }
 
-  /** 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない。一覧を返す */
-  async setParticipantExcluded(userId: string, excluded: boolean): Promise<ParticipantView[]> {
-    return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/excluded`, { excluded })).participants;
+  /**
+   * 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない。一覧を返す。
+   * 外すときに、運営の人だけのメモ (note) と、本人に見せる文 (message) を添えられる
+   */
+  async setParticipantExcluded(userId: string, excluded: boolean, texts: { note?: string; message?: string } = {}): Promise<ParticipantView[]> {
+    return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/excluded`, { excluded, ...texts })).participants;
   }
 
   /** 発行済みのコードの一覧 (新しい順)。コードそのものは入らない */

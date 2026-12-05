@@ -43,7 +43,12 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.6 'Yu Gothic UI', 'Hiragino Sans', 'Segoe UI', system-ui, sans-serif;
+  font:
+    14px/1.6 'Yu Gothic UI',
+    'Hiragino Sans',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
 }
 
 #root {
@@ -1055,8 +1060,47 @@ h3 {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: color-mix(in srgb, var(--muted) 8%, var(--surface));
-  font: 12px/1.5 ui-monospace, Consolas, 'Courier New', monospace;
+  font:
+    12px/1.5 ui-monospace,
+    Consolas,
+    'Courier New',
+    monospace;
   white-space: pre;
+}
+
+/* 確かめ待ちの、プログラムの中身 (長いので、高さを多めに) */
+.preview--tall {
+  max-height: 420px;
+}
+
+/* 警告のある人の行 */
+.row--warn td:first-child {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+
+/* プログラムに付いた印 (エラー・警告) */
+.flags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.flag__level {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--muted) 14%, var(--surface));
+  color: var(--text);
+}
+
+.flag--warning .flag__level {
+  background: color-mix(in srgb, var(--warn) 18%, var(--surface));
+  color: var(--warn);
+  font-weight: 600;
 }
 
 .checklist {

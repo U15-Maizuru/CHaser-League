@@ -9,18 +9,11 @@ import { randomBytes } from 'node:crypto';
 import { anchorSource, type AnchorBot } from '@league/anchors';
 import { DAY_MS, type GameOutcome, type League, type PairPlan } from '@league/league';
 import { generateLeagueMap, replayMatch, toSerializableMap, type MatchRecord } from '@league/referee';
-import {
-  RUNNER_PROTOCOL,
-  truncateLog,
-  type ClaimResponse,
-  type GameReport,
-  type JobBot,
-  type JobReport,
-  type RunnerJob,
-} from '@league/runner-protocol';
+import { RUNNER_PROTOCOL, truncateLog, type ClaimResponse, type GameReport, type JobBot, type JobReport, type RunnerJob } from '@league/runner-protocol';
 import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
 import type { FileStore, StoredGame, StoredPair } from './store.js';
+import { MISSING_REASON } from './suspension.js';
 
 interface InFlight {
   plan: PairPlan;
@@ -40,6 +33,8 @@ export interface RunnerQueueDeps {
   anchors: ReadonlyMap<string, AnchorBot>;
   /** 試合を一時停止しているか (管理アプリ)。止めている間は、新しい試合を渡さない */
   isPaused: () => boolean;
+  /** 記録を保存したあとに呼ぶ (プログラムの跡を確かめて、印を付けるため)。details: 各試合の、負けの詳しい内容 (実行プログラムが送ったもの) */
+  onPair?: (pair: StoredPair, details: readonly [string | undefined, string | undefined]) => void;
 }
 
 export class RunnerQueue {
@@ -92,10 +87,13 @@ export class RunnerQueue {
       const b = this.jobBot(r.plan.b);
       if (!a || !b) {
         // プログラムが見つからない参加者は外して、選び直す (同じ組み合わせが選ばれ続けないように)
-        for (const [id, bot] of [[r.plan.a, a], [r.plan.b, b]] as const) {
+        for (const [id, bot] of [
+          [r.plan.a, a],
+          [r.plan.b, b],
+        ] as const) {
           if (!bot) {
             console.error(`[league] ${id} のプログラムが見つからないので、対戦から外します`);
-            this.d.league.suspend(id, 'プログラムが見つかりません');
+            this.d.league.suspend(id, MISSING_REASON);
           }
         }
         this.d.save();
@@ -154,9 +152,7 @@ export class RunnerQueue {
       throw new UserError(`結果を確かめられませんでした: ${(e as Error).message}`);
     }
 
-    const outcomes = games.map(
-      (g): GameOutcome => ({ cool: g.cool, hot: g.hot, winner: g.result.winner, reason: g.result.reason, durationMs: g.durationMs }),
-    ) as [GameOutcome, GameOutcome];
+    const outcomes = games.map((g): GameOutcome => ({ cool: g.cool, hot: g.hot, winner: g.result.winner, reason: g.result.reason, durationMs: g.durationMs })) as [GameOutcome, GameOutcome];
     const record = this.d.league.applyPairResult(f.plan, outcomes, now);
 
     const logsOf = (i: 0 | 1, side: 'cool' | 'hot'): string => truncateLog(String(report.games[i].logs?.[side] ?? ''));
@@ -175,6 +171,15 @@ export class RunnerQueue {
     };
     this.d.store.savePair(pair);
     this.d.save();
+    const detailOf = (i: 0 | 1): string | undefined => {
+      const d = (report.games[i].result as { detail?: unknown } | undefined)?.detail;
+      return typeof d === 'string' ? d.slice(0, 300) : undefined;
+    };
+    try {
+      this.d.onPair?.(pair, [detailOf(0), detailOf(1)]);
+    } catch (e) {
+      console.error(`[league] ${record.id} の跡を確かめられませんでした: ${(e as Error).message}`); // 結果の反映は済んでいるので、止めない
+    }
     this.prune(now);
   }
 

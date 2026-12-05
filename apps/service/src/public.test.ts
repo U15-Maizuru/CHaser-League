@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { isCodename } from './codename.js';
 import { startService, type RunningService } from './app.js';
 import type { ServiceConfig } from './config.js';
-import { ADMIN, Client, LABELS, clock, fixture, makeConfig, now } from './test-harness.js';
+import { ADMIN, Client, LABELS, SERIALS, clock, fixture, makeConfig, now } from './test-harness.js';
+import { ACTIVITY_MIN_PLAYERS } from './core.js';
 
 const HOUR = 3_600_000;
 
@@ -40,7 +41,7 @@ describe('期限つきの切り替えと、公開ランキングでの名前', (
     expect(r.json.publicRanking).toEqual({ always: false, until: now() + 3 * HOUR, active: true });
     expect((await anon().req('GET', '/api/league/info')).json.publicRanking).toBe(true);
     expect((await anon().req('GET', '/api/league/ranking')).status).toBe(200);
-    expect((await admin().req('GET', '/api/admin/status')).json.expires).toEqual({ publicRanking: now() + 3 * HOUR, apply: null });
+    expect((await admin().req('GET', '/api/admin/status')).json.expires).toEqual({ publicRanking: now() + 3 * HOUR, join: null });
 
     await s!.close();
     s = await startService(config, { now });
@@ -57,26 +58,26 @@ describe('期限つきの切り替えと、公開ランキングでの名前', (
     expect((await anon().req('GET', '/api/league/ranking')).status).toBe(401);
   });
 
-  it('公開申請の受付も、時間を決めて始められる (環境変数で常に受け付けているときは、常に有効)', async () => {
+  it('一般参加の受付も、時間を決めて始められる (環境変数で常に受け付けているときは、常に有効)', async () => {
     await start({ applyMode: 'off' });
-    expect((await anon().req('POST', '/api/league/apply', { nickname: 'はやぶさ' })).status).toBe(403);
-    const r = await settings({ applyHours: 24 });
-    expect(r.json.apply).toMatchObject({ always: false, active: true });
-    expect((await anon().req('POST', '/api/league/apply', { nickname: 'はやぶさ' })).status).toBe(201);
-    expect((await admin().req('GET', '/api/admin/status')).json.expires.apply).toBe(now() + 24 * HOUR);
-    await settings({ applyHours: 0 });
-    expect((await anon().req('GET', '/api/league/info')).json.applyOpen).toBe(false);
+    expect((await anon().req('POST', '/api/league/join', {})).status).toBe(403);
+    const r = await settings({ joinHours: 24 });
+    expect(r.json.join).toMatchObject({ always: false, active: true });
+    expect((await anon().req('POST', '/api/league/join', {})).status).toBe(201);
+    expect((await admin().req('GET', '/api/admin/status')).json.expires.join).toBe(now() + 24 * HOUR);
+    await settings({ joinHours: 0 });
+    expect((await anon().req('GET', '/api/league/info')).json.joinOpen).toBe(false);
     await s!.close();
 
     await start({ applyMode: 'manual' });
-    expect((await admin().req('GET', '/api/admin/settings')).json.apply).toEqual({ always: true, until: null, active: true });
-    expect((await admin().req('GET', '/api/admin/status')).json.expires.apply).toBeNull(); // 常時は、期限の知らせの対象ではない
+    expect((await admin().req('GET', '/api/admin/settings')).json.join).toEqual({ always: true, until: null, active: true });
+    expect((await admin().req('GET', '/api/admin/status')).json.expires.join).toBeNull(); // 常時は、期限の知らせの対象ではない
   });
 
   it('時間が正しくなければ、何も変えない (どちらかが正しくなければ、両方とも変えない)', async () => {
     await start({ applyMode: 'off' });
     for (const bad of [-1, 721, 1.5, '3']) expect((await settings({ publicRankingHours: bad })).status, String(bad)).toBe(400);
-    expect((await settings({ publicRankingHours: 3, applyHours: 9999 })).status).toBe(400);
+    expect((await settings({ publicRankingHours: 3, joinHours: 9999 })).status).toBe(400);
     expect((await admin().req('GET', '/api/admin/settings')).json.publicRanking.active).toBe(false);
     expect((await settings({})).status).toBe(400);
   });
@@ -128,5 +129,15 @@ describe('期限つきの切り替えと、公開ランキングでの名前', (
     expect((await hana.req('POST', '/api/league/me/profile', { codename: 'すきななまえ' })).status).toBe(400);
     expect((await hana.req('POST', '/api/league/me/profile', {})).status).toBe(400);
     expect((await anon().req('GET', '/api/league/me/codenames')).status).toBe(401);
+  });
+
+  it('入口のにぎわい (参加者の数と今日の試合の数) は、ログインなしで見られる。参加者が少ないうちは見せない', async () => {
+    await start();
+    // テストの招待コードは 4 人ぶんなので、見せはじめる人数は、直接呼んで確かめる
+    for (const serial of SERIALS) await submitAs(serial);
+    expect(SERIALS.length).toBeLessThan(ACTIVITY_MIN_PLAYERS);
+    expect((await anon().req('GET', '/api/league/info')).json.activity).toBeNull();
+    expect(s!.service.activity(SERIALS.length)).toEqual({ players: SERIALS.length, gamesToday: 0 });
+    expect(s!.service.activity(SERIALS.length + 1)).toBeNull();
   });
 });

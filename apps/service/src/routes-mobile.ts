@@ -9,9 +9,9 @@
 //   GET  /status                       状況 (確認待ちの件数・実行プログラム・負荷・一時停止) とお知らせ
 //   POST /pause                        試合の一時停止・再開
 //   POST /notice                       お知らせを出す・消す
-//   GET  /applications                 公開申請の一覧 (?state=pending / approved / rejected)
-//   POST /applications/:id/approve     承認
-//   POST /applications/:id/reject      却下
+//   GET  /reviews                      確かめ待ちの人 (組み込みの AI とだけ対戦している人) と、プログラムの印
+//   GET  /reviews/:serial/source       いまのプログラムの中身
+//   POST /reviews/:serial/ok|hold      OK を出す (ほかの参加者とも対戦する)・確かめ待ちに戻す
 //   GET  /name-requests                本人が出した、ニックネームの申請の一覧 (確認待ち)
 //   POST /name-requests/:serial/approve|reject  承認・却下
 //   POST /name-requests/approve-all    警告のない申請を、まとめて承認
@@ -23,20 +23,22 @@
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { AdminStatus } from '@league/invite';
-import type { ApplyService } from './apply.js';
 import { DEVICE_COOKIE, type DeviceRegistry } from './devices.js';
 import type { LeagueService } from './core.js';
 import { UserError } from './errors.js';
 import { handle, requireJson } from './http.js';
 import type { NameRequests } from './name-requests.js';
+import type { JoinService } from './join.js';
 import type { ParticipantAdmin } from './participants.js';
+import type { ReviewAdmin } from './reviews.js';
 import type { MobileNotifier, PushSender } from './push.js';
 import { readCookie } from './session.js';
 import type { DeviceRecord } from './store.js';
 
 export interface MobileRouteDeps {
   devices: DeviceRegistry;
-  apply: ApplyService;
+  join: JoinService;
+  reviews: ReviewAdmin;
   service: LeagueService;
   participants: ParticipantAdmin;
   nameRequests: NameRequests;
@@ -77,7 +79,7 @@ function parseSubscription(raw: unknown): NonNullable<DeviceRecord['push']> {
 }
 
 export function mobileRouter(deps: MobileRouteDeps): Router {
-  const { devices, apply, service, participants, nameRequests } = deps;
+  const { devices, reviews, service, participants, nameRequests } = deps;
   const router = express.Router();
   router.use(express.json({ limit: '16kb' }));
   router.use((_req, res, next) => {
@@ -174,33 +176,29 @@ export function mobileRouter(deps: MobileRouteDeps): Router {
     }),
   );
 
-  router.get('/applications', (req, res) => {
-    const s = req.query.state;
-    const state = s === 'pending' || s === 'approved' || s === 'rejected' ? s : 'all';
-    res.json({ ok: true, applications: apply.list(state) });
+  // 確かめ待ちの人。OK は、PC の管理アプリと同じ (プログラムの中身も、ここで読める)
+  router.get('/reviews', (_req, res) => {
+    res.json({ ok: true, reviews: reviews.list() });
   });
 
-  router.post(
-    '/applications/:id/approve',
-    requireJson,
+  router.get(
+    '/reviews/:serial/source',
     handle((req, res) => {
-      const body = (req.body ?? {}) as { nickname?: unknown };
-      const application = apply.approve(req.params.id, body.nickname);
-      devices.record(who(req), 'application-approve', String(req.params.id));
-      res.json({ ok: true, application });
+      res.json({ ok: true, program: reviews.source(req.params.serial) });
     }),
   );
 
-  router.post(
-    '/applications/:id/reject',
-    requireJson,
-    handle((req, res) => {
-      const body = (req.body ?? {}) as { reason?: unknown };
-      const application = apply.reject(req.params.id, body.reason);
-      devices.record(who(req), 'application-reject', String(req.params.id));
-      res.json({ ok: true, application });
-    }),
-  );
+  for (const action of ['ok', 'hold'] as const) {
+    router.post(
+      `/reviews/:serial/${action}`,
+      requireJson,
+      handle((req, res) => {
+        reviews[action](req.params.serial);
+        devices.record(who(req), action === 'ok' ? 'review-ok' : 'review-hold', String(req.params.serial));
+        res.json({ ok: true });
+      }),
+    );
+  }
 
   // 本人が出した、ニックネームの申請 (承認・却下・警告のないものをまとめて承認)。直して承認は、PC の管理アプリだけ
   router.get('/name-requests', (_req, res) => {
@@ -245,8 +243,9 @@ export function mobileRouter(deps: MobileRouteDeps): Router {
     '/participants/:userId/excluded',
     requireJson,
     handle((req, res) => {
-      const excluded = (req.body as { excluded?: unknown } | undefined)?.excluded;
-      participants.setExcluded(String(req.params.userId), excluded);
+      const body = req.body as { excluded?: unknown; note?: unknown; message?: unknown } | undefined;
+      const excluded = body?.excluded;
+      participants.setExcluded(String(req.params.userId), excluded, body?.note, body?.message);
       devices.record(who(req), excluded === true ? 'participant-exclude' : 'participant-restore', String(req.params.userId));
       res.json({ ok: true, participants: participants.list() });
     }),
@@ -276,10 +275,7 @@ export function mobileRouter(deps: MobileRouteDeps): Router {
 
   // 試しの通知 (送った結果を返す)。非同期なので、handle は使わない
   router.post('/push/test', requireJson, (req, res, next) => {
-    deps.notifier.sendTest(who(req).id).then(
-      (result) => res.json({ ok: result === 'ok', result }),
-      next,
-    );
+    deps.notifier.sendTest(who(req).id).then((result) => res.json({ ok: result === 'ok', result }), next);
   });
 
   router.use((_req, res) => void res.status(404).json({ ok: false }));

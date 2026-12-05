@@ -13,6 +13,7 @@ const person = (serial: number, nickname: string, over: Partial<ParticipantView>
   hidden: false,
   publicName: 'あおいねこ',
   excluded: false,
+  underReview: false,
   rating: 1500,
   games: 4,
   status: 'active',
@@ -41,8 +42,16 @@ describe('候補', () => {
 
   it('絞り込み: 名前の一部・通し番号 (12・#12・No.12)', () => {
     const list = buildCandidates([issued(12, 'たろう'), issued(3, 'はなこ'), issued(120, 'じろう')], []);
-    expect(filterCandidates(list, 'ろう').map((c) => c.nickname).sort()).toEqual(['じろう', 'たろう']);
-    expect(filterCandidates(list, '#12').map((c) => c.serial).sort()).toEqual([12, 120]);
+    expect(
+      filterCandidates(list, 'ろう')
+        .map((c) => c.nickname)
+        .sort(),
+    ).toEqual(['じろう', 'たろう']);
+    expect(
+      filterCandidates(list, '#12')
+        .map((c) => c.serial)
+        .sort(),
+    ).toEqual([12, 120]);
     expect(filterCandidates(list, ' No.3 ').map((c) => c.serial)).toEqual([3]);
     expect(filterCandidates(list, '')).toHaveLength(3);
   });
