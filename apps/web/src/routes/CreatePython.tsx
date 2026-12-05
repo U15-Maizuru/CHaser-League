@@ -2,7 +2,7 @@
 // 書き方は pyCHaser と同じ (main(port, name, host) と while True:)。
 import { battleSound } from '../lib/sound';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { editorMapFromFile, editorMapFromLegacy, gameStateFromEditorMap, isLegacyMapJson, randomEditorMap, type GameState } from '@blockly-chaser/engine';
 import { pickCpuSpec } from '@blockly-chaser/cpu';
@@ -21,6 +21,10 @@ import { RulesDialog } from '../components/RulesDialog';
 import './Create.css';
 import './CreatePython.css';
 import { t, tf } from '../i18n';
+
+// 「リーグにエントリー」は、リーグに組み込んだビルド (VITE_LEAGUE_URL あり) だけ (ブロックの「作る」と同じ。routes/Create.tsx)。
+// 条件をここに直接書くので、ないビルド (デスクトップ版・単体) では、この行ごと取り除かれ、ダイアログの部品も、通信の部品も、入らない
+const LeagueSubmitDialog = import.meta.env.VITE_LEAGUE_URL ? lazy(() => import('../components/LeagueSubmitDialog')) : null;
 
 const CODE_KEY = PYTHON_CODE_KEY;
 
@@ -92,6 +96,7 @@ export function CreatePython() {
   const [playerName, setPlayerName] = useState('player');
   const [board, setBoard] = useState<BoardUpdate | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [leagueOpen, setLeagueOpen] = useState(false);
   const [names, setNames] = useState({ cool: 'COOL', hot: 'HOT' });
   const [result, setResult] = useState<GameResultEvent | null>(null);
   const [output, setOutput] = useState('');
@@ -276,10 +281,21 @@ export function CreatePython() {
             <button className="btn" onClick={() => setRulesOpen(true)}>
               📖 {t('ルール')}
             </button>
+            {LeagueSubmitDialog && (
+              <button className="btn" onClick={() => setLeagueOpen(true)} disabled={running}>
+                {t('リーグにエントリー')}
+              </button>
+            )}
           </div>
         </div>
       </header>
       {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
+
+      {LeagueSubmitDialog && leagueOpen && (
+        <Suspense fallback={null}>
+          <LeagueSubmitDialog python={code} onClose={() => setLeagueOpen(false)} />
+        </Suspense>
+      )}
 
       {notice && (
         <div className="notice" role="alert">

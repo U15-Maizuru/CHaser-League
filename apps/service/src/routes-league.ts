@@ -73,6 +73,8 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
       notice: service.operations.noticeNow()?.text ?? null,
       activity: service.activity(),
       contact: service.operations.contact(),
+      // 受け付ける言語 (ログインの前にわかるように。「作る」の Python の画面から、一般参加で入る前に確かめる)
+      languages: config.languages,
     });
   });
 

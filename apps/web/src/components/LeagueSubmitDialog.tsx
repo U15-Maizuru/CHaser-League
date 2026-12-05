@@ -1,5 +1,6 @@
-// 「作る」の画面から、ブロックのプログラムをリーグ (CHaser League) に出すダイアログ。
-// リーグに組み込んだビルドだけで読み込む (routes/Create.tsx が、VITE_LEAGUE_URL のあるときだけ import する。デスクトップ版には入らない)。
+// 「作る」の画面 (ブロックと Python) から、プログラムをリーグ (CHaser League) に出すダイアログ。
+// リーグに組み込んだビルドだけで読み込む (routes/Create.tsx と routes/CreatePython.tsx が、VITE_LEAGUE_URL のあるときだけ import する。デスクトップ版には入らない)。
+// ブロックは JavaScript にして、Python はそのまま送る。流れは、どちらも同じ。
 //
 // 流れ: 確かめる (ログイン済みか)
 //   → 未ログイン: 一般参加を受け付けているときは、「はじめて」と「参加コードを持っている」を、同じ大きさで並べて聞く
@@ -10,7 +11,10 @@
 //   → ログイン済み: 「〇〇 さんとしてエントリーします」を見せて、出す。共用の PC で、前の人のまま出さないように、
 //                 「別の人としてはじめる」(ログアウトして、最初から) も置く
 //
+// Python は、受け付ける言語をログインの前に確かめる (/info の languages)。受け付けていないのに参加して、使わない参加コードができないように。
+//
 // プログラムを失わないために、開いた時点で、いまのブロックを「前回実行したプログラム」の場所に保存する (自動保存が入っているとき)。
+// Python は、書いたコードの保存の場所 (lib/pythonCode) に保存する。
 // コードをもらうまでのあいだに、タブを閉じたり、ブラウザに破棄されたり、同じ窓でリーグが開いたりしても、「作る」を開き直せば戻る。
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -20,7 +24,8 @@ import { generateDisplayCode } from '../blockly/setup';
 import { t, tf } from '../i18n';
 import { LEAGUE_URL } from '../lib/league';
 import { saveLeagueCode } from '../lib/leagueCodeFile';
-import { checkReady, latestEntry, league, LeagueError, type LeagueInfo, type LeagueMe } from '../lib/leagueSubmit';
+import { acceptsLanguage, checkReady, emptyText, latestEntry, league, LeagueError, notAcceptedText, type LeagueInfo, type LeagueLanguage, type LeagueMe } from '../lib/leagueSubmit';
+import { readPythonCode, writePythonCode } from '../lib/pythonCode';
 import { readLastRun, writeLastRun } from '../lib/settings';
 import { Modal } from './Modal';
 import './LeagueSubmitDialog.css';
@@ -38,14 +43,22 @@ type Stage =
 /** コードを間違えたとき、ヒントを出すまでの回数 */
 const HINT_AFTER = 3;
 
-interface Props {
-  workspace: Blockly.WorkspaceSvg;
-  /** 設定の「自動保存」。入っているときだけ、開き直したときに、前回のプログラムが戻る */
-  autoSave: boolean;
-  onClose(): void;
-}
+/** ブロックの画面からは workspace と autoSave、Python の画面からは python (開いた時点のコード) を渡す */
+type Props = { onClose(): void } & (
+  | {
+      workspace: Blockly.WorkspaceSvg;
+      /** 設定の「自動保存」。入っているときだけ、開き直したときに、前回のプログラムが戻る */
+      autoSave: boolean;
+      python?: undefined;
+    }
+  | { python: string; workspace?: undefined; autoSave?: undefined }
+);
 
-export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Props) {
+export default function LeagueSubmitDialog({ workspace, autoSave = false, python, onClose }: Props) {
+  const isPython = python !== undefined;
+  const language: LeagueLanguage = isPython ? 'python' : 'javascript';
+  /** このブラウザに下書きを保存するか (Python はいつも。ブロックは、設定の「自動保存」が入っているときだけ) */
+  const keepsDraft = isPython || autoSave;
   const [stage, setStage] = useState<Stage>({ k: 'checking' });
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -54,16 +67,19 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
   /** ログインの画面で、招待コードを持っているか (ask: まだ聞いていない)。持っていない人に、入力欄を見せないため */
   const [hasCode, setHasCode] = useState<'ask' | 'yes' | 'no'>('ask');
   const [info, setInfo] = useState<LeagueInfo | null>(null);
-  /** ブロックを、このブラウザに保存できたか (開き直したときに戻せるか) */
+  /** プログラムを、このブラウザに保存できたか (開き直したときに戻せるか) */
   const [draftSaved, setDraftSaved] = useState(false);
-  // 開いているあいだ、ブロックは動かせない (ダイアログが前にある)。開いた時点の JavaScript とブロックの数を使う
+  // 開いているあいだ、プログラムは動かせない (ダイアログが前にある)。開いた時点のソースと大きさ (ブロックの数・Python の行数) を使う
   const source = useRef('');
-  const blocks = useRef(0);
+  const size = useRef('');
 
-  const enter = useCallback((me: LeagueMe): void => {
-    const r = checkReady(me, source.current);
-    setStage(r.ok ? { k: 'ready', me } : { k: 'blocked', reason: r.reason, link: true });
-  }, []);
+  const enter = useCallback(
+    (me: LeagueMe): void => {
+      const r = checkReady(me, source.current, language);
+      setStage(r.ok ? { k: 'ready', me } : { k: 'blocked', reason: r.reason, link: true });
+    },
+    [language],
+  );
 
   const check = useCallback(async (): Promise<void> => {
     setStage({ k: 'checking' });
@@ -72,29 +88,43 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       const me = await league.me();
       if (me) return enter(me);
       setStage({ k: 'login' });
-      // 申請の案内を出し分けるために、受付中かを聞く (わからなくても、先には進める)
-      league.info().then(setInfo, () => setInfo(null));
+      // 案内を出し分けるために、受付中かと、受け付ける言語を聞く (わからなくても、先には進める)。
+      // この言語を受け付けていなければ、参加やログインの前に伝える (参加しても、エントリーできないため)
+      league.info().then(
+        (i) => {
+          setInfo(i);
+          if (!acceptsLanguage(i.languages, language)) setStage({ k: 'blocked', reason: notAcceptedText(language), link: false });
+        },
+        () => setInfo(null),
+      );
     } catch (e) {
       setStage({ k: 'failed', message: e instanceof Error ? e.message : String(e) });
     }
-  }, [enter]);
+  }, [enter, language]);
 
   useEffect(() => {
-    source.current = generateDisplayCode(workspace);
-    blocks.current = workspace.getAllBlocks(false).length;
-    // いまのブロックを保存する (コードをもらうまでのあいだなどに、画面が失われても戻せるように)。読み戻して、保存できたか確かめる
-    if (autoSave) {
-      const text = JSON.stringify(Blockly.serialization.workspaces.save(workspace));
-      writeLastRun(text);
-      setDraftSaved(readLastRun() === text);
+    // いまのプログラムを保存する (コードをもらうまでのあいだなどに、画面が失われても戻せるように)。読み戻して、保存できたか確かめる
+    if (python !== undefined) {
+      source.current = python;
+      size.current = tf('Python {n} 行', { n: python.split('\n').length });
+      writePythonCode(python);
+      setDraftSaved(readPythonCode() === python);
+    } else if (workspace) {
+      source.current = generateDisplayCode(workspace);
+      size.current = tf('ブロック {n} 個', { n: workspace.getAllBlocks(false).length });
+      if (autoSave) {
+        const text = JSON.stringify(Blockly.serialization.workspaces.save(workspace));
+        writeLastRun(text);
+        setDraftSaved(readLastRun() === text);
+      }
     }
     if (source.current.trim() === '') {
-      // ブロックがなければ、ログインを求める前に伝える
-      setStage({ k: 'blocked', reason: t('ブロックがありません。「CHaser に参加する」ブロックから作ってみよう。'), link: false });
+      // プログラムがなければ、ログインを求める前に伝える
+      setStage({ k: 'blocked', reason: emptyText(language), link: false });
       return;
     }
     void check();
-  }, [workspace, autoSave, check]);
+  }, [workspace, autoSave, python, language, check]);
 
   const close = useCallback(() => {
     if (stage.k !== 'sending') onClose();
@@ -126,10 +156,10 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       const { code: joinedCode } = await league.join();
       const me = await league.me();
       if (!me) throw new LeagueError(t('ログインできませんでした。もう一度ためしてください。'), 401);
-      const r = checkReady(me, source.current);
+      const r = checkReady(me, source.current, language);
       if (!r.ok) return setStage({ k: 'blocked', reason: r.reason, link: true });
       try {
-        await league.submit(source.current);
+        await league.submit(source.current, language);
       } catch (err) {
         // 参加はできている。エントリーだけ、やり直せるようにする
         setStage({ k: 'ready', me });
@@ -148,7 +178,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
     setStage({ k: 'sending', me });
     setError(null);
     try {
-      await league.submit(source.current);
+      await league.submit(source.current, language);
       setStage({ k: 'done' });
     } catch (err) {
       if (err instanceof LeagueError && err.status === 401) {
@@ -179,8 +209,9 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
   };
 
   const saveFile = (): void => {
+    if (isPython) return downloadBlob(python, 'player.py', 'text/x-python');
     const name = window.prompt(t('ファイル名を入力してください'), 'program');
-    if (name) void exportBlch(workspace, name).then((zip) => downloadBlob(zip, `${name}.blch`, 'application/zip'));
+    if (name && workspace) void exportBlch(workspace, name).then((zip) => downloadBlob(zip, `${name}.blch`, 'application/zip'));
   };
 
   const leagueUrl = LEAGUE_URL ?? '/league';
@@ -201,18 +232,30 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
     case 'login': {
       // 一般参加を受け付けていて、まだどちらも選んでいない: 「はじめて」と「参加コードを持っている」を並べる
       const askFirst = hasCode === 'ask' && info?.joinOpen === true;
+      // 画面ごとの言い方 (ファイルを開くボタンの名前と、保存するもの)
+      const words = isPython
+        ? {
+            later: t('あとでエントリーするときは、先に保存しておこう。参加コードをもらったら、保存したファイルを「開く」で開いて、もういちど「リーグにエントリー」を押そう。'),
+            saved: t('プログラムは、このブラウザにも保存しました。ページを開き直しても、もどります。'),
+            save: t('プログラムを保存する'),
+          }
+        : {
+            later: t('あとでエントリーするときは、先に保存しておこう。参加コードをもらったら、保存したファイルを「読み込み」で開いて、もういちど「リーグにエントリー」を押そう。'),
+            saved: t('ブロックは、このブラウザにも保存しました。ページを開き直しても、もどります。'),
+            save: t('ブロックを保存する'),
+          };
       const saveBlock = (
         <>
-          <p>{t('あとでエントリーするときは、先に保存しておこう。参加コードをもらったら、保存したファイルを「読み込み」で開いて、もういちど「リーグにエントリー」を押そう。')}</p>
+          <p>{words.later}</p>
           <p className="league-dialog__sub">
             {draftSaved
-              ? t('ブロックは、このブラウザにも保存しました。ページを開き直しても、もどります。')
-              : autoSave
+              ? words.saved
+              : keepsDraft
                 ? t('このブラウザには保存できませんでした。ファイルに保存してね。')
                 : t('自動の保存は、オフです。ファイルに保存してね。')}
           </p>
           <button className="btn" onClick={saveFile}>
-            {t('ブロックを保存する')}
+            {words.save}
           </button>
         </>
       );
@@ -221,7 +264,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
           <p>{t('作ったプログラムをエントリーすると、ほかの人のプログラムと、自動で対戦します。')}</p>
           {askFirst ? (
             <div className="league-dialog__form">
-              <p>{tf('ブロック {n} 個', { n: blocks.current })}</p>
+              <p>{size.current}</p>
               <p>
                 <strong>{t('リーグで戦わせるのは、はじめて？')}</strong>
               </p>
@@ -319,7 +362,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
           <p>
             <strong>{tf('{name} さんとしてエントリーします。', { name: me.nickname })}</strong>
           </p>
-          <p>{tf('ブロック {n} 個', { n: blocks.current })}</p>
+          <p>{size.current}</p>
           <p>{latest ? tf('いまのプログラム (レーティング {rating}・{games} 試合) と入れ替わります。レーティングは引き継ぎます。', { rating: Math.round(latest.rating), games: latest.games }) : t('はじめてのエントリーです。')}</p>
           {error && (
             <p className="notice" role="alert">
