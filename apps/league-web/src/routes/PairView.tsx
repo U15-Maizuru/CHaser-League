@@ -35,7 +35,7 @@ function Replay({ game, names, mine, logs }: { game: PairDetail['games'][number]
       <p className="league-result">
         {i === last
           ? `${winnerName ? tf('{name} の勝ち', { name: winnerName }) : t('引き分け')} (${reasonText(r.reason)})`
-          : t('再生すると、最後に結果が出ます')}
+          : t('再生すると、最後に結果がわかります')}
       </p>
       <div className="league-board">
         <GameBoard

@@ -43,6 +43,20 @@
   gap: var(--sp-1);
 }
 
+/* カードの中の小さなフォーム (ニックネームの申請など)。入力とボタンの間をあける */
+.league-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* 控えめなボタン (ニックネームの申請など、カードの主役でない操作)。タブレットで押せる高さは残す */
+.league-btn-sm {
+  min-height: 38px;
+  padding: 0 var(--sp-3);
+  font-size: 0.95rem;
+}
+
 .league-ok {
   border-color: var(--c-ok);
   background: color-mix(in srgb, var(--c-ok) 12%, var(--c-surface));
@@ -177,28 +191,6 @@
   display: flex;
   gap: var(--sp-2);
   flex-wrap: wrap;
-}
-
-/* 受付キー・招待コードの表示。写しやすいよう、大きく、等幅で */
-.league-key {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: var(--fs-lg);
-  letter-spacing: 0.04em;
-  word-break: break-all;
-  margin: 0;
-  padding: var(--sp-3);
-  border: 1px dashed var(--c-border);
-  border-radius: var(--r-1);
-  user-select: all;
-}
-
-/* ボット対策の罠の項目。人には見えず、タブでも届かない (display:none だと、見抜くボットがいるので、画面の外に置く) */
-.league-honey {
-  position: absolute;
-  left: -10000px;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
 }
 
 /* マイページ: いまのプログラム */
@@ -381,4 +373,70 @@
   .league-row--ai-narrow {
     display: table-row;
   }
+}
+
+/* 入口 (ログイン) の画面: 1 列。「作ってみる」のカードと、参加コードの入力 (控えめ) */
+.league-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  max-width: 560px;
+}
+
+.league-entry .btn {
+  align-self: flex-start;
+}
+
+/* 「作ってみる」は、いちばん押してほしいボタンなので、幅いっぱいに */
+.league-entry .btn--big {
+  align-self: stretch;
+}
+
+/* 参加コードの入力 (持っている人だけが使うので、控えめに) */
+.league-card--quiet {
+  background: transparent;
+  box-shadow: none;
+}
+
+.league-card--quiet .league-h2 {
+  font-size: 1rem;
+}
+
+.league-lead {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  margin: 0;
+}
+
+/* 参加コード (マイページで、もう一度見る) */
+.league-key {
+  font-family: ui-monospace, Consolas, 'Courier New', monospace;
+  font-size: var(--fs-xl, 1.5rem);
+  letter-spacing: 0.1em;
+  text-align: center;
+  padding: var(--sp-3);
+  border: 1px dashed var(--c-border);
+  border-radius: var(--radius, 8px);
+  user-select: all;
+}
+
+/* ログアウトの確認 (Modal の本文は高さが固定なので、この中身のときだけ、内容に合わせる) */
+.modal__body:has(.league-logout) {
+  height: auto;
+}
+
+.league-logout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.league-logout p {
+  margin: 0;
+}
+
+/* 「〇〇 でログイン中」の横のログアウト */
+.league-logout-btn {
+  margin-left: var(--sp-2);
+  font-weight: 600;
 }

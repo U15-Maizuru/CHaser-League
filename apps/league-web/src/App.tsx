@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router';
-import { ApiError, api, type Me } from './api';
+import { ApiError, api, type Activity, type Me } from './api';
 import { t } from './i18n';
-import { Apply } from './routes/Apply';
 import { Login } from './routes/Login';
+import { LogoutContext } from './routes/LogoutButton';
 import { MyPage } from './routes/MyPage';
 import { PairView } from './routes/PairView';
 import { RankingPage } from './routes/Ranking';
@@ -31,7 +31,6 @@ function pageTitle(pathname: string, loggedIn: boolean): string {
   const base = 'CHaser リーグ';
   if (pathname.startsWith('/ranking')) return `${base} - ランキング`;
   if (pathname.startsWith('/pairs/')) return `${base} - ペア`;
-  if (pathname.startsWith('/apply')) return `${base} - 参加の申込み`;
   return loggedIn ? `${base} - マイページ` : `${base} - ログイン`;
 }
 
@@ -40,12 +39,14 @@ export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(loadCollapsed);
-  // 公開申請 (見知らぬ人が、ニックネーム案を出して招待コードを申し込む) を受け付けているか (サーバーの LEAGUE_APPLY_MODE)
-  const [applyOpen, setApplyOpen] = useState(false);
+  // 一般参加 (「参加する」を押すだけで参加できる) を受け付けているか (管理アプリで、期限つきで開く)
+  const [joinOpen, setJoinOpen] = useState(false);
   // ランキングを、ログインしていない人にも見せているか (管理アプリで、期限つきで公開しているとき)
   const [publicRanking, setPublicRanking] = useState(false);
   // 管理者のお知らせ (「メンテナンス中」など)。画面の上に出す
   const [notice, setNotice] = useState<string | null>(null);
+  // 入口の画面に見せる、にぎわい (参加者の数・今日の試合の数)
+  const [activity, setActivity] = useState<Activity | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -65,11 +66,12 @@ export function App() {
       api
         .info()
         .then((r) => {
-          setApplyOpen(r.applyOpen);
+          setJoinOpen(r.joinOpen);
           setPublicRanking(r.publicRanking);
           setNotice(r.notice);
+          setActivity(r.activity ?? null);
         })
-        .catch(() => undefined); // わからなければ、申請の入口などを出さない
+        .catch(() => undefined); // わからなければ、「参加する」などを出さない
     };
     load();
     const timer = setInterval(load, 60_000);
@@ -135,35 +137,36 @@ export function App() {
           <span aria-hidden="true">{collapsed ? '»' : '«'}</span>
         </button>
       </nav>
-      <main className="main">
-        {notice ? (
-          <p className="league-notice" role="status">
-            {notice}
-          </p>
-        ) : null}
-        {error ? (
-          <div className="page">
-            <div className="page__scroll">
-              <p className="notice" role="alert">
-                {t('サーバーにつながりません。しばらくしてから、もう一度開いてください。')} ({error})
-              </p>
+      <LogoutContext.Provider value={logout}>
+        <main className="main">
+          {notice ? (
+            <p className="league-notice" role="status">
+              {notice}
+            </p>
+          ) : null}
+          {error ? (
+            <div className="page">
+              <div className="page__scroll">
+                <p className="notice" role="alert">
+                  {t('サーバーにつながりません。しばらくしてから、もう一度開いてください。')} ({error})
+                </p>
+              </div>
             </div>
-          </div>
-        ) : me === undefined ? null : me === null ? (
-          <Routes>
-            {publicRanking ? <Route path="/ranking" element={<RankingPage me={null} />} /> : null}
-            <Route path="/apply" element={<Apply open={applyOpen} onLogin={reload} />} />
-            <Route path="*" element={<Login onLogin={reload} applyOpen={applyOpen} publicRanking={publicRanking} />} />
-          </Routes>
-        ) : (
-          <Routes>
-            <Route path="/" element={<MyPage me={me} onChange={reload} onLogout={logout} />} />
-            <Route path="/ranking" element={<RankingPage me={me} />} />
-            <Route path="/pairs/:id" element={<PairView me={me} />} />
-            <Route path="*" element={<MyPage me={me} onChange={reload} onLogout={logout} />} />
-          </Routes>
-        )}
-      </main>
+          ) : me === undefined ? null : me === null ? (
+            <Routes>
+              {publicRanking ? <Route path="/ranking" element={<RankingPage me={null} />} /> : null}
+              <Route path="*" element={<Login onLogin={reload} joinOpen={joinOpen} publicRanking={publicRanking} activity={activity} />} />
+            </Routes>
+          ) : (
+            <Routes>
+              <Route path="/" element={<MyPage me={me} onChange={reload} />} />
+              <Route path="/ranking" element={<RankingPage me={me} />} />
+              <Route path="/pairs/:id" element={<PairView me={me} />} />
+              <Route path="*" element={<MyPage me={me} onChange={reload} />} />
+            </Routes>
+          )}
+        </main>
+      </LogoutContext.Provider>
     </div>
   );
 }

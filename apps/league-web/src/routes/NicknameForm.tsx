@@ -4,7 +4,7 @@ import { t, tf } from '../i18n';
 
 /**
  * ニックネームを申し込む入力 (最初のニックネームを決めるときと、付け直したいとき)。
- * 申し込んでも、先生が確かめるまでは、いまの名前 (仮IDのままの人は、呼び名) のまま。確認待ちの間は、申し込み直すと置き換わる。
+ * 申し込んでも、運営の人が確かめるまでは、いまの名前 (仮IDのままの人は、呼び名) のまま。確認待ちの間は、申し込み直すと置き換わる。
  */
 export function NicknameForm({ me, onChange }: { me: Me; onChange: () => void }) {
   const req = me.nameRequest;
@@ -43,10 +43,10 @@ export function NicknameForm({ me, onChange }: { me: Me; onChange: () => void })
   };
 
   return (
-    <form onSubmit={submit}>
+    <form className="league-form" onSubmit={submit}>
       {req?.state === 'pending' ? (
         <p className="notice league-ok" role="status">
-          {tf('「{name}」を申し込みました。先生が確かめるまで、待ってください。', { name: req.nickname })}
+          {tf('「{name}」を申し込みました。運営の人が確かめるまで、待ってください。', { name: req.nickname })}
         </p>
       ) : null}
       {req?.state === 'rejected' ? (
@@ -65,11 +65,11 @@ export function NicknameForm({ me, onChange }: { me: Me; onChange: () => void })
         </p>
       ) : null}
       <div className="league-actions">
-        <button className="btn btn--primary" type="submit" disabled={busy || value.trim() === ''}>
+        <button className="btn btn--primary league-btn-sm" type="submit" disabled={busy || value.trim() === ''}>
           {busy ? t('送っています…') : req?.state === 'pending' ? t('申し込み直す') : t('申し込む')}
         </button>
         {req ? (
-          <button className="btn" type="button" disabled={busy} onClick={() => void cancel()}>
+          <button className="btn league-btn-sm" type="button" disabled={busy} onClick={() => void cancel()}>
             {t('取り下げる')}
           </button>
         ) : null}
