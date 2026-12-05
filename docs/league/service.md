@@ -80,7 +80,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 |---|---|---|
 | `/` `/learn` `/create` … | Blockly CHaser の画面 (学ぶ・作る・戦う・マップ・設定) | `apps/web/dist` (Blockly CHaser のサーバーの部品が配信。`WEB_DIST` で変えられる) |
 | `/manage/` | スマホの管理画面 ([mobile.md](mobile.md)。`LEAGUE_ADMIN_TOKEN` があるときだけ) | `apps/manage-web/dist` (`MANAGE_WEB_DIST` で変えられる) |
-| `/league/` | リーグの画面 (ログイン・マイページ・ランキング・対戦の記録) | `apps/league-web/dist` (`LEAGUE_WEB_DIST` で変えられる) |
+| `/league/` | リーグの画面 (ログイン・マイページ・ランキング・対戦の記録・あそびかた・保護者・先生の方へ) | `apps/league-web/dist` (`LEAGUE_WEB_DIST` で変えられる) |
 
 - Blockly CHaser のホームとメニューの「🏆 リーグ」の入口は、`pnpm build` が Blockly CHaser の画面に `VITE_LEAGUE_URL=/league` を付けてビルドしたときだけ出る
   (`apps/web/src/lib/league.ts`)。デスクトップ版や、Blockly CHaser の画面だけのビルドには付かないので、そちらにはリーグが出てこない。
@@ -97,6 +97,15 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
   出すコードは `generateDisplayCode` で、リーグの画面で .blch を変換したコードと同じになる (`apps/web/src/blockly/leagueCode.test.ts`)。
   開いた時点で、いまのブロックを「前回実行したプログラム」に保存するので、コードをもらうまでのあいだに画面が失われても、「作る」を開き直せば戻る。
   .py と .js も選べる (受け付ける言語は `LEAGUE_LANGUAGES`)。
+- **あそびかた** (`/league/guide`、子ども向け) と **保護者・先生の方へ** (`/league/about`、大人向け) は、ログインしていなくても読める。
+  入口に 2 つを並べてリンクし、メニューにも「📖 あそびかた」を出す (`apps/league-web/src/routes/Guide.tsx`・`About.tsx`)。
+  ゲームのルールそのものはリーグだけの話ではないので、Blockly CHaser の **ルール** のページ (`/rules`、`apps/web/src/components/RulesContent.tsx`。
+  デスクトップ版にも入る) に置き、あそびかたからはリンクだけにする (リーグが Blockly CHaser を見る向きだけ)。
+  ルールのページは、ホームのタイル・「学ぶ」の上の帯から開き、「作る」(ブロック・Python) では、作りかけの画面が閉じないようにダイアログで開く。
+  あそびかたは、設定で変わる数字 (時間・試合数・回数・日数) を書かず、管理アプリの中だけの言葉 (エラー・警告・確かめ待ち・仮ID) と連絡先を出さない。
+  保護者・先生の方へは、大人が読むので t() で包まない (にほんご版を作らない)。運営者の名前と連絡先は、リポジトリには書かず、
+  管理アプリの「サーバー → 連絡先」で決めて `settings.json` に置き、`/api/league/info` の `contact` で渡す。決めていなければ、連絡先の欄ごと出さない
+  (データを消す頼みの質問は、メールかフォームがあるときだけ出す)。
 - 対戦の記録は、審判の記録を画面の中で最初から再生し直して、盤面のコマにする (`apps/league-web/src/replay.ts`)。
 
 ### API (画面から)

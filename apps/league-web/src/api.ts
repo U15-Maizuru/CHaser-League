@@ -125,6 +125,13 @@ export interface Activity {
   gamesToday: number;
 }
 
+/** 「保護者・先生の方へ」に出す、運営者の名前と連絡先 (管理アプリで決める。空の項目はない) */
+export interface Contact {
+  operator?: string;
+  email?: string;
+  formUrl?: string;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -153,7 +160,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 
 export const api = {
   /** ログイン不要。ランキングの公開・一般参加の受付・お知らせ・にぎわい */
-  info: () => call<{ publicRanking: boolean; joinOpen: boolean; notice: string | null; activity: Activity | null }>('GET', '/api/league/info'),
+  info: () => call<{ publicRanking: boolean; joinOpen: boolean; notice: string | null; activity: Activity | null; contact?: Contact | null }>('GET', '/api/league/info'),
   login: (code: string) => call<{ userId: string }>('POST', '/api/league/login', { code }),
   codenames: () => call<{ candidates: string[] }>('GET', '/api/league/me/codenames'),
   /** 自分の参加コード (別の端末で続けるときに使う。ログインしている本人だけ) */

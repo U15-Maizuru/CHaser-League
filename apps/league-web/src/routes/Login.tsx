@@ -30,6 +30,11 @@ export function Login({ onLogin, joinOpen, publicRanking, activity }: { onLogin:
             {t('ランキングを見る')}
           </Link>
         ) : null}
+        {/* 子ども向けと大人向けの説明を、並べて出す */}
+        <p className="league-guide-links">
+          <Link to="/guide">📖 {t('あそびかた')}</Link>
+          <Link to="/about">{t('保護者・先生の方へ')}</Link>
+        </p>
       </div>
     </div>
   );
