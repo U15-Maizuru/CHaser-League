@@ -113,7 +113,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 | | 内容 |
 |---|---|
-| `GET /api/league/info` | ログイン不要。ランキングを公開しているか (`publicRanking`)・一般参加を受け付けているか (`joinOpen`)・お知らせ (`notice`)・にぎわい (`activity`: 参加者の数と今日の試合の数。参加者が 5 人より少ないうちは null)・運営者の名前と連絡先 (`contact`: `{operator?, email?, formUrl?}`。決めていなければ null)。画面は 1 分ごとに読み直す |
+| `GET /api/league/info` | ログイン不要。ランキングを公開しているか (`publicRanking`)・一般参加を受け付けているか (`joinOpen`)・受け付けるプログラムの言語 (`languages`。エントリーの画面が、参加の前に断るため)・お知らせ (`notice`)・にぎわい (`activity`: 参加者の数と今日の試合の数。参加者が 5 人より少ないうちは null)・運営者の名前と連絡先 (`contact`: `{operator?, email?, formUrl?}`。決めていなければ null)。画面は 1 分ごとに読み直す |
 | `POST /api/league/join` `{website?}` | ログイン不要。一般参加: 仮ID の項目を作って、そのままログインする。参加コード (`code`) を 1 回だけ返す。受け付けていなければ 403、今日の上限なら 503。IP ごとに 1 時間 30 回まで (教室は同じ IP に見えるので、ゆるい連打止めだけ)。`website` は人には見えない罠の項目 (埋まっていれば、参加した振りをして何も作らない) |
 | `POST /api/league/login` `{code}` | 招待コードでログイン。IP ごとに 15 分 10 回まで |
 | `POST /api/league/logout` | |

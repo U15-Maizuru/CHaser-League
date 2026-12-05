@@ -13,7 +13,10 @@ describe('一般参加', () => {
 
   it('受付中は「参加する」だけで入れて、そのままログインしている。呼び名で見え、確かめ待ち。参加コードで別の端末からも入れる', async () => {
     await h.start();
-    expect((await h.anon().req('GET', '/api/league/info')).json.joinOpen).toBe(true);
+    const info = (await h.anon().req('GET', '/api/league/info')).json;
+    expect(info.joinOpen).toBe(true);
+    // 受け付ける言語も、ログインの前にわかる (「作る」の Python の画面が、参加する前に確かめる)
+    expect(info.languages).toContain('javascript');
     const { client, code } = await h.joinAs();
     expect(code).toMatch(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
     const me = await client.req('GET', '/api/league/me');
