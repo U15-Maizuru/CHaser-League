@@ -143,8 +143,10 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   const leagueIndex = path.join(config.leagueWebDist, 'index.html');
   if (fs.existsSync(leagueIndex)) {
     app.use('/league', express.static(config.leagueWebDist, { index: false }));
-    app.get(/^\/league(\/.*)?$/, (_req, res) => {
+    app.get(/^\/league(\/.*)?$/, (req, res) => {
       res.setHeader('Cache-Control', 'no-cache'); // 画面を更新したら、すぐに新しい版を読むように
+      // 発行の依頼のページは、講習会の実施者に直接伝えるだけのページ。検索に出さない (docs/league/invite.md)
+      if (/^\/league\/request\/?$/.test(req.path)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res.sendFile(leagueIndex);
     });
   }

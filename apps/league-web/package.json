@@ -13,6 +13,7 @@
   "dependencies": {
     "@blockly-chaser/engine": "workspace:*",
     "@blockly-chaser/runtime": "workspace:*",
+    "@league/invite": "workspace:*",
     "@league/referee": "workspace:*",
     "blockly": "11.2.2",
     "fflate": "0.8.2",
