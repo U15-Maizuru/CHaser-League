@@ -98,6 +98,9 @@ importers:
       '@blockly-chaser/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
+      '@league/invite':
+        specifier: workspace:*
+        version: link:../../packages/invite
       '@league/referee':
         specifier: workspace:*
         version: link:../../packages/referee

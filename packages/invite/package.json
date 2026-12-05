@@ -7,7 +7,9 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./request": "./src/request.ts",
+    "./visibility": "./src/visibility.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

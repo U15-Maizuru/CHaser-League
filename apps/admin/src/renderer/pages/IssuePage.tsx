@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { normalizeForMatch } from '@league/invite/client';
+import { checkRequest, parseRequest, REQUEST_FILE_MAX_BYTES, type IssueRequest } from '@league/invite/request';
 import type { BatchIssueOptions, GroupView, IssueResult } from '../../shared/ipc';
 import { bridge, errorText, unwrap } from '../bridge';
 import { InviteCards } from '../components/InviteCards';
-import { expiryText } from '../format';
+import { expiryText, loginKeepText } from '../format';
+import { visibilitySummary } from './GroupVisibilityFields';
 import { useConfirm } from '../components/ConfirmProvider';
 import { parseLabels, tempLabels } from './issueLogic';
 
@@ -31,6 +33,9 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
   const [result, setResult] = useState<IssueResult | null>(null);
   const [showCards, setShowCards] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  /** 読み込んだ依頼ファイル (講習会の実施者が作ったもの)。dropped: 正しくなくて読み飛ばしたグループの設定 */
+  const [request, setRequest] = useState<{ request: IssueRequest; fileName: string; dropped: string[]; existingGroup: string | null } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const labels = mode === 'temp' ? tempLabels(prefix.trim(), Number(count), Number(start)) : parseLabels(text);
   const isTemp = mode === 'temp';
@@ -71,10 +76,64 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
   const groupReady = groupChoice !== '' && (groupChoice !== '__new' || (newGroupName.trim() !== '' && !nameClash));
   const selectedGroup = selectable.find((g) => String(g.id) === groupChoice);
 
+  /** 依頼ファイルを読み込んで、入力欄に入れる (発行は、確かめてから、いつもどおり押す) */
+  const loadRequest = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // 同じファイルを、もう一度選べるように
+    if (!file) return;
+    setError(null);
+    setMessage(null);
+    if (file.size > REQUEST_FILE_MAX_BYTES) {
+      setError('依頼ファイルが大きすぎます (1 MB まで)');
+      return;
+    }
+    const parsed = parseRequest(await file.text());
+    if (!parsed.ok) {
+      setError(parsed.message);
+      return;
+    }
+    const r = parsed.request;
+    if (r.people.mode === 'temp') {
+      setMode('temp');
+      setPrefix(r.people.prefix);
+      setCount(String(r.people.count));
+      setStart(String(r.people.start));
+      setTempNoExpiry(r.people.provisionalDays === null);
+      if (r.people.provisionalDays !== null) setTempDays(String(r.people.provisionalDays));
+    } else {
+      setMode('names');
+      setText(r.people.labels.join('\n'));
+    }
+    // 同じ名前のグループがあれば、それを選ぶ (設定は変えない)。なければ、新しいグループ (依頼の設定で作る)
+    const key = normalizeForMatch(r.group.name);
+    const same = selectable.find((g) => normalizeForMatch(g.name) === key);
+    if (same) choose(String(same.id));
+    else {
+      setGroupChoice('__new');
+      setNewGroupName(r.group.name.trim());
+    }
+    // コードの期限は、依頼の値 (グループを選んだときの既定より、あとに入れる)
+    setNoExpiry(r.codeDays === null);
+    if (r.codeDays !== null) setDays(String(r.codeDays));
+    setRequest({ request: r, fileName: file.name, dropped: parsed.dropped, existingGroup: same?.name ?? null });
+  };
+
+  /** 依頼のグループの設定で、新しいグループを作る (作ったグループの ID を返す) */
+  const createRequestedGroup = async (r: IssueRequest, name: string, validityDays: number | null): Promise<number> => {
+    const list = await unwrap(bridge.createGroup(name, validityDays, r.group.loginKeep));
+    const key = normalizeForMatch(name);
+    const created = list.find((g) => !g.fixed && normalizeForMatch(g.name) === key);
+    if (!created) throw new Error('作ったグループが見つかりません');
+    if (r.group.hideRanking || r.group.noNickname || r.group.visibility) {
+      await unwrap(bridge.updateGroup(created.id, { showRanking: !r.group.hideRanking, allowNickname: !r.group.noNickname, ...(r.group.visibility ? { visibility: r.group.visibility } : {}) }));
+    }
+    return created.id;
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (labels.length === 0 || !groupReady) return;
-    const groupLabel = groupChoice === '__new' ? `新しいグループ「${newGroupName.trim()}」` : `グループ「${selectedGroup?.name ?? ''}」`;
+    const groupLabel = groupChoice === '__new' ? `新しいグループ「${newGroupName.trim()}」${request ? ' (依頼の設定で作る)' : ''}` : `グループ「${selectedGroup?.name ?? ''}」`;
     if (!(await confirm({ title: `${labels.length} 人ぶんの招待コードを発行しますか？`, message: isTemp ? `${groupLabel}に、仮ID (${labels[0]} 〜 ${labels[labels.length - 1]}) で発行します。仮IDは、名前が決まるまで、どの画面にも出ず、呼び名で出ます。仮IDの期限は、${tempNoExpiry ? 'なし' : `${tempDays} 日後まで`}です。` : `${groupLabel}に発行します。ニックネームは、その場でサーバーに登録されます。`, confirmLabel: '発行する' }))) return;
     setBusy(true);
     setError(null);
@@ -85,7 +144,14 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
         options.provisional = true;
         options.provisionalDays = tempNoExpiry ? null : Number(tempDays);
       }
-      if (groupChoice === '__new') options.groupName = newGroupName.trim();
+      if (groupChoice === '__new' && request) {
+        // 依頼ファイルから: グループを、依頼の設定 (ログインを残す長さ・順位・ニックネーム・見せる範囲) で先に作る
+        const id = await createRequestedGroup(request.request, newGroupName.trim(), noExpiry ? null : Number(days));
+        // 発行が検査で止まっても、作ったグループは残る。次に押したとき、同じグループに発行する
+        setGroupChoice(String(id));
+        await loadGroups();
+        options.group = id;
+      } else if (groupChoice === '__new') options.groupName = newGroupName.trim();
       else options.group = Number(groupChoice);
       setResult(await unwrap(bridge.issue(labels, options)));
       setUsedGroup(groupChoice === '__new' ? newGroupName.trim() : (selectedGroup?.name ?? null));
@@ -121,6 +187,7 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
 
   const reset = () => {
     setResult(null);
+    setRequest(null);
     setText('');
     setShowCards(false);
     setMessage(null);
@@ -131,6 +198,16 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
       {result === null ? (
         <p className="lead no-print">招待コードをまとめて発行します (講習会で配る、など)。本名・学校名は入れないでください。</p>
       ) : null}
+      {result === null ? (
+        <div className="inline no-print">
+          <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+            依頼ファイルを読み込む…
+          </button>
+          <span className="muted small">講習会の実施者が作った依頼ファイル (.chaser-request.json) の中身を、下の入力欄に入れます</span>
+          <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => void loadRequest(e)} aria-label="依頼ファイル" />
+        </div>
+      ) : null}
+      {request ? <RequestSummary request={request.request} fileName={request.fileName} dropped={request.dropped} existingGroup={request.existingGroup} done={result !== null} onClear={result === null ? () => setRequest(null) : undefined} /> : null}
       {result === null ? (
         <form className="card no-print" onSubmit={submit}>
           <div className="row">
@@ -302,5 +379,54 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
         </>
       )}
     </section>
+  );
+}
+
+/** 読み込んだ依頼の中身 (だれから・どの講習会・グループの設定・形式の検査)。発行のあとは、返す先を出す */
+function RequestSummary({ request, fileName, dropped, existingGroup, done, onClear }: { request: IssueRequest; fileName: string; dropped: string[]; existingGroup: string | null; done: boolean; onClear?: () => void }) {
+  const check = checkRequest(request);
+  const g = request.group;
+  const settings = [
+    `ログインを残す長さ: ${loginKeepText(g.loginKeep)}`,
+    g.hideRanking ? 'グループの中の順位を見せない' : '',
+    g.noNickname ? 'ニックネームを申し込めない' : '',
+  ].filter(Boolean);
+  return (
+    <div className="card no-print">
+      <p>
+        <strong>依頼</strong> ({fileName}): {request.requester.name} さん ({request.requester.contact})
+        {request.event.title ? ` ・ ${request.event.title}` : ''}
+        {request.event.date ? ` ・ ${request.event.date}` : ''}
+      </p>
+      {done ? <p className="notice">発行したコード (CSV か印刷したカード) を、{request.requester.contact} に返してください。</p> : null}
+      {request.event.note ? <p className="pre">メモ: {request.event.note}</p> : null}
+      {done ? null : (
+        <>
+          <p className="muted small">
+            グループの設定 (新しいグループを作るときだけ使う。同じ名前のグループがあれば、そのグループに入れて、設定は変えない): {settings.join(' ・ ')}
+            {visibilitySummary(g.visibility)}
+          </p>
+          {existingGroup !== null ? (
+            <p className="warn">⚠ 同じ名前のグループ「{existingGroup}」が、もうあるので、それを選びました。同じ依頼を 2 回読み込んでいないか、確かめてください (別の講習会なら、「新しいグループを作る」で名前を変えてください)。</p>
+          ) : null}
+          {dropped.length > 0 ? <p className="warn">⚠ 依頼の設定のうち、{dropped.join('・')} は正しくなかったので、読み飛ばしました (「グループ」で決めてください)。</p> : null}
+          {check.errors.length > 0 || check.lineErrors.length > 0 ? (
+            <p className="warn">
+              ⚠ 依頼の中身に、直すところがあります: {[...check.errors, ...check.lineErrors.slice(0, 5).map((l) => `${l.index} 人目「${l.label}」: ${l.message}`)].join(' / ')}
+            </p>
+          ) : null}
+          {check.warnings.map((w) => (
+            <p key={`${w.index}-${w.label}`} className="warn">
+              ⚠ {w.index} 人目「{w.label}」: {w.message}
+            </p>
+          ))}
+          {onClear ? (
+            <button type="button" className="btn" onClick={onClear}>
+              依頼を外す (入力欄はそのまま)
+            </button>
+          ) : null}
+        </>
+      )}
+    </div>
   );
 }
