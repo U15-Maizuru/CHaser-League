@@ -578,7 +578,7 @@ export function PeopleList({
       <ActionMessages error={actionError} message={message} />
 
       {people === null ? null : people.length === 0 ? (
-        <p className="muted">まだ、コードを発行した人も、プログラムを出した人もいません。「コード発行」の「一括発行」から、コードを発行してください。</p>
+        <p className="muted">まだ、コードを発行した人も、プログラムを出した人もいません。「グループ」の「コードを発行」から、コードを発行してください。</p>
       ) : (
         <>
           <div className="inline no-print">
