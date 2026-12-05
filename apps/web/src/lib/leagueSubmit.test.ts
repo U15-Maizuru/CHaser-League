@@ -1,6 +1,6 @@
 // リーグにエントリーための通信と判定。fetch は差し替える (サーバーは立てない)。
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkReady, latestEntry, league, LeagueError, type LeagueMe } from './leagueSubmit';
+import { acceptsLanguage, checkReady, latestEntry, league, LeagueError, type LeagueMe } from './leagueSubmit';
 
 interface Call {
   url: string;
@@ -62,6 +62,12 @@ describe('通信', () => {
     expect(JSON.parse(String(calls[0]!.init!.body))).toEqual({ language: 'javascript', source: 'get_ready();' });
   });
 
+  it('submit: Python は、そのまま Python として送る', async () => {
+    const calls = stubFetch([201, { ok: true, entry: { id: 'u00001.2', name: 'たろう', rating: 1500, games: 0, createdAt: 2 } }]);
+    await league.submit('print(1)', 'python');
+    expect(JSON.parse(String(calls[0]!.init!.body))).toEqual({ language: 'python', source: 'print(1)' });
+  });
+
   it('制限 (429) や検査の失敗の文言は、そのまま見せられる', async () => {
     stubFetch([429, { ok: false, error: '続けてエントリーするときは、20 秒待ってください' }]);
     await expect(league.submit('x')).rejects.toMatchObject({ status: 429, message: '続けてエントリーするときは、20 秒待ってください' });
@@ -99,6 +105,17 @@ describe('出せるか', () => {
 
   it('JavaScript を受け付けていなければ、出せない', () => {
     expect(checkReady(me({ languages: ['python'] }), 'x')).toMatchObject({ ok: false });
+  });
+
+  it('Python: 受け付けていれば出せる。受け付けていなければ、Python のことだとわかる文で断る', () => {
+    expect(checkReady(me({ languages: ['javascript', 'python'] }), 'print(1)', 'python')).toEqual({ ok: true });
+    expect(checkReady(me(), 'print(1)', 'python')).toEqual({ ok: false, reason: 'いまのリーグは、Python のプログラムを受け付けていません。' });
+    expect(checkReady(me({ languages: ['python'] }), ' ', 'python')).toEqual({ ok: false, reason: 'プログラムがありません。ひな形から作ってみよう。' });
+  });
+
+  it('受け付ける言語がわからない (古いサーバー) ときは、受け付けているとみなす', () => {
+    expect(acceptsLanguage(undefined, 'python')).toBe(true);
+    expect(acceptsLanguage(['javascript'], 'python')).toBe(false);
   });
 
   it('いちばん新しい提出', () => {

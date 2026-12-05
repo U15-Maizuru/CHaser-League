@@ -1,10 +1,10 @@
-// 「作る」の画面から、リーグ (CHaser League) にプログラムを出すための通信と判定。
+// 「作る」の画面 (ブロックと Python) から、リーグ (CHaser League) にプログラムを出すための通信と判定。
 // リーグの Web サービスに組み込んだときだけ使う (VITE_LEAGUE_URL があるビルド。lib/league.ts)。
 //
 // 認証は、リーグのログインで発行される署名つきクッキー (path=/、SameSite=Lax) をそのまま使う。
 // この画面とリーグは同じサービス (同じオリジン) から配信されるので、fetch に自動で付く。トークンの受け渡しは要らない。
 // 使う API (apps/service/src/routes-league.ts):
-//   GET  /api/league/info         ログイン不要。一般参加を受け付けているか (joinOpen)
+//   GET  /api/league/info         ログイン不要。一般参加を受け付けているか (joinOpen)・受け付ける言語 (languages)
 //   POST /api/league/join         一般参加: その場で参加して、クッキーが付く。参加コードが返る
 //   GET  /api/league/me           ログイン必要 (未ログインは 401)
 //   POST /api/league/login        { code } → クッキーが付く
@@ -26,6 +26,21 @@ export class LeagueError extends Error {
 export interface LeagueInfo {
   /** 一般参加 (押すだけで、その場で参加できる) を受け付けているか */
   joinOpen: boolean;
+  /** 受け付ける言語 (古いサーバーは返さない。そのときは、わからない) */
+  languages?: string[];
+}
+
+/** 送るプログラムの言語。ブロックは JavaScript にして送る */
+export type LeagueLanguage = 'javascript' | 'python';
+
+/** その言語を受け付けているか。languages がわからないときは、受け付けているとみなす (送ったときに、サーバーが断る) */
+export function acceptsLanguage(languages: readonly string[] | undefined, language: LeagueLanguage): boolean {
+  return languages === undefined || languages.includes(language);
+}
+
+/** 受け付けていないときの文 (そのまま見せてよい) */
+export function notAcceptedText(language: LeagueLanguage): string {
+  return language === 'python' ? t('いまのリーグは、Python のプログラムを受け付けていません。') : t('いまのリーグは、ブロックのプログラムを受け付けていません。');
 }
 
 export interface LeagueEntry {
@@ -95,21 +110,24 @@ export const league = {
     return await call<{ code: string }>('POST', '/join', {});
   },
 
-  /** ブロックから作った JavaScript を出す。新しく出すと、前の提出と入れ替わる (レーティングは引き継がれる) */
-  async submit(source: string): Promise<{ entry: LeagueEntry }> {
-    return await call<{ entry: LeagueEntry }>('POST', '/submissions', { language: 'javascript', source });
+  /** プログラムを出す (ブロックは、JavaScript にしたもの)。新しく出すと、前の提出と入れ替わる (レーティングは引き継がれる) */
+  async submit(source: string, language: LeagueLanguage = 'javascript'): Promise<{ entry: LeagueEntry }> {
+    return await call<{ entry: LeagueEntry }>('POST', '/submissions', { language, source });
   },
 };
 
 export type Readiness = { ok: true } | { ok: false; reason: string };
 
 /** 出せる状態か。出せないときは、その理由 (そのまま見せてよい文) */
-export function checkReady(me: LeagueMe, code: string): Readiness {
-  if (code.trim() === '') return { ok: false, reason: t('ブロックがありません。「CHaser に参加する」ブロックから作ってみよう。') };
-  if (!me.languages.includes('javascript')) {
-    return { ok: false, reason: t('いまのリーグは、ブロックのプログラムを受け付けていません。') };
-  }
+export function checkReady(me: LeagueMe, code: string, language: LeagueLanguage = 'javascript'): Readiness {
+  if (code.trim() === '') return { ok: false, reason: emptyText(language) };
+  if (!acceptsLanguage(me.languages, language)) return { ok: false, reason: notAcceptedText(language) };
   return { ok: true };
+}
+
+/** プログラムがないときの文 */
+export function emptyText(language: LeagueLanguage): string {
+  return language === 'python' ? t('プログラムがありません。ひな形から作ってみよう。') : t('ブロックがありません。「CHaser に参加する」ブロックから作ってみよう。');
 }
 
 /** いちばん新しい提出 (まだなければ null) */
