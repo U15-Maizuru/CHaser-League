@@ -48,10 +48,10 @@ describe('通信', () => {
     expect(calls[0]!.init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } });
     expect(JSON.parse(String(calls[0]!.init!.body))).toEqual({ code: 'ABCD-1234' });
 
-    stubFetch([401, { ok: false, error: '招待コードが違います' }]);
+    stubFetch([401, { ok: false, error: '参加コードが違います' }]);
     const err = await league.login('x').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LeagueError);
-    expect(err).toMatchObject({ status: 401, message: '招待コードが違います' });
+    expect(err).toMatchObject({ status: 401, message: '参加コードが違います' });
   });
 
   it('submit: JavaScript として送る (ブロックのプログラム)', async () => {
@@ -68,8 +68,8 @@ describe('通信', () => {
   });
 
   it('info: ログインなしで、公開申請を受け付けているかを聞く', async () => {
-    const calls = stubFetch([200, { ok: true, applyOpen: true }]);
-    expect(await league.info()).toMatchObject({ applyOpen: true });
+    const calls = stubFetch([200, { ok: true, joinOpen: true }]);
+    expect(await league.info()).toMatchObject({ joinOpen: true });
     expect(calls[0]).toMatchObject({ url: '/api/league/info', init: { method: 'GET' } });
   });
 
@@ -79,7 +79,10 @@ describe('通信', () => {
   });
 
   it('本文が JSON でない失敗でも、決まった文言にする', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad Gateway</html>', { status: 502 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>Bad Gateway</html>', { status: 502 })),
+    );
     await expect(league.me()).rejects.toMatchObject({ status: 502, message: 'リーグにエントリーできませんでした' });
   });
 });

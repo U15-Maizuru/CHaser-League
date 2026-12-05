@@ -26,6 +26,26 @@
   gap: var(--sp-3);
 }
 
+/* 「はじめて」と「参加コードを持っている」: 同じ大きさで横に並べる (せまい画面では縦) */
+.league-dialog__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3);
+}
+
+.league-dialog__choice {
+  flex-direction: column;
+  gap: var(--sp-1);
+  height: auto;
+  padding-block: var(--sp-3);
+}
+
+.league-dialog__choice small {
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.9;
+}
+
 .league-dialog__field {
   display: flex;
   flex-direction: column;
@@ -62,4 +82,17 @@
 
 .league-dialog__help[open] > :not(summary) {
   margin-top: var(--sp-2);
+}
+
+/* 一般参加のあとに見せる、参加コード。写しやすいよう、大きく、等幅で */
+.league-dialog__key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.04em;
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed var(--c-border);
+  border-radius: 8px;
+  user-select: all;
+  text-align: center;
 }
