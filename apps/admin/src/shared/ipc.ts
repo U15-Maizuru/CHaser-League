@@ -19,6 +19,7 @@ import type {
   IssuedEntry,
   IssuedStatus,
   IssuedView,
+  LeagueContact,
   LeagueSettings,
   LoginKeep,
   NameRequestBulkResult,
@@ -51,6 +52,7 @@ export type {
   IssuedEntry,
   IssuedStatus,
   IssuedView,
+  LeagueContact,
   LeagueSettings,
   LoginKeep,
   NameRequestBulkResult,
@@ -192,6 +194,8 @@ export interface AdminBridge {
   setAnchorsEnabled(enabled: boolean): Promise<Result<LeagueSettings>>;
   /** リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (1〜720)。省略は、消すまで */
   setNotice(text: string, hours?: number): Promise<Result<LeagueSettings>>;
+  /** 「保護者・先生の方へ」に出す、運営者の名前と連絡先 (まるごと置き換える。全部空なら消す) */
+  setContact(contact: LeagueContact): Promise<Result<LeagueSettings>>;
   /** ランキングを、ログインなしで見せる時間 (1〜720 時間)。0 で、すぐにやめる */
   setPublicRanking(hours: number): Promise<Result<LeagueSettings>>;
   /** 一般参加を受け付ける時間 (1〜720 時間)。0 で、すぐに閉じる */
@@ -291,6 +295,7 @@ export const METHODS = [
   'saveLeagueSettings',
   'setPaused',
   'setNotice',
+  'setContact',
   'setAnchorsEnabled',
   'setPublicRanking',
   'setJoinOpen',

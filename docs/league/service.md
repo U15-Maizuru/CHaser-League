@@ -104,7 +104,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 
 | | 内容 |
 |---|---|
-| `GET /api/league/info` | ログイン不要。ランキングを公開しているか (`publicRanking`)・一般参加を受け付けているか (`joinOpen`)・お知らせ (`notice`)・にぎわい (`activity`: 参加者の数と今日の試合の数。参加者が 5 人より少ないうちは null)。画面は 1 分ごとに読み直す |
+| `GET /api/league/info` | ログイン不要。ランキングを公開しているか (`publicRanking`)・一般参加を受け付けているか (`joinOpen`)・お知らせ (`notice`)・にぎわい (`activity`: 参加者の数と今日の試合の数。参加者が 5 人より少ないうちは null)・運営者の名前と連絡先 (`contact`: `{operator?, email?, formUrl?}`。決めていなければ null)。画面は 1 分ごとに読み直す |
 | `POST /api/league/join` `{website?}` | ログイン不要。一般参加: 仮ID の項目を作って、そのままログインする。参加コード (`code`) を 1 回だけ返す。受け付けていなければ 403、今日の上限なら 503。IP ごとに 1 時間 30 回まで (教室は同じ IP に見えるので、ゆるい連打止めだけ)。`website` は人には見えない罠の項目 (埋まっていれば、参加した振りをして何も作らない) |
 | `POST /api/league/login` `{code}` | 招待コードでログイン。IP ごとに 15 分 10 回まで |
 | `POST /api/league/logout` | |
@@ -147,6 +147,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `GET /api/admin/settings` / `POST /api/admin/settings` `{activeWithinDays?, paused?, anchorsEnabled?, publicRankingHours?, joinHours?}` | 対戦から外すまでの日数 (環境変数より優先)・試合の一時停止 (実行プログラムに新しい試合を渡さない)・組み込みの AI を使うか (環境変数より優先。設定の `anchors` に定義と成績)・ランキングの公開と一般参加の受付 (時間を決めて始める。1〜720 時間。0 ですぐにやめる。時間が来ると自動で戻る)。どれかが正しくなければ、何も変えない。`settings.json` に残る |
 | `GET /api/admin/ranking` `?group=ID&posting=1` | 順位表 (全員とニックネーム。行に、本人が選んだ順位表にのせる範囲 `visibility`)。大会の結果の書き出し・印刷に使う。`posting=1` は**掲示用**: 参加者が見るのと同じ (のせていない人を除いて順位を付け直し、名前も、その表を見る参加者に見せるもの)。`group` を付けると、そのグループの中の順位 (見せない設定のグループ・一般参加のグループも見られる。ないグループは 404) |
 | `POST /api/admin/notice` `{text, hours?}` | リーグの画面の上に出すお知らせ (200 文字まで。空で消す。`hours` を省くと、消すまで出す) |
+| `POST /api/admin/contact` `{operator?, email?, formUrl?}` | 「保護者・先生の方へ」に出す、運営者の名前 (60 文字まで)・メールアドレス・問い合わせフォームの URL (https だけ)。まるごと置き換え、空の項目は落とし、全部空なら消す。形が正しくなければ、何も変えない |
 | `POST /api/admin/participants/:userId/excluded` `{excluded, note?, message?}` | 対戦とランキングから外す・戻す。外している間は、提出し直しもできない (`profiles.json` に残る)。`note`: 運営の人だけのメモ・`message`: 本人に見せる文 (ないときは「運営の人が、対戦をお休みにしています」。どちらも 200 文字まで。戻すと消える) |
 | `GET /api/admin/status` | 状況 (確かめ待ちの人数 `reviewCount`・名前の申請の件数・発行数・一般参加の受付 `joinOpen`・実行プログラムの最後の問い合わせ・今日の負荷・言語・データの使用量)。管理アプリのホームと定期確認に使う。データが空か (`empty`。ディスクが消えたサーバーを見分けて、自動で戻すため)・保守プログラムの最後の報告 (`agent`)・時間を決めて始めた公開と受付の期限 (`expires`。期限の 1 日前の通知に使う) |
 | `GET /api/admin/issued` | 発行済みのコードの一覧 (新しい順。状態: 有効・失効・期限切れ。プログラムが残っているか `hasProgram`。仮IDのままか `provisional`・仮IDの期限 `provisionalExpiresAt` (`expiresAt` はコードの期限)。コードそのものは含まない) |
@@ -195,7 +196,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 ### 保存するもの (`LEAGUE_DATA_DIR`)
 `league.json` (League の状態)、`submissions/` (提出)、`pairs/` (棋譜、14日で消す)、
 `invite-ledger.json` (発行したコードの台帳。ニックネームとグループは入るが、コードは持たない)、
-`flags.json` (プログラムに付けた印。1 人 30 件まで)、`applications/` (前の公開申請の記録。もう使わない。前のバックアップと形をそろえるため、フォルダだけ残す)、`profiles.json` (参加者ごとの設定: 呼び名・順位表と名前を見せる範囲・管理者の非表示と除外 (メモと本人に見せる文)。前の形の `showNickname: true` は、どちらの範囲も「だれでも」と読む)、`settings.json` (管理アプリで切り替えた、公開と受付の期限・一時停止・お知らせ・対戦から外すまでの日数)。
+`flags.json` (プログラムに付けた印。1 人 30 件まで)、`applications/` (前の公開申請の記録。もう使わない。前のバックアップと形をそろえるため、フォルダだけ残す)、`profiles.json` (参加者ごとの設定: 呼び名・順位表と名前を見せる範囲・管理者の非表示と除外 (メモと本人に見せる文)。前の形の `showNickname: true` は、どちらの範囲も「だれでも」と読む)、`settings.json` (管理アプリで切り替えた、公開と受付の期限・一時停止・お知らせ・連絡先・対戦から外すまでの日数)。
 台帳の、一般参加で入った人には `selfJoined`、確かめ待ちの人には `review` (`since`・`cause`) が付く。
 
 **Render の無料枠では、これらはスピンダウンや再デプロイのたびに消える** (無料の Web サービスには永続ディスクがない)。

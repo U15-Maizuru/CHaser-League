@@ -315,6 +315,16 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return await client().setNotice(str(text, 'お知らせ'), hours);
       }),
 
+    setContact: (contact) =>
+      wrap(async () => {
+        const c = (contact ?? {}) as Record<string, unknown>;
+        return await client().setContact({
+          operator: optStr(c.operator, '運営者の名前') ?? '',
+          email: optStr(c.email, 'メールアドレス') ?? '',
+          formUrl: optStr(c.formUrl, 'フォームの URL') ?? '',
+        });
+      }),
+
     setAnchorsEnabled: (enabled) =>
       wrap(async () => {
         if (typeof enabled !== 'boolean') throw new Error('組み込みの AI を使うかどうかの指定が正しくありません');
