@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router';
+import { Link, Route, Routes, useLocation } from 'react-router';
 import { ApiError, api, type Activity, type Contact, type Me } from './api';
 import { t } from './i18n';
 import { About } from './routes/About';
@@ -36,6 +36,17 @@ function pageTitle(pathname: string, loggedIn: boolean): string {
   if (pathname.startsWith('/guide')) return `${base} - あそびかた`;
   if (pathname.startsWith('/about')) return `${base} - 保護者・先生の方へ`;
   return loggedIn ? `${base} - マイページ` : `${base} - ログイン`;
+}
+
+/**
+ * メニューのどれを選ばれた状態にするか。
+ * 対戦の記録 (/pairs/…) はマイページから開くので 🏆、保護者・先生の方へ (/about) はあそびかたから開くので 📖。
+ * ほかは 🏆 (ログインしていなければ、どのパスでも入口が出る。ログイン中の知らないパスは、マイページが出る)
+ */
+function menuSection(pathname: string, rankingVisible: boolean): 'home' | 'ranking' | 'guide' {
+  if (pathname.startsWith('/ranking')) return rankingVisible ? 'ranking' : 'home';
+  if (pathname.startsWith('/guide') || pathname.startsWith('/about')) return 'guide';
+  return 'home';
 }
 
 export function App() {
@@ -108,6 +119,8 @@ export function App() {
     }
   };
   const toggleLabel = collapsed ? t('メニューを開く') : t('メニューをたたむ');
+  // ランキングを見られないとき (ログインしていなくて、公開もしていない) は、/ranking でも入口が出るので 🏆
+  const section = menuSection(pathname, Boolean(me) || publicRanking);
 
   return (
     <div className={collapsed ? 'shell shell--nav-collapsed' : 'shell'}>
@@ -120,26 +133,27 @@ export function App() {
             {n.label}
           </a>
         ))}
-        <NavLink to="/" end className="nav__link">
+        {/* 🏆 は、Blockly CHaser のメニューの「リーグ」から来た先。ログインしていなければ入口なので「リーグ」、ログイン中は「マイページ」 */}
+        <Link to="/" className="nav__link" aria-current={section === 'home' ? 'page' : undefined}>
           <span className="nav__icon" aria-hidden="true">
             🏆
           </span>
-          {t('マイページ')}
-        </NavLink>
+          {me ? t('マイページ') : t('リーグ')}
+        </Link>
         {me || publicRanking ? (
-          <NavLink to="/ranking" className="nav__link">
+          <Link to="/ranking" className="nav__link" aria-current={section === 'ranking' ? 'page' : undefined}>
             <span className="nav__icon" aria-hidden="true">
               📊
             </span>
             {t('ランキング')}
-          </NavLink>
+          </Link>
         ) : null}
-        <NavLink to="/guide" className="nav__link">
+        <Link to="/guide" className="nav__link" aria-current={section === 'guide' ? 'page' : undefined}>
           <span className="nav__icon" aria-hidden="true">
             📖
           </span>
           {t('あそびかた')}
-        </NavLink>
+        </Link>
         <a href="/settings" className="nav__link">
           <span className="nav__icon" aria-hidden="true">
             ⚙️
