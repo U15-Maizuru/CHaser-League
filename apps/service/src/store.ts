@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BotLanguage } from '@league/driver';
-import { loadLedger, saveLedger, type FlagView, type Ledger, type NicknameScope, type RankingScope, type WatchSettings } from '@league/invite';
+import { loadLedger, saveLedger, type FlagView, type LeagueContact, type Ledger, type NicknameScope, type RankingScope, type WatchSettings } from '@league/invite';
 import type { LeagueSnapshot } from '@league/league';
 import type { MatchRecord, MatchResult } from '@league/referee';
 
@@ -87,6 +87,8 @@ export interface StoredSettings {
   paused?: true;
   /** リーグの画面の上に出すお知らせ */
   notice?: Notice;
+  /** 「保護者・先生の方へ」に出す、運営者の名前と連絡先 (リポジトリには書かず、管理アプリで決める) */
+  contact?: LeagueContact;
   /** 対戦から外すまでの日数 (環境変数 LEAGUE_ACTIVE_DAYS の代わりに使う) */
   activeWithinDays?: number;
   /** 組み込みの AI を使うか (環境変数 LEAGUE_ANCHORS の代わりに使う) */

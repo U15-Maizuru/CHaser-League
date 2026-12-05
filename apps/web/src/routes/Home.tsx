@@ -7,6 +7,7 @@ const TILES = [
   { to: '/create', icon: '🧩', title: t("作る"), desc: t("ブロックやPythonで自分のプログラムを作ろう") },
   { to: '/battle', icon: '⚔️', title: t("戦う"), desc: t("CPUや友だちと対戦・観戦しよう") },
   { to: '/maps', icon: '🗺️', title: t('マップ'), desc: t("自分だけのマップを作ろう") },
+  { to: '/rules', icon: '📖', title: t('ルール'), desc: t('CHaser のルールを確かめよう') },
 ] as const;
 
 export function Home() {

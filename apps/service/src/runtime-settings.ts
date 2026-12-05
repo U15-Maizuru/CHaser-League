@@ -2,7 +2,7 @@
 // HTTP にも、リーグ (League) にも依存しない。
 
 import { UserError } from './errors.js';
-import type { WatchSettings } from '@league/invite';
+import type { LeagueContact, WatchSettings } from '@league/invite';
 import type { FileStore, Notice, StoredSettings } from './store.js';
 
 /** 時間を決めて有効にできる最長の時間 (30 日)。つけっぱなしを防ぐため、期限つきでしか有効にできない (期限の 1 日前に、管理アプリが知らせる) */
@@ -75,6 +75,49 @@ export const WATCH_KEEP_MAX = 200;
 /** お知らせの文字数の上限 */
 export const NOTICE_MAX = 200;
 
+/** 連絡先の、項目ごとの文字数の上限 */
+export const CONTACT_MAX = { operator: 60, email: 254, formUrl: 500 } as const;
+
+/** 制御文字を除いて、前後の空白を落とす (1 行の項目) */
+const oneLine = (v: string): string => v.replace(/[\x00-\x1F\x7F]/g, '').trim();
+
+/**
+ * 運営者の名前と連絡先を確かめて、空の項目を落とした形にする。全部空なら null。正しくなければ UserError。
+ * 画面には文字として出す。メールは mailto:、フォームは https の URL だけをリンクにする
+ */
+export function cleanContact(input: unknown): LeagueContact | null {
+  const v = (input ?? {}) as Partial<Record<keyof LeagueContact, unknown>>;
+  const field = (key: keyof LeagueContact, what: string): string | undefined => {
+    const raw = v[key];
+    if (raw === undefined || raw === null) return undefined;
+    if (typeof raw !== 'string') throw new UserError(`${what}が正しくありません`);
+    const clean = oneLine(raw);
+    if ([...clean].length > CONTACT_MAX[key]) throw new UserError(`${what}は ${CONTACT_MAX[key]} 文字までにしてください`);
+    return clean === '' ? undefined : clean;
+  };
+  const operator = field('operator', '運営者の名前');
+  const email = field('email', 'メールアドレス');
+  const formUrl = field('formUrl', 'フォームの URL');
+  if (email !== undefined && !/^[^\s@<>"()\[\],;:]+@[^\s@<>"()\[\],;:]+\.[^\s@<>"()\[\],;:]+$/.test(email)) {
+    throw new UserError('メールアドレスの形が正しくありません');
+  }
+  if (formUrl !== undefined) {
+    let url: URL;
+    try {
+      url = new URL(formUrl);
+    } catch {
+      throw new UserError('フォームの URL の形が正しくありません');
+    }
+    if (url.protocol !== 'https:') throw new UserError('フォームの URL は、https:// で始まるものにしてください');
+  }
+  const contact: LeagueContact = {
+    ...(operator !== undefined ? { operator } : {}),
+    ...(email !== undefined ? { email } : {}),
+    ...(formUrl !== undefined ? { formUrl } : {}),
+  };
+  return Object.keys(contact).length === 0 ? null : contact;
+}
+
 /**
  * 試合の一時停止と、リーグの画面の上に出すお知らせと、保守プログラムの設定。settings.json に保存し、再起動しても残す。
  * (対戦から外すまでの日数は、リーグを変えるので LeagueService が扱う)
@@ -123,6 +166,22 @@ export class Operations {
     this.store.saveSettings({ ...this.store.loadSettings(), watch });
     console.log(`[league] 管理アプリで、保守プログラムの設定を変えました (バックアップ ${watch.backupHours} 時間ごと・${watch.backupKeep} 個・自動で戻す: ${watch.autoRestore ? 'する' : 'しない'})`);
     return watch;
+  }
+
+  /** 「保護者・先生の方へ」に出す、運営者の名前と連絡先。決めていなければ null */
+  contact(): LeagueContact | null {
+    return this.store.loadSettings().contact ?? null;
+  }
+
+  /** 運営者の名前と連絡先を、まるごと置き換える (全部空なら消す)。値が正しくなければ UserError (何も変えない) */
+  setContact(input: unknown): LeagueContact | null {
+    const contact = cleanContact(input);
+    const saved: StoredSettings = { ...this.store.loadSettings() };
+    if (contact === null) delete saved.contact;
+    else saved.contact = contact;
+    this.store.saveSettings(saved);
+    console.log(contact === null ? '[league] 管理アプリで、連絡先を消しました' : '[league] 管理アプリで、連絡先を変えました');
+    return contact;
   }
 
   /** いま出すお知らせ (期限が過ぎていれば null) */

@@ -17,6 +17,7 @@ import { connectGameSocket } from '../lib/socket';
 import { PYTHON_CODE_KEY } from '../lib/pythonCode';
 import { getPythonHost, pythonSources, setPythonConsole, warmUpPython } from '../python/host';
 import { PythonEditor } from '../python/PythonEditor';
+import { RulesDialog } from '../components/RulesDialog';
 import './Create.css';
 import './CreatePython.css';
 import { t, tf } from '../i18n';
@@ -90,6 +91,7 @@ export function CreatePython() {
   const [token, setToken] = useState('');
   const [playerName, setPlayerName] = useState('player');
   const [board, setBoard] = useState<BoardUpdate | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [names, setNames] = useState({ cool: 'COOL', hot: 'HOT' });
   const [result, setResult] = useState<GameResultEvent | null>(null);
   const [output, setOutput] = useState('');
@@ -270,9 +272,14 @@ export function CreatePython() {
             >
               {t("ひな形に戻す")}
             </button>
+            {/* ページを移ると書きかけの画面が閉じるので、ルールはダイアログで重ねて出す */}
+            <button className="btn" onClick={() => setRulesOpen(true)}>
+              📖 {t('ルール')}
+            </button>
           </div>
         </div>
       </header>
+      {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
 
       {notice && (
         <div className="notice" role="alert">

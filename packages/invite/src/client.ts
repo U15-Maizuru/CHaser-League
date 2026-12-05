@@ -16,6 +16,7 @@ import type {
   IssuedEntry,
   IssuedView,
   IssueResult,
+  LeagueContact,
   LeagueSettings,
   LeagueSettingsInput,
   NameRequestBulkResult,
@@ -299,6 +300,12 @@ export class AdminClient {
   /** リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (1〜720)。省略は、消すまで */
   async setNotice(text: string, hours?: number): Promise<LeagueSettings> {
     const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('POST', '/notice', { text, ...(hours !== undefined ? { hours } : {}) });
+    return rest;
+  }
+
+  /** 「保護者・先生の方へ」に出す、運営者の名前と連絡先 (まるごと置き換える。全部空なら消す) */
+  async setContact(contact: LeagueContact): Promise<LeagueSettings> {
+    const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('POST', '/contact', contact);
     return rest;
   }
 

@@ -1,4 +1,4 @@
-// 運営の操作の統合テスト: 試合の一時停止・お知らせ・対戦から外すまでの日数
+// 運営の操作の統合テスト: 試合の一時停止・お知らせ・連絡先・対戦から外すまでの日数
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { startService, type RunningService } from './app.js';
@@ -65,6 +65,43 @@ describe('運営の操作', () => {
     expect((await admin().req('POST', '/api/admin/notice', { text: 'あ'.repeat(201) })).status).toBe(400);
     expect((await admin().req('POST', '/api/admin/notice', { text: 'x', hours: 0 })).status).toBe(400);
     expect((await admin().req('POST', '/api/admin/notice', { text: 5 })).status).toBe(400);
+  });
+
+  it('連絡先: ログインなしの info と、管理の設定に出る。空の項目は落とし、全部空で消す。再起動しても残る。形の違うものは断る', async () => {
+    const config = await start();
+    const info = async () => (await new Client(url()).req('GET', '/api/league/info')).json.contact;
+    const set = (body: unknown) => admin().req('POST', '/api/admin/contact', body);
+    expect(await info()).toBeNull();
+
+    const r = await set({ operator: '  まいづる教室\u0007 ', email: 'league@example.org', formUrl: '' });
+    expect(r.status).toBe(200);
+    expect(r.json.contact).toEqual({ operator: 'まいづる教室', email: 'league@example.org' });
+    expect(await info()).toEqual({ operator: 'まいづる教室', email: 'league@example.org' });
+
+    // まるごと置き換える (送らなかった項目は消える)
+    await set({ formUrl: 'https://forms.example.org/contact' });
+    expect((await admin().req('GET', '/api/admin/settings')).json.contact).toEqual({ formUrl: 'https://forms.example.org/contact' });
+    await s!.close();
+    s = await startService(config, { now });
+    expect(await info()).toEqual({ formUrl: 'https://forms.example.org/contact' });
+
+    // 正しくなければ、何も変えない
+    for (const bad of [
+      { email: 'メール' },
+      { email: 'a@b' },
+      { formUrl: 'http://forms.example.org/' },
+      { formUrl: 'javascript:alert(1)' },
+      { formUrl: 'ふぉーむ' },
+      { operator: 'あ'.repeat(61) },
+      { operator: 5 },
+    ]) {
+      expect((await set(bad)).status).toBe(400);
+    }
+    expect(await info()).toEqual({ formUrl: 'https://forms.example.org/contact' });
+
+    await set({ operator: ' ', email: '', formUrl: '' });
+    expect(await info()).toBeNull();
+    expect((await admin().req('GET', '/api/admin/settings')).json.contact).toBeNull();
   });
 
   it('対戦から外すまでの日数を変えられる。再起動しても残る。どれかが正しくなければ、何も変えない', async () => {

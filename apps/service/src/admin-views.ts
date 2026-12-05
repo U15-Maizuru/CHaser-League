@@ -52,6 +52,7 @@ export function buildLeagueSettings(service: LeagueService, join: JoinService): 
     defaultActiveWithinDays: service.defaultActiveWithinDays,
     paused: service.operations.isPaused(),
     notice: service.operations.noticeNow(),
+    contact: service.operations.contact(),
     anchors: service.anchorsState(),
     publicRanking: service.publicRanking.state(),
     join: join.openState(),

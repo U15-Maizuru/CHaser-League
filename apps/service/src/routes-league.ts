@@ -63,9 +63,17 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     message: { ok: false, error: '参加の回数が多すぎます。しばらく待ってから、もう一度ためしてください' },
   });
 
-  // ログインしていなくても使える: 画面が、「参加する」・公開ランキングの入口・お知らせ・にぎわい (人数と試合の数) を出すため
+  // ログインしていなくても使える: 画面が、「参加する」・公開ランキングの入口・お知らせ・にぎわい (人数と試合の数)・
+  // 「保護者・先生の方へ」の連絡先 (contact。決めていなければ null) を出すため
   router.get('/info', (_req, res) => {
-    res.json({ ok: true, publicRanking: service.publicRanking.active, joinOpen: join.open, notice: service.operations.noticeNow()?.text ?? null, activity: service.activity() });
+    res.json({
+      ok: true,
+      publicRanking: service.publicRanking.active,
+      joinOpen: join.open,
+      notice: service.operations.noticeNow()?.text ?? null,
+      activity: service.activity(),
+      contact: service.operations.contact(),
+    });
   });
 
   /** ログインのクッキーを渡す。覚えておく長さは、この人の設定 → グループの設定 → サーバーの既定。共用のパソコン用の「ブラウザを閉じるまで」は、Cookie に期限を付けない */

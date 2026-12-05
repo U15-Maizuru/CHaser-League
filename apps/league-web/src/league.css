@@ -440,3 +440,95 @@
   margin-left: var(--sp-2);
   font-weight: 600;
 }
+
+/* あそびかた・保護者・先生の方へ (読み物のページ) */
+.league-guide p,
+.league-guide ul,
+.league-guide ol {
+  margin: 0;
+  line-height: 1.8;
+}
+
+.league-guide ul,
+.league-guide ol {
+  padding-left: 1.5em;
+}
+
+.league-guide li + li {
+  margin-top: var(--sp-1);
+}
+
+/* ルールのページへのリンク (幅いっぱいに広げない) */
+.league-guide__rules {
+  align-self: flex-start;
+}
+
+/* よくある質問: 質問を押すと、答えが開く */
+.league-faq {
+  display: flex;
+  flex-direction: column;
+}
+
+.league-faq__item {
+  border-bottom: 1px solid var(--c-border);
+}
+
+.league-faq__item > summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-weight: 600;
+  list-style: none;
+}
+
+.league-faq__item > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* flex にするとブラウザの三角が消えるので、開け閉めの印を自分で出す */
+.league-faq__item > summary::before {
+  content: '▸';
+  color: var(--c-text-sub);
+  transition: transform 0.15s;
+}
+
+.league-faq__item[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.league-faq__item > p {
+  padding: 0 0 var(--sp-3) 1em;
+}
+
+/* 運営者の名前と連絡先 */
+.league-contact {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+}
+
+.league-contact dt {
+  color: var(--c-text-sub);
+}
+
+.league-contact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 入口の、あそびかたと保護者向けのリンク */
+.league-guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+}
+
+.league-guide-links a {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+}

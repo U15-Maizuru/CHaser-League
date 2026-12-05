@@ -203,6 +203,17 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
+  // 「保護者・先生の方へ」に出す、運営者の名前と連絡先 (まるごと置き換える。全部空なら消す)
+  router.post(
+    '/contact',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { operator?: unknown; email?: unknown; formUrl?: unknown };
+      service.operations.setContact({ operator: body.operator, email: body.email, formUrl: body.formUrl });
+      res.json({ ok: true, ...leagueSettings() });
+    }),
+  );
+
   // グループの一覧 (公開申請のグループが先頭。発行した数・有効な数つき)
   router.get('/groups', (_req, res) => {
     res.json({ ok: true, groups: codes.groups() });

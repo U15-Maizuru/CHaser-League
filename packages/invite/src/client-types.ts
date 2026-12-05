@@ -285,6 +285,19 @@ export interface AgentView {
   restoreRequest: { name: string; requestedAt: number } | null;
 }
 
+/**
+ * 「保護者・先生の方へ」のページに出す、運営者の名前と連絡先。どれも省ける (空のものは持たない)。
+ * リポジトリには書かず、管理アプリで決めて、サーバーの settings.json に置く
+ */
+export interface LeagueContact {
+  /** 運営者の名前 (団体名など) */
+  operator?: string;
+  /** 連絡先のメールアドレス */
+  email?: string;
+  /** 問い合わせフォームの URL (https だけ) */
+  formUrl?: string;
+}
+
 /** 管理者が決められる、リーグの設定 */
 export interface LeagueSettings {
   /** ログインも提出もない人を、対戦から外すまでの日数 */
@@ -295,6 +308,8 @@ export interface LeagueSettings {
   paused: boolean;
   /** リーグの画面の上に出しているお知らせ。出していなければ null (until: 期限 ms、null は消すまで) */
   notice: { text: string; until: number | null } | null;
+  /** 「保護者・先生の方へ」に出す、運営者の名前と連絡先。決めていなければ null */
+  contact: LeagueContact | null;
   /** 組み込みの AI (基準 Bot)。使うか・定義・成績 */
   anchors: AnchorsState;
   /** ランキングを、ログインなしで見せるか */

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router';
-import { ApiError, api, type Activity, type Me } from './api';
+import { Link, Route, Routes, useLocation } from 'react-router';
+import { ApiError, api, type Activity, type Contact, type Me } from './api';
 import { t } from './i18n';
+import { About } from './routes/About';
+import { Guide } from './routes/Guide';
 import { Login } from './routes/Login';
 import { LogoutContext } from './routes/LogoutButton';
 import { MyPage } from './routes/MyPage';
@@ -31,7 +33,20 @@ function pageTitle(pathname: string, loggedIn: boolean): string {
   const base = 'CHaser リーグ';
   if (pathname.startsWith('/ranking')) return `${base} - ランキング`;
   if (pathname.startsWith('/pairs/')) return `${base} - ペア`;
+  if (pathname.startsWith('/guide')) return `${base} - あそびかた`;
+  if (pathname.startsWith('/about')) return `${base} - 保護者・先生の方へ`;
   return loggedIn ? `${base} - マイページ` : `${base} - ログイン`;
+}
+
+/**
+ * メニューのどれを選ばれた状態にするか。
+ * 対戦の記録 (/pairs/…) はマイページから開くので 🏆、保護者・先生の方へ (/about) はあそびかたから開くので 📖。
+ * ほかは 🏆 (ログインしていなければ、どのパスでも入口が出る。ログイン中の知らないパスは、マイページが出る)
+ */
+function menuSection(pathname: string, rankingVisible: boolean): 'home' | 'ranking' | 'guide' {
+  if (pathname.startsWith('/ranking')) return rankingVisible ? 'ranking' : 'home';
+  if (pathname.startsWith('/guide') || pathname.startsWith('/about')) return 'guide';
+  return 'home';
 }
 
 export function App() {
@@ -47,6 +62,8 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   // 入口の画面に見せる、にぎわい (参加者の数・今日の試合の数)
   const [activity, setActivity] = useState<Activity | null>(null);
+  // 「保護者・先生の方へ」に出す、運営者の名前と連絡先 (管理アプリで決める)
+  const [contact, setContact] = useState<Contact | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -70,6 +87,7 @@ export function App() {
           setPublicRanking(r.publicRanking);
           setNotice(r.notice);
           setActivity(r.activity ?? null);
+          setContact(r.contact ?? null);
         })
         .catch(() => undefined); // わからなければ、「参加する」などを出さない
     };
@@ -101,6 +119,8 @@ export function App() {
     }
   };
   const toggleLabel = collapsed ? t('メニューを開く') : t('メニューをたたむ');
+  // ランキングを見られないとき (ログインしていなくて、公開もしていない) は、/ranking でも入口が出るので 🏆
+  const section = menuSection(pathname, Boolean(me) || publicRanking);
 
   return (
     <div className={collapsed ? 'shell shell--nav-collapsed' : 'shell'}>
@@ -113,20 +133,27 @@ export function App() {
             {n.label}
           </a>
         ))}
-        <NavLink to="/" end className="nav__link">
+        {/* 🏆 は、Blockly CHaser のメニューの「リーグ」から来た先。ログインしていなければ入口なので「リーグ」、ログイン中は「マイページ」 */}
+        <Link to="/" className="nav__link" aria-current={section === 'home' ? 'page' : undefined}>
           <span className="nav__icon" aria-hidden="true">
             🏆
           </span>
-          {t('マイページ')}
-        </NavLink>
+          {me ? t('マイページ') : t('リーグ')}
+        </Link>
         {me || publicRanking ? (
-          <NavLink to="/ranking" className="nav__link">
+          <Link to="/ranking" className="nav__link" aria-current={section === 'ranking' ? 'page' : undefined}>
             <span className="nav__icon" aria-hidden="true">
               📊
             </span>
             {t('ランキング')}
-          </NavLink>
+          </Link>
         ) : null}
+        <Link to="/guide" className="nav__link" aria-current={section === 'guide' ? 'page' : undefined}>
+          <span className="nav__icon" aria-hidden="true">
+            📖
+          </span>
+          {t('あそびかた')}
+        </Link>
         <a href="/settings" className="nav__link">
           <span className="nav__icon" aria-hidden="true">
             ⚙️
@@ -155,6 +182,8 @@ export function App() {
           ) : me === undefined ? null : me === null ? (
             <Routes>
               {publicRanking ? <Route path="/ranking" element={<RankingPage me={null} />} /> : null}
+              <Route path="/guide" element={<Guide />} />
+              <Route path="/about" element={<About contact={contact} />} />
               <Route path="*" element={<Login onLogin={reload} joinOpen={joinOpen} publicRanking={publicRanking} activity={activity} />} />
             </Routes>
           ) : (
@@ -162,6 +191,8 @@ export function App() {
               <Route path="/" element={<MyPage me={me} onChange={reload} />} />
               <Route path="/ranking" element={<RankingPage me={me} />} />
               <Route path="/pairs/:id" element={<PairView me={me} />} />
+              <Route path="/guide" element={<Guide />} />
+              <Route path="/about" element={<About contact={contact} />} />
               <Route path="*" element={<MyPage me={me} onChange={reload} />} />
             </Routes>
           )}

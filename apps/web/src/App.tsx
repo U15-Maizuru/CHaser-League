@@ -10,6 +10,7 @@ import { Host } from './routes/battle/Host';
 import { Lobby } from './routes/battle/Lobby';
 import { Watch } from './routes/battle/Watch';
 import { SettingsPage } from './routes/Settings';
+import { Rules } from './routes/Rules';
 import { Placeholder } from './routes/Placeholder';
 import { t } from './i18n';
 import { LEAGUE_URL } from './lib/league';
@@ -45,6 +46,7 @@ const PAGE_TITLES: [prefix: string, title: string][] = [
   ['/battle/watch', '戦う (観戦)'],
   ['/battle', '戦う'],
   ['/maps', 'マップ'],
+  ['/rules', 'ルール'],
   ['/settings', '設定'],
 ];
 
@@ -130,6 +132,7 @@ export function App() {
           <Route path="/battle/watch" element={<Watch />} />
           <Route path="/maps" element={<MapEditor />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/rules" element={<Rules />} />
           <Route path="*" element={<Placeholder title={t("ページが見つかりません")} />} />
         </Routes>
       </main>
