@@ -27,8 +27,8 @@ export const MAX_SERIAL = 0xffffff;
  */
 export const PUBLIC_APPLY_GROUP = 0;
 export const PUBLIC_APPLY_GROUP_NAME = '一般参加';
-/** 前の名前 (公開申請で入った人のグループ)。台帳を読むときに、いまの名前に直す */
-export const LEGACY_PUBLIC_APPLY_GROUP_NAME = '公開申請';
+/** 前の名前 (公開申請 → すぐ参加 → いまの名前)。台帳を読むときに、いまの名前に直す */
+export const LEGACY_PUBLIC_APPLY_GROUP_NAMES: readonly string[] = ['公開申請', 'すぐ参加'];
 
 export type VerifyFailure = 'format' | 'signature' | 'expired' | 'revoked' | 'not-issued';
 

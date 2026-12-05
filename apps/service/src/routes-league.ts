@@ -156,7 +156,7 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
   router.get('/me', auth, (_req, res) => {
     const s = me(res);
     service.touchUser(s.userId);
-    // グループの中の順位を見られる人 (公開申請のグループと、管理者が「見せない」にしたグループの人は、見られない)
+    // グループの中の順位を見られる人 (一般参加のグループと、管理者が「見せない」にしたグループの人は、見られない)
     const group = ledger.rankingGroupOf(s.serial);
     const ranks = service.ranksOf(s.userId, group ?? undefined);
     res.json({

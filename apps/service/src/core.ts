@@ -64,7 +64,7 @@ export interface ServiceRanking {
  * 順位表と名前を見る人。見る人によって、順位表にのる人と、ニックネームか呼び名かが変わる (visibility.ts):
  *   admin        管理者 (全員・ニックネーム)
  *   public       ログインしていない人 (公開の順位表)
- *   participant  ログインした参加者。circle は、ニックネームを見せ合うグループ (公開申請のグループの人は、なし)。
+ *   participant  ログインした参加者。circle は、ニックネームを見せ合うグループ (一般参加のグループの人は、なし)。
  *                userId のないものは、管理アプリの掲示用 (その範囲の、だれでもない参加者が見るのと同じ)
  */
 export type Viewer = { kind: 'admin' } | { kind: 'public' } | { kind: 'participant'; userId?: string; circle?: number };
@@ -73,9 +73,9 @@ export type Viewer = { kind: 'admin' } | { kind: 'public' } | { kind: 'participa
 export interface PeopleDirectory {
   /** 仮のニックネーム (仮ID) のままの人か */
   isProvisional(userId: string): boolean;
-  /** グループの ID (グループの中の順位に使う。公開申請のグループも含む) */
+  /** グループの ID (グループの中の順位に使う。一般参加のグループも含む) */
   groupOf(userId: string): number | undefined;
-  /** ニックネームを見せ合うグループの ID (公開申請のグループの人は undefined) */
+  /** ニックネームを見せ合うグループの ID (一般参加のグループの人は undefined) */
   circleOf(userId: string): number | undefined;
   /** その人のグループの、順位表と名前を見せる範囲の決まり */
   visibilityOf(userId: string): GroupVisibility | undefined;
@@ -109,7 +109,7 @@ export interface ProfileView {
   nickname: NicknameScope;
   rankingChoices: RankingScope[];
   nicknameChoices: NicknameScope[];
-  /** ニックネームを見せ合うグループに入っている (公開申請のグループの人は false) */
+  /** ニックネームを見せ合うグループに入っている (一般参加のグループの人は false) */
   inGroup: boolean;
 }
 

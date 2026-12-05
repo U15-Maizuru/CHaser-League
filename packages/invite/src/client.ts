@@ -225,7 +225,7 @@ export class AdminClient {
     return { approved: r.approved, skipped: r.skipped };
   }
 
-  /** グループの一覧 (ID の順。公開申請のグループが先頭) */
+  /** グループの一覧 (ID の順。一般参加のグループが先頭) */
   async groups(): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('GET', '/groups')).groups;
   }
@@ -237,7 +237,7 @@ export class AdminClient {
 
   /**
    * グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定)・参加者にグループの中の順位を見せるか を変える
-   * (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す
+   * (一般参加のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す
    */
   async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
@@ -263,7 +263,7 @@ export class AdminClient {
     return (await this.call<{ cut: number }>('POST', '/codes/cut-sessions', { serials })).cut;
   }
 
-  /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */
+  /** 選んだコードを、既存のグループへ移す (一般参加のグループへは、移せない)。移した数を返す */
   async moveCodes(serials: number[], group: number): Promise<number> {
     return (await this.call<{ moved: number }>('POST', '/codes/move', { serials, group })).moved;
   }
@@ -285,7 +285,7 @@ export class AdminClient {
     return (await this.call<{ entries: IssuedEntry[] }>('POST', '/codes/extend', options)).entries;
   }
 
-  /** リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・公開申請の受付) */
+  /** リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・一般参加の受付) */
   async leagueSettings(): Promise<LeagueSettings> {
     const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('GET', '/settings');
     return rest;

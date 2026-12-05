@@ -3,7 +3,7 @@
 //
 //   /api/league/*  画面から使う。ログイン (招待コード) のあとは、署名つきクッキーのセッション   routes-league.ts
 //   /api/runner/*  試合の実行プログラムから使う。合言葉 (Authorization: Bearer ...) が要る     routes-runner.ts
-//   /api/admin/*   管理者の CLI から使う (招待コードの発行・失効・一覧、公開申請の承認)。別の合言葉が要る  routes-admin.ts
+//   /api/admin/*   管理者の CLI から使う (招待コードの発行・失効・一覧、一般参加と確かめ待ち)。別の合言葉が要る  routes-admin.ts
 //   /api/mobile/*  スマホの管理画面から使う。PC の管理アプリで登録したスマホのクッキー (許可リストの操作だけ)  routes-mobile.ts
 //   /manage/*      スマホの管理画面 (apps/manage-web のビルド)
 //   そのほかは Blockly CHaser

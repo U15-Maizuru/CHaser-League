@@ -66,15 +66,15 @@ export interface GroupRecord {
   name: string;
   /** 作った時刻 (ms) */
   createdAt: number;
-  /** このグループの既定の有効日数 (一括発行と、期限の延長の既定)。null は、期限なし。公開申請のグループは、サーバーの設定を使う (ここは null) */
+  /** このグループの既定の有効日数 (一括発行と、期限の延長の既定)。null は、期限なし。一般参加のグループは、サーバーの設定を使う (ここは null) */
   validityDays: number | null;
   /** このグループのログインを残す長さ (一人ずつの設定がなければ、これ)。なければ、サーバーの既定 */
   loginKeep?: LoginKeep;
   /** この時刻 (ms) より前に作った、このグループの全員のログインは、使えない */
   sessionsSince?: number;
-  /** 参加者に、グループの中の順位を見せない (ないときは、見せる。公開申請のグループは、いつも見せない) */
+  /** 参加者に、グループの中の順位を見せない (ないときは、見せる。一般参加のグループは、いつも見せない) */
   hideRanking?: true;
-  /** 順位表と名前を見せる範囲の、最初の値と上限 (visibility.ts)。ないものは、決めていない。公開申請のグループには付けない */
+  /** 順位表と名前を見せる範囲の、最初の値と上限 (visibility.ts)。ないものは、決めていない。一般参加のグループには付けない */
   visibility?: GroupVisibility;
   /** このグループの人は、ニックネームを申し込めない (呼び名だけ)。一般参加のグループは、いつも申し込めないので、付けない */
   noNickname?: true;
@@ -92,7 +92,7 @@ export interface Ledger {
 /**
  * 新しい台帳。通し番号は、ランダムな位置から始める。台帳をなくして作り直したとき、
  * 以前に発行した通し番号 (= 別のユーザー) と、かぶらないようにするため。
- * 公開申請のグループ (PUBLIC_APPLY_GROUP) は、最初から入っている。
+ * 一般参加のグループ (PUBLIC_APPLY_GROUP) は、最初から入っている。
  */
 export function emptyLedger(): Ledger {
   return {
@@ -119,7 +119,7 @@ export function checkLedgerShape(value: unknown): string | null {
     ids.add(g.id);
   }
   if ([...ids].some((id) => id >= (l.nextGroupId as number))) return '台帳のグループの番号が正しくありません';
-  if (!ids.has(PUBLIC_APPLY_GROUP)) return '台帳に、公開申請のグループの記録がありません';
+  if (!ids.has(PUBLIC_APPLY_GROUP)) return '台帳に、一般参加のグループの記録がありません';
   if (l.entries.some((e) => !ids.has(e.group))) return '台帳に、グループの記録がない項目があります';
   if (l.entries.some((e) => e.provisionalExpiryDay !== undefined && !Number.isInteger(e.provisionalExpiryDay))) return '台帳の項目の、仮IDの期限が正しくありません';
   if (

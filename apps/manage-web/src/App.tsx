@@ -76,7 +76,7 @@ function Main({ me, tab, reloadMe, onSignedOut }: { me: Me; tab: Tab; reloadMe: 
   const go = (t: Tab): void => {
     location.hash = hashOf(t);
   };
-  // 確認待ち = 公開申請 + 本人が出した、ニックネームの申請
+  // 確認待ち = 確かめ待ち + 本人が出した、ニックネームの申請
   const pending = (status.data?.status.reviewCount ?? 0) + (status.data?.status.nameRequestCount ?? 0);
 
   return (

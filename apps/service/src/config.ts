@@ -15,7 +15,7 @@ export interface ServiceConfig {
   runnerToken: string | null;
   /** 管理 API (/api/admin) の合言葉。招待コードの一括発行・失効・一覧に使う。なければ管理 API を開かない */
   adminToken: string | null;
-  /** 新しいグループと公開申請のグループに発行するコードの、既定の有効日数 */
+  /** 新しいグループと一般参加のグループに発行するコードの、既定の有効日数 */
   codeDays: number;
   /**
    * 一般参加 (だれでも「参加する」で、その場で参加できる。運営の人が確かめるまでは、組み込みの AI とだけ対戦) を、いつも受け付けるか。

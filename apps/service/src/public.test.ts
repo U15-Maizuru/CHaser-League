@@ -1,4 +1,4 @@
-// 期限つきの切り替え (ランキングの公開・公開申請の受付) と、公開ランキングでの名前 (呼び名・本人の許可・管理者の非表示) の統合テスト
+// 期限つきの切り替え (ランキングの公開・一般参加の受付) と、公開ランキングでの名前 (呼び名・本人の許可・管理者の非表示) の統合テスト
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { isCodename } from './codename.js';

@@ -121,7 +121,7 @@ export function RankingPage({ initialGroup = null, onJumpHandled }: { initialGro
           <h2>グループ「{chosen.name}」の中の順位</h2>
           <p className="muted small">
             対戦は全体の中で組むので、レーティングは全体の順位表と同じです。このグループの人だけで並べて、順位を付け直しています。
-            {chosen.fixed ? ' 公開申請のグループの人には、グループの中の順位は見せていません。' : chosen.hideRanking ? ' このグループの人には、グループの中の順位を見せていません (「グループ」の設定)。' : ''}
+            {chosen.fixed ? ' 一般参加のグループの人には、グループの中の順位は見せていません。' : chosen.hideRanking ? ' このグループの人には、グループの中の順位を見せていません (「グループ」の設定)。' : ''}
           </p>
         </>
       ) : null}

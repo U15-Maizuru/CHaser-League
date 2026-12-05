@@ -57,7 +57,7 @@ let watcher: PendingWatcher;
 let runnerAlert: RunnerAlert;
 /** 保守プログラム (常設の PC) からの報告が途絶えたときの知らせ。実行プログラムと同じ決まり (一度も通信がなければ、知らせない) */
 let agentAlert: RunnerAlert;
-/** ランキングの公開・公開申請の受付が、期限の 1 日前になったことを、1 回だけ知らせる */
+/** ランキングの公開・一般参加の受付が、期限の 1 日前になったことを、1 回だけ知らせる */
 let expiryAlert: ExpiryAlert;
 
 // 二重に起動すると、同じ設定ファイルを取り合う。2つ目は、開いているウィンドウを前に出すだけにする
@@ -96,7 +96,7 @@ async function boot(): Promise<void> {
   expiryAlert = new ExpiryAlert({
     onSoon: (key, hours) => {
       if (store.poll.notify) {
-        const what = key === 'publicRanking' ? 'ランキングの公開' : '公開申請の受付';
+        const what = key === 'publicRanking' ? 'ランキングの公開' : '一般参加の受付';
         notify(`${what}が、あと約 ${hours} 時間で終わります。続けるなら、「サーバー」で期限を延ばしてください`, () => showWindow('home'));
       }
     },

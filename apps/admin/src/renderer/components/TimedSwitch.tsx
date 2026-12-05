@@ -9,7 +9,7 @@ export const HOURS_CHOICES: readonly number[] = [1, 3, 6, 12, 24, 72, 168, 720];
 export const hoursLabel = (h: number): string => (h >= 24 ? `${h / 24} 日` : `${h} 時間`);
 
 /**
- * 「時間を決めて、有効にする」スイッチ。ランキングの公開と、公開申請の受付で使う。
+ * 「時間を決めて、有効にする」スイッチ。ランキングの公開と、一般参加の受付で使う。
  * つけっぱなしを防ぐため、期限なしでは有効にできない。始めるときは、確認を出す (confirm が false を返したら、始めない)。
  */
 export function TimedSwitch(props: {

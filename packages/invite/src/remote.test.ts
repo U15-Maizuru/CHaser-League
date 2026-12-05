@@ -66,7 +66,7 @@ describe('remote', () => {
     expect(text).toContain('たろう,AAAAA-BBBBB,2026-12-20');
   });
 
-  it('issue: --no-expiry を送る。--group を省くと、グループを送らない (公開申請のグループ)。--labels がない・空・数が不正なときは、サーバーに送らず止まる', async () => {
+  it('issue: --no-expiry を送る。--group を省くと、グループを送らない (一般参加のグループ)。--labels がない・空・数が不正なときは、サーバーに送らず止まる', async () => {
     const names = path.join(dir, 'names.txt');
     fs.writeFileSync(names, 'たろう\n');
     const h = harness(() => ({ status: 201, json: { ok: true, entries: [], warnings: [] } }));
