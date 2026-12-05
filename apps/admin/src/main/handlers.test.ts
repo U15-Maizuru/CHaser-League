@@ -361,6 +361,24 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(1);
   });
 
+  it('グループの設定: 順位表と名前を見せる範囲 (最初の値と上限) を送る。最初の値が上限より広い・知らない値は、送らない', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, groups: [] } }) });
+    await t.handlers.updateGroup(1, { visibility: { rankingDefault: 'group', rankingMax: 'all' } });
+    expect(t.calls[0]).toMatchObject({ body: { visibility: { rankingDefault: 'group', rankingMax: 'all' } } });
+    expect(await t.handlers.updateGroup(1, { visibility: { rankingDefault: 'public', rankingMax: 'group' } })).toMatchObject({ ok: false });
+    expect(await t.handlers.updateGroup(1, { visibility: { nicknameMax: 'none' as never } })).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(1);
+  });
+
+  it('掲示用の順位表: posting=1 を付けて読み、CSV のファイル名に「掲示用」が入る', async () => {
+    const row = (rank: number, name: string) => ({ rank, id: name, name, rating: 1600, rd: 50, score: 1500, games: 9, wins: 5, draws: 1, losses: 3 });
+    const t = setup({ respond: () => ({ json: { ok: true, ranked: [row(1, 'あおいイルカ')], provisional: [], anchors: [] } }) });
+    expect(await t.handlers.ranking(undefined, true)).toMatchObject({ ok: true });
+    expect(t.calls[0]!.url).toBe('https://league.example/api/admin/ranking?posting=1');
+    expect(await t.handlers.saveRankingCsv(undefined, true)).toEqual({ ok: true, value: { path: 'C:\\out\\ranking-掲示用-20261120.csv' } });
+    expect(await t.handlers.ranking(undefined, 'yes' as never)).toMatchObject({ ok: false });
+  });
+
   it('代理提出: 参加者・言語・プログラムをサーバーに送る。プログラムが空・だれかが選ばれていなければ、送らない', async () => {
     const t = setup({ respond: () => ({ status: 201, json: { ok: true, participants: [] } }) });
     expect(await t.handlers.submitForParticipant('u1', 'python', 'print(1)')).toEqual({ ok: true, value: [] });

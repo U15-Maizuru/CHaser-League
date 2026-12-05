@@ -171,6 +171,8 @@ export function RankingPage({ me }: { me: Me | null }) {
   const mine = new Set(me?.entries.map((e) => e.id) ?? []);
   // 表に並ぶ参加者の数 (グループの表では、グループの人数)
   const people = data ? data.ranked.length + data.provisional.length : 0;
+  // 自分を、この順位表にのせていないとき (マイページで選べる)。のせていない人は、表に入らない
+  const unlisted = me ? (grouped ? me.profile.ranking === 'none' : me.profile.ranking === 'none' || me.profile.ranking === 'group') : false;
 
   return (
     <div className="page">
@@ -195,6 +197,7 @@ export function RankingPage({ me }: { me: Me | null }) {
           <>
             <section className="card league-card">
               {grouped ? <p className="league-sub">{tf('自分のグループの {n} 人の中での順位です。対戦の相手は、グループに関係なく、みんなの中から選ばれます。', { n: people })}</p> : null}
+              {unlisted ? <p className="league-sub">{t('自分は、この順位表にのせていません。マイページの「名前と順位表の設定」で変えられます。')}</p> : null}
               {grouped && people <= 1 ? <p className="league-sub">{t('自分のグループには、まだ順位をくらべる人がいません。')}</p> : null}
               {people === 0 && data.anchors.length > 0 ? <p className="league-sub">{t('まだ、順位のついた参加者はいません。いまは、組み込みの AI だけを表示しています。')}</p> : null}
               {data.ranked.length === 0 && data.anchors.length === 0 ? <p className="league-sub">{t('まだ順位が出ていません。')}</p> : <Rows rows={withAnchors(data.ranked, data.anchors)} mine={mine} ranked grouped={grouped} />}

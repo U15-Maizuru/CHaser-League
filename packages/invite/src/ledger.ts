@@ -5,6 +5,7 @@ import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MAX_SERIAL, PUBLIC_APPLY_GROUP, PUBLIC_APPLY_GROUP_NAME } from './code.ts';
+import { checkGroupVisibility, type GroupVisibility } from './visibility.ts';
 import type { LabelWarning } from './label.ts';
 import { isLoginKeep, type LoginKeep } from './login-keep.ts';
 
@@ -68,6 +69,8 @@ export interface GroupRecord {
   sessionsSince?: number;
   /** 参加者に、グループの中の順位を見せない (ないときは、見せる。公開申請のグループは、いつも見せない) */
   hideRanking?: true;
+  /** 順位表と名前を見せる範囲の、最初の値と上限 (visibility.ts)。ないものは、決めていない。公開申請のグループには付けない */
+  visibility?: GroupVisibility;
 }
 
 export interface Ledger {
@@ -105,6 +108,7 @@ export function checkLedgerShape(value: unknown): string | null {
     if (!ok || ids.has(g.id)) return '台帳のグループの記録が正しくありません';
     if (g.loginKeep !== undefined && !isLoginKeep(g.loginKeep)) return '台帳のグループの、ログインを残す長さが正しくありません';
     if (g.hideRanking !== undefined && g.hideRanking !== true) return '台帳のグループの、順位を見せるかどうかの設定が正しくありません';
+    if (g.visibility !== undefined && checkGroupVisibility(g.visibility) !== null) return '台帳のグループの、順位表と名前を見せる範囲が正しくありません';
     ids.add(g.id);
   }
   if ([...ids].some((id) => id >= (l.nextGroupId as number))) return '台帳のグループの番号が正しくありません';

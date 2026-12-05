@@ -1,3 +1,4 @@
+import { NICKNAME_SCOPE_TEXT, RANKING_SCOPE_TEXT } from '@league/invite/client';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CodeView, GroupView, IssuedStatus, IssuedView, ParticipantView } from '../../shared/ipc';
 import { ActionMenu, MenuItem, MenuSeparator } from '../components/ActionMenu';
@@ -332,8 +333,12 @@ export function PeopleList({
             <dl className="facts">
               <dt>ニックネーム</dt>
               <dd>{r.nickname}</dd>
+              <dt>順位表</dt>
+              <dd>{p ? RANKING_SCOPE_TEXT[p.rankingScope] : '—'}</dd>
+              <dt>ニックネームを見せる人</dt>
+              <dd>{p ? NICKNAME_SCOPE_TEXT[p.nicknameScope] : '—'}</dd>
               <dt>公開での名前</dt>
-              <dd>{p ? `${p.publicName}${p.hidden ? ' (名前を出さない)' : p.showNickname ? '' : ' (本人の許可なし)'}` : '—'}</dd>
+              <dd>{p ? `${p.publicName}${p.hidden ? ' (管理者がニックネームを止めている)' : ''}` : '—'}</dd>
             </dl>
           )}
           {edit ? null : (

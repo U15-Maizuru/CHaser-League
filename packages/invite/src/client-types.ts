@@ -3,6 +3,7 @@
 import type { LabelWarning } from './label.ts';
 import type { Ledger } from './ledger.ts';
 import type { LoginKeep } from './login-keep.ts';
+import type { GroupVisibility, NicknameScope, RankingScope } from './visibility.ts';
 
 export interface IssuedEntry {
   serial: number;
@@ -62,6 +63,8 @@ export interface GroupView {
   loginKeep?: LoginKeep;
   /** 参加者に、グループの中の順位を見せない (公開申請のグループは、いつも見せないので、付かない) */
   hideRanking?: true;
+  /** 順位表と名前を見せる範囲の、最初の値と上限 (公開申請のグループには付かない) */
+  visibility?: GroupVisibility;
 }
 
 export type IssuedStatus = 'active' | 'revoked' | 'expired';
@@ -101,11 +104,16 @@ export interface RankingRowView {
   wins: number;
   draws: number;
   losses: number;
-  /** グループで絞った順位表のときだけ: 全体での順位 (暫定の人は 0) */
+  /** グループで絞った順位表のときだけ: 全体での順位 (暫定の人と、全体の順位表にのせていない人は 0) */
   overallRank?: number;
+  /** 管理者が見る順位表 (掲示用でないもの) だけ: この人が選んでいる、順位表にのせる範囲 */
+  visibility?: RankingScope;
 }
 
-/** 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。グループで絞ったときは、rank がグループの中の順位になる */
+/**
+ * 順位表。管理者が見るものは、全員とニックネームがのる。掲示用 (posting) は、参加者が見るのと同じ (順位表にのせていない人を除き、順位を付け直す)。
+ * グループで絞ったときは、rank がグループの中の順位になる
+ */
 export interface RankingView {
   ranked: RankingRowView[];
   /** 試合が足りない人 (暫定) */
@@ -121,11 +129,13 @@ export interface ParticipantView {
   nickname: string;
   /** 公開用の呼び名 (色 + 動物) */
   codename: string;
-  /** 本人が、公開ランキングにニックネームを出してよいと言っているか */
-  showNickname: boolean;
-  /** 管理者が、公開ランキングでニックネームを出さないようにしているか */
+  /** 順位表にのせる範囲 (いま効いているもの: 本人の選択・グループの最初の値と上限から決まる) */
+  rankingScope: RankingScope;
+  /** ニックネームを見せる範囲 (いま効いているもの) */
+  nicknameScope: NicknameScope;
+  /** 管理者が、公開の順位表でニックネームを見せないようにしているか */
   hidden: boolean;
-  /** ログインなしの公開ランキングに、いま出る名前 */
+  /** ログインなしの公開の順位表で、いま見える名前 */
   publicName: string;
   /** 管理者が、対戦とランキングから外しているか */
   excluded: boolean;

@@ -63,9 +63,10 @@ describe('グループの中の順位', () => {
     // AI はそのまま、グループの名前は入らない
     expect(Array.isArray(r.json.anchors)).toBe(true);
     expect(JSON.stringify(r.json)).not.toContain('講習会');
-    // 全体の表は、いままでどおり (全体の順位の印は付かない)
+    // 全体の表は、いままでどおり (全体の順位の印は付かない)。ほかのグループの人は、既定では呼び名
     const all = await a2.req('GET', '/api/league/ranking');
-    expect(all.json.ranked.map((x: Row) => x.name)).toEqual(['エーいち', 'ビーいち', 'エーに', 'ディーいち']);
+    expect(all.json.ranked.map((x: Row) => x.name)).toEqual(['エーいち', expect.any(String), 'エーに', expect.any(String)]);
+    expect(all.json.ranked[1].name).not.toBe('ビーいち');
     expect(all.json.ranked[0].overallRank).toBeUndefined();
   });
 

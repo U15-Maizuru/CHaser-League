@@ -81,37 +81,38 @@ describe('期限つきの切り替えと、公開ランキングでの名前', (
     expect((await settings({})).status).toBe(400);
   });
 
-  it('公開ランキングでは、許可した人だけニックネーム、ほかは呼び名。管理者の非表示は、本人の許可より優先する', async () => {
+  it('公開の順位表には、本人が「だれでも」にした人だけがのる。ニックネームも「だれでも」にした人だけニックネーム。管理者の非表示は、本人の選択より優先する', async () => {
     await start();
     const taro = await submitAs(101);
     await submitAs(202);
-    // 順位表には、1 試合以上した参加者だけが出る
+    // 順位表には、1 試合以上した参加者だけがのる
     for (const e of s!.service.league.allEntries()) (e as { games: number }).games = 1;
     await settings({ publicRankingHours: 1 });
     const publicNames = async (): Promise<string[]> => {
       const r = (await anon().req('GET', '/api/league/ranking')).json;
       return [...r.ranked, ...r.provisional].map((e: { name: string }) => e.name).sort();
     };
-    // 既定は、だれもニックネームを出さない (呼び名)
-    const names = await publicNames();
-    expect(names).toHaveLength(2);
-    expect(names.every((n) => isCodename(n))).toBe(true);
-    // ログインしている人には、ニックネーム
+    // 既定は、参加者みんなの順位表まで (公開の順位表には、だれものらない)
+    expect(await publicNames()).toEqual([]);
+    // ログインしている同じグループの人には、ニックネーム
     const inside = (await taro.req('GET', '/api/league/ranking')).json;
     expect([...inside.ranked, ...inside.provisional].map((e: { name: string }) => e.name).sort()).toEqual([LABELS[101], LABELS[202]].sort());
 
-    // 本人が許可すると、ニックネーム
     const me = (await taro.req('GET', '/api/league/me')).json;
-    expect(me.profile).toMatchObject({ showNickname: false, hidden: false });
+    expect(me.profile).toMatchObject({ ranking: 'all', nickname: 'group', hidden: false, inGroup: true, rankingChoices: ['none', 'group', 'all', 'public'], nicknameChoices: ['group', 'all', 'public'] });
     expect(isCodename(me.profile.codename)).toBe(true);
-    expect((await taro.req('POST', '/api/league/me/profile', { showNickname: true })).json.profile.showNickname).toBe(true);
-    expect(await publicNames()).toContain(LABELS[101]);
+    // 順位表を「だれでも」にすると、呼び名でのる。ニックネームも「だれでも」にすると、ニックネーム
+    expect((await taro.req('POST', '/api/league/me/profile', { ranking: 'public' })).json.profile.ranking).toBe('public');
+    expect(await publicNames()).toEqual([me.profile.codename]);
+    expect((await taro.req('POST', '/api/league/me/profile', { nickname: 'public' })).json.profile).toMatchObject({ ranking: 'public', nickname: 'public' });
+    expect(await publicNames()).toEqual([LABELS[101]]);
+    expect((await taro.req('POST', '/api/league/me/profile', { ranking: 'everyone' })).status).toBe(400);
 
-    // 管理者が非表示にすると、許可していても呼び名
+    // 管理者が非表示にすると、本人が選んでいても呼び名
     const userId = me.userId as string;
     const hidden = await admin().req('POST', `/api/admin/participants/${userId}/hidden`, { hidden: true });
     expect(hidden.json.participants.find((p: { userId: string }) => p.userId === userId)).toMatchObject({ hidden: true, publicName: me.profile.codename });
-    expect(await publicNames()).not.toContain(LABELS[101]);
+    expect(await publicNames()).toEqual([me.profile.codename]);
     expect((await admin().req('POST', `/api/admin/participants/${userId}/hidden`, { hidden: 'x' })).status).toBe(400);
   });
 

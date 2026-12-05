@@ -1,7 +1,7 @@
 // 画面から頼まれる操作の中身。Electron に依存しない (ファイルの保存・タイマーは、受け取った部品を使う) ので、テストできる。
 // 本サーバーとの通信は、@league/invite の AdminClient (CLI の `invite remote` と同じもの) を使う。
 
-import { AdminClient, AdminError, entriesToCsv, isLoginKeep, rankingToCsv, type AdminStatus } from '@league/invite/client';
+import { AdminClient, AdminError, checkGroupVisibility, entriesToCsv, isLoginKeep, rankingToCsv, type AdminStatus } from '@league/invite/client';
 import { fetchBackupUnlessEmpty, hasContent, type BackupManager } from '@league/ops';
 import type { BackupStatus, Handlers, Result, SavedFile } from '../shared/ipc.js';
 import { SettingsStore, normalizeServerUrl } from './settings.js';
@@ -55,6 +55,12 @@ function serialList(v: unknown, max: number): number[] {
 function hoursOf(v: unknown): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 720) throw new Error('時間は、0〜720 の整数で入れてください');
   return v;
+}
+
+/** 順位表の引数 (グループの ID と、掲示用か) を確かめる */
+function checkRankingArgs(group: unknown, posting: unknown): void {
+  if (group !== undefined && (typeof group !== 'number' || !Number.isInteger(group) || group < 0)) throw new Error('グループが正しくありません');
+  if (posting !== undefined && typeof posting !== 'boolean') throw new Error('掲示用かどうかが正しくありません');
 }
 
 /** ファイル名に付ける日付 (日本時間の YYYYMMDD) */
@@ -158,11 +164,16 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         if (c.validityDays !== undefined && c.validityDays !== null && (typeof c.validityDays !== 'number' || !Number.isInteger(c.validityDays))) throw new Error('有効日数は、整数か、期限なしにしてください');
         if (c.loginKeep !== undefined && c.loginKeep !== null && !isLoginKeep(c.loginKeep)) throw new Error('ログインを残す長さが正しくありません');
         if (c.showRanking !== undefined && typeof c.showRanking !== 'boolean') throw new Error('グループの中の順位を見せるかが正しくありません');
+        if (c.visibility !== undefined) {
+          const problem = checkGroupVisibility(c.visibility);
+          if (problem) throw new Error(problem);
+        }
         return await client().updateGroup(id, {
           ...(c.name !== undefined ? { name: c.name } : {}),
           ...(c.validityDays !== undefined ? { validityDays: c.validityDays } : {}),
           ...(c.loginKeep !== undefined ? { loginKeep: c.loginKeep } : {}),
           ...(c.showRanking !== undefined ? { showRanking: c.showRanking } : {}),
+          ...(c.visibility !== undefined ? { visibility: c.visibility } : {}),
         });
       }),
 
@@ -307,21 +318,21 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return await client().deleteDevice(id);
       }),
 
-    ranking: (group) =>
+    ranking: (group, posting) =>
       wrap(async () => {
-        if (group !== undefined && (typeof group !== 'number' || !Number.isInteger(group) || group < 0)) throw new Error('グループが正しくありません');
-        return await client().ranking(group);
+        checkRankingArgs(group, posting);
+        return await client().ranking(group, posting === true);
       }),
 
-    saveRankingCsv: (group) =>
+    saveRankingCsv: (group, posting) =>
       wrap(async () => {
-        if (group !== undefined && (typeof group !== 'number' || !Number.isInteger(group) || group < 0)) throw new Error('グループが正しくありません');
-        // グループの順位表は、ファイル名にグループの名前を入れる (ファイル名に使えない文字は _ にする)
+        checkRankingArgs(group, posting);
+        // グループの順位表は、ファイル名にグループの名前を入れる (ファイル名に使えない文字は _ にする)。掲示用は、そうとわかる名前に
         const name = group === undefined ? undefined : (await client().groups()).find((g) => g.id === group)?.name;
         const part = name === undefined ? '' : `-${name.replace(/[\\/:*?"<>|\s]/g, '_')}`;
         return deps.saveFile({
-          defaultName: `ranking${part}-${stamp(now())}.csv`,
-          content: rankingToCsv(await client().ranking(group)),
+          defaultName: `ranking${part}${posting ? '-掲示用' : ''}-${stamp(now())}.csv`,
+          content: rankingToCsv(await client().ranking(group, posting === true)),
           filter: { name: 'CSV', extension: 'csv' },
         });
       }),

@@ -1,3 +1,4 @@
+import { RANKING_SCOPE_TEXT, type RankingScope } from '@league/invite/client';
 import { useEffect, useState } from 'react';
 import type { GroupView, RankingRowView, RankingView } from '../../shared/ipc';
 import { ActionMessages } from '../components/ActionMessages';
@@ -5,7 +6,13 @@ import { Banner } from '../components/Card';
 import { bridge, unwrap } from '../bridge';
 import { useAction, useRemote } from '../hooks';
 
-/** grouped: グループの中の順位表 (全体の順位の列を足す) */
+/** 管理者が見る順位表で、本人が選んでいる「順位表にのせる範囲」の印 (いつもの「参加者みんなの順位表まで」には付けない) */
+function scopeMark(scope: RankingScope | undefined): string | null {
+  if (scope === undefined || scope === 'all') return null;
+  return RANKING_SCOPE_TEXT[scope];
+}
+
+/** grouped: グループの中の順位表 (全体の順位の列を足す)。名前の横に、順位表にのせる範囲の印 (管理者が見る表だけ) */
 function Rows({ rows, ranked, ai, grouped = false }: { rows: (RankingRowView & { level?: number; style?: string })[]; ranked: boolean; ai?: boolean; grouped?: boolean }) {
   return (
     <div className="table-wrap">
@@ -28,6 +35,7 @@ function Rows({ rows, ranked, ai, grouped = false }: { rows: (RankingRowView & {
               <td>
                 {r.name}
                 {ai ? <span className="muted small"> Lv.{r.level} {r.style}</span> : null}
+                {scopeMark(r.visibility) ? <span className="muted small"> (順位表: {scopeMark(r.visibility)})</span> : null}
               </td>
               <td>{Math.round(r.rating)}</td>
               <td>{r.games}</td>
@@ -43,15 +51,19 @@ function Rows({ rows, ranked, ai, grouped = false }: { rows: (RankingRowView & {
 }
 
 /**
- * ランキング: 参加者どうしに見せる順位表 (ニックネームが出る)。CSV の保存と、印刷ができる。大会の結果に使う。
+ * ランキング: 管理者が見る順位表 (全員とニックネーム。本人が選んだ、順位表にのせる範囲の印つき)。CSV の保存と、印刷ができる。大会の結果に使う。
+ * 「掲示用」にすると、参加者が見るのと同じになる (順位表にのせていない人を除き、順位を付け直す。名前も、その範囲の参加者に見せるもの)。
+ * 教室に貼る・配るときは掲示用、成績をつけるときは、ふつうの表を使う。
  * グループを選ぶと、そのグループの人だけにして、順位を付け直す (講習会の結果を印刷して配るときなど)。
  * initialGroup: 「グループ」の一覧から来たときの、最初に選んでおくグループ
  */
 export function RankingPage({ initialGroup = null, onJumpHandled }: { initialGroup?: number | null; onJumpHandled?: () => void }) {
   /** 選んでいるグループ (null: 全体) */
   const [group, setGroup] = useState<number | null>(initialGroup);
+  /** 掲示用 (参加者が見るのと同じ) */
+  const [posting, setPosting] = useState(false);
   const { value: groups } = useRemote<GroupView[]>(() => bridge.groups());
-  const { value, error, reload } = useRemote<RankingView>(() => bridge.ranking(group ?? undefined), [group]);
+  const { value, error, reload } = useRemote<RankingView>(() => bridge.ranking(group ?? undefined, posting), [group, posting]);
   const { error: actionError, message, run } = useAction();
 
   // 「グループ」から来たときの指定は、一度使ったら消す (次にメニューから開いたときは、全体)
@@ -64,7 +76,11 @@ export function RankingPage({ initialGroup = null, onJumpHandled }: { initialGro
 
   return (
     <>
-      <p className="lead no-print">参加者どうしに見せる順位表です (ニックネームが出ます)。公開用の呼び名は、「参加者」の画面で見られます。</p>
+      <p className="lead no-print">
+        {posting
+          ? '掲示用: 参加者が見るのと同じ順位表です。順位表にのせていない人を除いて、順位を付け直しています。ニックネームを見せていない人は、呼び名です。'
+          : '全員の順位表です (ニックネームが入っています)。順位表にのせる範囲を選んでいる人には、名前の横に印があります。教室に貼る・配るときは「掲示用」にしてください。'}
+      </p>
       <div className="toolbar no-print">
         <label>
           グループ{' '}
@@ -77,13 +93,17 @@ export function RankingPage({ initialGroup = null, onJumpHandled }: { initialGro
             ))}
           </select>
         </label>
+        <label className="check">
+          <input type="checkbox" checked={posting} onChange={(e) => setPosting(e.target.checked)} /> 掲示用
+        </label>
         <button
           type="button"
           className="btn"
           onClick={() =>
             void run(async () => {
-              const saved = await unwrap(bridge.saveRankingCsv(group ?? undefined));
-              return saved ? `保存しました: ${saved.path} (ニックネームが入っています。共有しないでください)` : undefined;
+              const saved = await unwrap(bridge.saveRankingCsv(group ?? undefined, posting));
+              if (!saved) return undefined;
+              return posting ? `保存しました: ${saved.path} (掲示用)` : `保存しました: ${saved.path} (全員のニックネームが入っています。共有しないでください)`;
             })
           }
         >

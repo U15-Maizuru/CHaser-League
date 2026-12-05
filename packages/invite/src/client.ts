@@ -29,6 +29,7 @@ import type {
   WatchSettings,
 } from './client-types.ts';
 import type { LoginKeep } from './login-keep.ts';
+import type { GroupVisibility } from './visibility.ts';
 
 export type * from './client-types.ts';
 export type { LoginKeep } from './login-keep.ts';
@@ -37,6 +38,7 @@ export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime, rankingToCsv,
 
 // ニックネームの検査の警告の文言 (label.ts は、Node の部品を使わないので、画面でも読み込める)
 export { WARNING_TEXT, normalizeForMatch } from './label.ts';
+export * from './visibility.ts';
 
 export class AdminError extends Error {
   /** HTTP の状態コード。サーバーにつながらなかったときは 0 */
@@ -230,7 +232,7 @@ export class AdminClient {
    * グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定)・参加者にグループの中の順位を見せるか を変える
    * (公開申請のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す
    */
-  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean }): Promise<GroupView[]> {
+  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility }): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
   }
 
@@ -326,8 +328,13 @@ export class AdminClient {
    * 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う。
    * group を渡すと、そのグループの人だけにして、順位を付け直す (行に、全体の順位 overallRank が付く。AI は、そのまま)
    */
-  async ranking(group?: number): Promise<RankingView> {
-    const r = await this.call<RankingView>('GET', group === undefined ? '/ranking' : `/ranking?group=${group}`);
+  /** 順位表。group: そのグループの中の順位。posting: 掲示用 (参加者が見るのと同じ。順位表にのせていない人を除き、名前もその範囲で) */
+  async ranking(group?: number, posting = false): Promise<RankingView> {
+    const q = new URLSearchParams();
+    if (group !== undefined) q.set('group', String(group));
+    if (posting) q.set('posting', '1');
+    const qs = q.toString();
+    const r = await this.call<RankingView>('GET', qs ? `/ranking?${qs}` : '/ranking');
     return { ranked: r.ranked, provisional: r.provisional, anchors: r.anchors };
   }
 

@@ -1,16 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { api, type Me, type MyEntry, type PairSummary, type Profile } from '../api';
+import { api, type Me, type MyEntry, type NicknameScope, type PairSummary, type Profile, type RankingScope } from '../api';
 import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
 import { currentLang, t, tf } from '../i18n';
 import { LoginBadge } from './LoginBadge';
 import { NicknameForm } from './NicknameForm';
+import { VisibilityForm } from './VisibilityForm';
 
 /** 選べるファイル (convert.ts と同じ)。変換の部品 (Blockly、約 1MB) は、出すときにだけ読み込む */
 const ACCEPT = '.blch,.json,.xml,.js,.py';
 
 /** いまのプログラム: 数字を大きく見せる (勝ち/引き分け/負けは、ランキングと同じ並び) */
-function Current({ entry }: { entry: MyEntry }) {
+/** 順位のタイルの下に添える説明: 順位表にのせていない人には、見えている順位が「のせていたら」の順位だとわかるように */
+function unlistedNote(entry: MyEntry, ranking: RankingScope): string | null {
+  if (ranking === 'none' && (entry.rank || entry.groupRank)) return t('順位表にはのせていません。のせていたら、この順位です。');
+  if (ranking === 'group' && entry.rank) return t('みんなの順位表にはのせていません。「みんなの中で」は、のせていたらの順位です。');
+  return null;
+}
+
+function Current({ entry, ranking }: { entry: MyEntry; ranking: RankingScope }) {
+  const note = unlistedNote(entry, ranking);
   return (
     <section className="card league-card" aria-labelledby="mp-current">
       <div className="league-current__head">
@@ -57,6 +66,7 @@ function Current({ entry }: { entry: MyEntry }) {
           <dt className="league-stat__label">{t('勝ち/引き分け/負け')}</dt>
         </div>
       </dl>
+      {note ? <p className="league-sub">{note}</p> : null}
     </section>
   );
 }
@@ -107,12 +117,18 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
 
   const mine = new Set(me.entries.map((e) => e.id));
 
-  const changeProfile = async (input: { codename?: string; showNickname?: boolean }) => {
+  const changeProfile = async (input: { codename?: string; ranking?: RankingScope; nickname?: NicknameScope }) => {
     setProfileError(null);
+    // 選んだ範囲は、すぐに画面に映す (サーバーの返事を待つと、ラジオボタンの印が一度戻って見える)。断られたら、元に戻す
+    const before = profile;
+    if (input.ranking || input.nickname) setProfile({ ...profile, ...(input.ranking ? { ranking: input.ranking } : {}), ...(input.nickname ? { nickname: input.nickname } : {}) });
     try {
       setProfile((await api.setProfile(input)).profile);
       setCandidates(null);
+      // 順位表にのせる範囲を変えると、マイページの順位の説明も変わるので、読み直す
+      if (input.ranking) onChange();
     } catch (err) {
+      setProfile(before);
       setProfileError(err instanceof Error ? err.message : String(err));
     }
   };
@@ -146,7 +162,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
 
         {/* 1. いまの状態 (開いて、まず知りたいこと) */}
         {current ? (
-          <Current entry={current} />
+          <Current entry={current} ranking={profile.ranking} />
         ) : (
           <section className="card league-card">
             <h2 className="league-h2">{t('いまのプログラム')}</h2>
@@ -232,9 +248,9 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
           </details>
         ) : null}
 
-        {/* 名前の設定 (たまにしか使わないので、たたんでおく): ニックネームの付け直しと、公開ランキングでの名前 */}
+        {/* 名前と順位表の設定 (たまにしか使わないので、たたんでおく): ニックネームの付け直し・順位表にのせる範囲・ニックネームを見せる人・呼び名 */}
         <details className="card league-card league-details" open={me.nameRequest !== null}>
-          <summary>{t('名前の設定')}</summary>
+          <summary>{t('名前と順位表の設定')}</summary>
           {me.provisional ? null : (
             <>
               <h3 className="league-h3">{t('ニックネームを変える')}</h3>
@@ -244,10 +260,11 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
               <NicknameForm me={me} onChange={onChange} />
             </>
           )}
-          <h3 className="league-h3">{t('公開ランキングでの名前')}</h3>
-          <p className="league-sub">{t('ログインしていない人にも見せるランキング (大会のときなど) では、ふだんは、この呼び名で出ます。')}</p>
+          <VisibilityForm profile={profile} groupRanking={me.groupRanking} onPick={(input) => void changeProfile(input)} />
+          <h3 className="league-h3">{t('呼び名')}</h3>
+          <p className="league-sub">{t('ニックネームを見せない人には、この呼び名が見えます。')}</p>
           <p>
-            {t('公開での呼び名')}: <strong>{profile.codename}</strong>{' '}
+            {t('いまの呼び名')}: <strong>{profile.codename}</strong>{' '}
             <button type="button" className="btn" onClick={() => void loadCandidates()}>
               {t('別の呼び名にする')}
             </button>
@@ -261,11 +278,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
               ))}
             </div>
           ) : null}
-          <label className="league-check">
-            <input type="checkbox" checked={profile.showNickname} onChange={(e) => void changeProfile({ showNickname: e.target.checked })} />
-            <span>{t('ニックネームも、公開のランキングに出してよい')}</span>
-          </label>
-          {profile.hidden ? <p className="league-sub">{t('管理者の設定で、いまは、公開では呼び名のままです。')}</p> : null}
+
           {profileError ? (
             <p className="notice" role="alert">
               {profileError}
