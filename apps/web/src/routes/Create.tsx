@@ -13,6 +13,7 @@ import { loadSettings, readLastRun, saveSettings, writeLastRun, type Settings } 
 import { battleSound } from '../lib/sound';
 import { workspaceToPython } from '../blockly/generators-py';
 import { PythonPreview } from './PythonPreview';
+import { RulesDialog } from '../components/RulesDialog';
 import * as Blockly from 'blockly/core';
 import './Create.css';
 import { t, tf } from '../i18n';
@@ -36,6 +37,7 @@ export function Create() {
   const [output, setOutput] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [leagueOpen, setLeagueOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const runnerRef = useRef<ProgramRunner | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const outputRef = useRef<HTMLPreElement>(null);
@@ -214,6 +216,10 @@ export function Create() {
             <button className="btn" onClick={clear} disabled={!workspace || running}>
               {t("全部消す")}
             </button>
+            {/* ページを移ると作りかけの画面が閉じるので、ルールはダイアログで重ねて出す */}
+            <button className="btn" onClick={() => setRulesOpen(true)}>
+              📖 {t('ルール')}
+            </button>
             {LeagueSubmitDialog && (
               <button className="btn" onClick={() => setLeagueOpen(true)} disabled={!workspace || running}>
                 {t("リーグにエントリー")}
@@ -224,6 +230,7 @@ export function Create() {
       </header>
 
       {pythonCode !== null && <PythonPreview code={pythonCode} onClose={() => setPythonCode(null)} />}
+      {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
 
       {LeagueSubmitDialog && leagueOpen && workspace && (
         <Suspense fallback={null}>

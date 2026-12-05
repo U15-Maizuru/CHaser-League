@@ -1,0 +1,78 @@
+/* CHaser のゲームのルール (ルールのページと、「作る」のダイアログ) */
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  line-height: 1.8;
+}
+
+.rules section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.rules p,
+.rules ul {
+  margin: 0;
+}
+
+.rules ul {
+  padding-left: 1.5em;
+}
+
+.rules li + li {
+  margin-top: var(--sp-1);
+}
+
+.rules__h2 {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+
+.rules__note {
+  color: var(--c-text-sub);
+  font-size: 0.9rem;
+}
+
+/* 狭い画面では、表だけ横に動かせるように */
+.rules__table-wrap {
+  overflow-x: auto;
+}
+
+.rules__table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.rules__table th,
+.rules__table td {
+  text-align: left;
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--c-border);
+  vertical-align: top;
+}
+
+.rules__table th {
+  color: var(--c-text-sub);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.rules__table code {
+  white-space: nowrap;
+}
+
+/* ルールのページ: 読みやすい幅にする */
+.rules-page {
+  max-width: 960px;
+  padding: var(--sp-4);
+}
+
+/* 「作る」のダイアログ: 決まった高さの中で、ルールだけがスクロールする */
+.rules-dialog {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--sp-2);
+}

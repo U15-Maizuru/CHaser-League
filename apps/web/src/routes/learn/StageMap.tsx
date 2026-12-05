@@ -54,6 +54,9 @@ export function StageMap() {
             {t("Pythonで解く")}
           </button>
         </div>
+        <Link className="btn" to="/rules">
+          📖 {t('ルール')}
+        </Link>
         <div className="learn__progress" role="status" aria-label={t("クリアした数")}>
           <span className="learn__bar">
             <span style={{ width: `${(done.size / STAGES.length) * 100}%` }} />
