@@ -124,43 +124,43 @@ describe('remote', () => {
     expect(h.calls).toHaveLength(1);
   });
 
-  it('pending / applications: 申請を表にする (警告と却下の理由も)。--state を確かめる', async () => {
+  it('reviews: 確かめ待ちの人を表にする (理由と印も)', async () => {
     const h = harness(() => ({
       json: {
         ok: true,
-        applications: [
-          { id: 'ABCD2345', nickname: 'やまだたろう', state: 'pending', createdAt: Date.UTC(2026, 10, 18, 3, 0), warnings: ['name-like'] },
-          { id: 'EFGH6789', nickname: 'ほし', state: 'rejected', createdAt: 0, reason: 'ほかの人と紛らわしい', warnings: [] },
+        reviews: [
+          {
+            serial: 77,
+            userId: 'u77',
+            codename: 'あおいきつね',
+            nickname: null,
+            groupName: '公開',
+            cause: 'join',
+            since: Date.UTC(2026, 10, 18, 3, 0),
+            selfJoined: true,
+            entry: { id: 'e1', language: 'python', createdAt: 0, rating: 1500, games: 4, wins: 1, draws: 0, losses: 3 },
+            flags: [{ at: 0, level: 'warning', kind: 'source', entryId: 'e1', detail: 'ソースに subprocess が入っている', held: true }],
+          },
         ],
       },
     }));
-    expect(await runRemote(['pending'], h.ctx)).toBe(0);
-    expect(h.calls[0]).toMatchObject({ method: 'GET', url: 'https://league.example/api/admin/applications?state=pending' });
+    expect(await runRemote(['reviews'], h.ctx)).toBe(0);
+    expect(h.calls[0]).toMatchObject({ method: 'GET', url: 'https://league.example/api/admin/reviews' });
     const { out } = h.text();
-    for (const s of ['ABCD2345', 'やまだたろう', '確認待ち', '2026-11-18 12:00', '警告:', '却下', '理由: ほかの人と紛らわしい']) expect(out).toContain(s);
+    for (const s of ['77', 'あおいきつね', '一般参加', '2026-11-18 12:00', '警告: ソースに subprocess が入っている']) expect(out).toContain(s);
 
-    await runRemote(['applications'], h.ctx);
-    expect(h.calls[1]!.url).toContain('state=all');
-    expect(await runRemote(['applications', '--state', 'x'], h.ctx)).toBe(1);
-    expect(h.calls).toHaveLength(2);
-
-    const none = harness(() => ({ json: { ok: true, applications: [] } }));
-    await runRemote(['pending'], none.ctx);
-    expect(none.text().out).toContain('ありません');
+    const none = harness(() => ({ json: { ok: true, reviews: [] } }));
+    await runRemote(['reviews'], none.ctx);
+    expect(none.text().out).toContain('いません');
   });
 
-  it('approve / reject: ID を URL に入れ、直したニックネーム・理由を送る。--id がなければ送らない', async () => {
-    const h = harness((c) => ({ json: { ok: true, application: { id: 'ABCD2345', nickname: 'ほし', state: c.url.endsWith('/approve') ? 'approved' : 'rejected', createdAt: 0, serial: 77, warnings: [] } } }));
-    expect(await runRemote(['approve', '--id', 'ABCD2345', '--nickname', 'ほし'], h.ctx)).toBe(0);
-    expect(h.calls[0]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/applications/ABCD2345/approve', body: { nickname: 'ほし' } });
-    expect(h.text().out).toContain('通し番号 77');
-    await runRemote(['approve', '--id', 'ABCD2345'], h.ctx);
-    expect(h.calls[1]!.body).toEqual({});
-    expect(await runRemote(['reject', '--id', 'ABCD2345', '--reason', '紛らわしい'], h.ctx)).toBe(0);
-    expect(h.calls[2]).toMatchObject({ url: 'https://league.example/api/admin/applications/ABCD2345/reject', body: { reason: '紛らわしい' } });
-    expect(await runRemote(['approve'], h.ctx)).toBe(1);
-    expect(h.text().err).toContain('--id');
-    expect(h.calls).toHaveLength(3);
+  it('ok: 通し番号を URL に入れて送る。--serial がなければ送らない', async () => {
+    const h = harness(() => ({ json: { ok: true } }));
+    expect(await runRemote(['ok', '--serial', '77'], h.ctx)).toBe(0);
+    expect(h.calls[0]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/reviews/77/ok' });
+    expect(await runRemote(['ok'], h.ctx)).toBe(1);
+    expect(h.text().err).toContain('--serial');
+    expect(h.calls).toHaveLength(1);
   });
 
   it('合言葉・URL がないとき、合言葉が違うとき、サーバーのエラーは、分かる言葉で止まる', async () => {

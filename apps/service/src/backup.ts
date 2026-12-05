@@ -2,7 +2,7 @@
 //
 //   { format: 'league-backup', version: 1, createdAt, includesPairs, files: { 'league.json': {...}, 'submissions/u1.1.json': {...}, ... } }
 //
-// 申請の keyHash も含む (公開申請した人が、あとで結果を確かめられるように)。ニックネームやプログラム・通知の鍵 (秘密鍵) も入るので、共有しない。
+// ニックネームやプログラム・通知の鍵 (秘密鍵) も入るので、共有しない。前の公開申請の記録 (applications/) は、残っていれば含める。
 // 棋譜 (pairs/) は大きいので、頼まれたときだけ含める。含めないバックアップから戻すと、棋譜は空になる (League の集計は戻る)。
 //
 // スマホの管理 (devices.json: 登録したスマホ・通知の宛先、vapid.json: 通知の鍵) も入れる。ディスクを失っても、スマホが
@@ -18,7 +18,7 @@ export const BACKUP_FORMAT = 'league-backup';
 export const BACKUP_VERSION = 1;
 
 /** 置き場の直下にあるファイル。戻すときは、バックアップにないものを消す */
-const STATE_FILES = ['league.json', 'settings.json', 'profiles.json', 'invite-ledger.json'] as const;
+const STATE_FILES = ['league.json', 'settings.json', 'profiles.json', 'invite-ledger.json', 'flags.json'] as const;
 /** スマホの管理のファイル。戻すときは、サーバーにスマホの登録 (devices.json) がまだないときだけ、2 つとも戻す。消すことはしない */
 export const DEVICE_FILES = ['devices.json', 'vapid.json'] as const;
 /** 置き場の直下にあるファイル (これだけを対象にする) */

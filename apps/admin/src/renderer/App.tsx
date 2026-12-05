@@ -31,10 +31,10 @@ export function App() {
 
   /** 画面を移る。メニューの中の区切りを指す行き先 (申請の承認・接続) は、区切りも選ぶ */
   const go = useCallback((dest: Dest) => {
-    setRequestsTab(dest === 'applications' ? 'applications' : dest === 'names' ? 'names' : null);
+    setRequestsTab(dest === 'reviews' ? 'reviews' : dest === 'names' ? 'names' : null);
     setGroupsTab(dest === 'issue' ? 'issue' : null);
     setServerTab(dest === 'connection' ? 'connection' : null);
-    setPage(dest === 'applications' || dest === 'names' ? 'requests' : dest === 'issue' ? 'groups' : dest === 'connection' ? 'server' : dest);
+    setPage(dest === 'reviews' || dest === 'names' ? 'requests' : dest === 'issue' ? 'groups' : dest === 'connection' ? 'server' : dest);
   }, []);
 
   useEffect(() => {
@@ -63,8 +63,8 @@ export function App() {
       }),
     [],
   );
-  // メインから (通知・トレイ) の移動。メインの名前 (applications / settings) を、画面の行き先に直す
-  useEffect(() => bridge.onNavigate((p) => go(p === 'settings' ? 'connection' : p === 'applications' ? 'requests' : 'home')), [go]);
+  // メインから (通知・トレイ) の移動。メインの名前 (reviews / settings) を、画面の行き先に直す
+  useEffect(() => bridge.onNavigate((p) => go(p === 'settings' ? 'connection' : p === 'reviews' ? 'requests' : 'home')), [go]);
 
   // 承認・却下のあと、件数をすぐ更新する (次の定期確認を待たない)
   const refreshPending = useCallback(() => void bridge.checkNow(), []);
@@ -78,13 +78,7 @@ export function App() {
       <nav className="nav no-print" aria-label="メニュー">
         <h1 className="nav__title">リーグの管理</h1>
         {TABS.map((t) => (
-          <button
-            key={t.page}
-            type="button"
-            className={t.page === current ? 'nav__item nav__item--active' : 'nav__item'}
-            disabled={!configured && t.page !== 'server'}
-            onClick={() => go(t.page)}
-          >
+          <button key={t.page} type="button" className={t.page === current ? 'nav__item nav__item--active' : 'nav__item'} disabled={!configured && t.page !== 'server'} onClick={() => go(t.page)}>
             {t.label}
             {t.page === 'requests' && pending !== null && pending > 0 ? <span className="badge">{pending}</span> : null}
           </button>

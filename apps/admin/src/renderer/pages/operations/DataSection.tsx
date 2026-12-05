@@ -19,8 +19,15 @@ function LocalBackups() {
     void run(async () => {
       const p = await unwrap(bridge.previewRestore(name));
       const m = p.summary;
-      const detail = `作成: ${dateTime(m.createdAt)} / 提出 ${m.submissions} 件・申請 ${m.applications} 件${m.includesPairs ? `・棋譜 ${m.pairs} 件` : ' (棋譜なし)'}`;
-      if (!(await confirm({ title: 'このバックアップから戻しますか？', message: `サーバーのデータを、このバックアップの状態に置き換えます。\n${detail}\n\nこのバックアップより新しい提出・対戦の結果・申請は、なくなります (戻す前の状態も、PC にバックアップしてから戻します)。進行中の Blockly CHaser の対戦は中断されます。戻しますか？`, confirmLabel: '戻す', level: 'danger' })))
+      const detail = `作成: ${dateTime(m.createdAt)} / 提出 ${m.submissions} 件${m.includesPairs ? `・棋譜 ${m.pairs} 件` : ' (棋譜なし)'}`;
+      if (
+        !(await confirm({
+          title: 'このバックアップから戻しますか？',
+          message: `サーバーのデータを、このバックアップの状態に置き換えます。\n${detail}\n\nこのバックアップより新しい提出・対戦の結果・申請は、なくなります (戻す前の状態も、PC にバックアップしてから戻します)。進行中の Blockly CHaser の対戦は中断されます。戻しますか？`,
+          confirmLabel: '戻す',
+          level: 'danger',
+        }))
+      )
         return;
       await unwrap(bridge.restoreBackup(name));
       status.reload();
@@ -130,10 +137,7 @@ export function DataSection() {
 
   return (
     <>
-      <p className="lead">
-        サーバーのデータ (提出されたプログラム・レーティング・申請・台帳・設定) を、丸ごと取っておきます。A か B のどちらか一方で足ります (両方でも使えます)。
-        ニックネームとプログラムが入るので、共有しないでください。
-      </p>
+      <p className="lead">サーバーのデータ (提出されたプログラム・レーティング・申請・台帳・設定) を、丸ごと取っておきます。A か B のどちらか一方で足ります (両方でも使えます)。 ニックネームとプログラムが入るので、共有しないでください。</p>
       <div className="seg subtabs" role="tablist" aria-label="バックアップを取る場所">
         {SIDES.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={t.id === side} className={t.id === side ? 'seg__item seg__item--on' : 'seg__item'} onClick={() => setPicked(t.id)}>

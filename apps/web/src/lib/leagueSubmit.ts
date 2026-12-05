@@ -4,7 +4,8 @@
 // 認証は、リーグのログインで発行される署名つきクッキー (path=/、SameSite=Lax) をそのまま使う。
 // この画面とリーグは同じサービス (同じオリジン) から配信されるので、fetch に自動で付く。トークンの受け渡しは要らない。
 // 使う API (apps/service/src/routes-league.ts):
-//   GET  /api/league/info         ログイン不要。公開申請を受け付けているか (applyOpen)
+//   GET  /api/league/info         ログイン不要。一般参加を受け付けているか (joinOpen)
+//   POST /api/league/join         一般参加: その場で参加して、クッキーが付く。参加コードが返る
 //   GET  /api/league/me           ログイン必要 (未ログインは 401)
 //   POST /api/league/login        { code } → クッキーが付く
 //   POST /api/league/submissions  { language, source }
@@ -23,8 +24,8 @@ export class LeagueError extends Error {
 }
 
 export interface LeagueInfo {
-  /** 招待コードの申請 (公開申請) を受け付けているか */
-  applyOpen: boolean;
+  /** 一般参加 (押すだけで、その場で参加できる) を受け付けているか */
+  joinOpen: boolean;
 }
 
 export interface LeagueEntry {
@@ -82,6 +83,16 @@ export const league = {
   /** 招待コードでログインする。失敗は LeagueError (メッセージは、そのまま見せてよい文) */
   async login(code: string): Promise<void> {
     await call('POST', '/login', { code });
+  },
+
+  /** ログアウトする (共用の PC で、別の人としてはじめるとき) */
+  async logout(): Promise<void> {
+    await call('POST', '/logout', {});
+  },
+
+  /** 一般参加: その場で参加して、ログインする。参加コード (別の端末で続けるときに使う) を返す */
+  async join(): Promise<{ code: string }> {
+    return await call<{ code: string }>('POST', '/join', {});
   },
 
   /** ブロックから作った JavaScript を出す。新しく出すと、前の提出と入れ替わる (レーティングは引き継がれる) */

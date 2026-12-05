@@ -52,19 +52,9 @@ export function SettingsPage({ settings, onSaved }: { settings: SettingsView; on
         </label>
         <label className="field">
           <span>管理 API の合言葉 (サーバーの LEAGUE_ADMIN_TOKEN)</span>
-          <input
-            className="input"
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder={settings.hasToken ? '(保存済み。変えるときだけ入れてください)' : ''}
-            spellCheck={false}
-            autoComplete="off"
-          />
+          <input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={settings.hasToken ? '(保存済み。変えるときだけ入れてください)' : ''} spellCheck={false} autoComplete="off" />
           <span className="muted small">
-            {settings.tokenPersisted
-              ? '合言葉は、この PC の OS の機能で暗号化して保存します。画面には出しません。'
-              : '⚠ この PC では、合言葉を暗号化して保存できません。アプリを閉じると、合言葉を忘れます。'}
+            {settings.tokenPersisted ? '合言葉は、この PC の OS の機能で暗号化して保存します。画面には出しません。' : '⚠ この PC では、合言葉を暗号化して保存できません。アプリを閉じると、合言葉を忘れます。'}
           </span>
         </label>
         <div className="row">
@@ -76,10 +66,7 @@ export function SettingsPage({ settings, onSaved }: { settings: SettingsView; on
             <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> 新しい申請を通知する
           </label>
         </div>
-        <p className="muted small">
-          ウィンドウを閉じても、タスクトレイに残って、確認待ちの申請を見に行きます。終了するときは、トレイのアイコンから「終了」を選んでください。
-          通知には、件数だけを出します (ニックネームは出しません)。
-        </p>
+        <p className="muted small">ウィンドウを閉じても、タスクトレイに残って、確認待ちの申請を見に行きます。終了するときは、トレイのアイコンから「終了」を選んでください。 通知には、件数だけを出します (ニックネームは出しません)。</p>
         {error ? (
           <p className="notice notice--error pre" role="alert">
             {error}
@@ -87,7 +74,7 @@ export function SettingsPage({ settings, onSaved }: { settings: SettingsView; on
         ) : null}
         {tested ? (
           <p className="notice" role="status">
-            つながりました。確認待ち {tested.pendingCount} 件、発行済み {tested.issuedCount} 件。
+            つながりました。確認待ち {tested.reviewCount} 人、発行済み {tested.issuedCount} 件。
           </p>
         ) : null}
         <div className="inline">

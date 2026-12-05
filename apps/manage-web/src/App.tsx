@@ -48,7 +48,12 @@ export function App(): ReactNode {
       />
     );
   }
-  if (auth.kind === 'checking') return <p className="muted center" style={{ paddingTop: 80 }}>読み込み中…</p>;
+  if (auth.kind === 'checking')
+    return (
+      <p className="muted center" style={{ paddingTop: 80 }}>
+        読み込み中…
+      </p>
+    );
   if (auth.kind === 'unpaired') return <Pair code={null} onPaired={() => void loadMe()} />;
   if (auth.kind === 'offline') {
     return (
@@ -72,7 +77,7 @@ function Main({ me, tab, reloadMe, onSignedOut }: { me: Me; tab: Tab; reloadMe: 
     location.hash = hashOf(t);
   };
   // 確認待ち = 公開申請 + 本人が出した、ニックネームの申請
-  const pending = (status.data?.status.pendingCount ?? 0) + (status.data?.status.nameRequestCount ?? 0);
+  const pending = (status.data?.status.reviewCount ?? 0) + (status.data?.status.nameRequestCount ?? 0);
 
   return (
     <div className="app">
@@ -82,7 +87,7 @@ function Main({ me, tab, reloadMe, onSignedOut }: { me: Me; tab: Tab; reloadMe: 
       </header>
       <main>
         {tab === 'home' ? <Home load={status} go={go} /> : null}
-        {tab === 'applications' ? <Requests onChanged={() => void status.reload()} /> : null}
+        {tab === 'reviews' ? <Requests onChanged={() => void status.reload()} /> : null}
         {tab === 'people' ? <People /> : null}
         {tab === 'ranking' ? <Ranking /> : null}
         {tab === 'settings' ? <Settings me={me} onChanged={() => void reloadMe()} onSignedOut={onSignedOut} /> : null}
@@ -91,7 +96,7 @@ function Main({ me, tab, reloadMe, onSignedOut }: { me: Me; tab: Tab; reloadMe: 
         {TABS.map((t) => (
           <button key={t} type="button" aria-current={t === tab ? 'page' : undefined} onClick={() => go(t)}>
             {TAB_LABEL[t]}
-            {t === 'applications' && pending > 0 ? <span className="dot">{pending}</span> : null}
+            {t === 'reviews' && pending > 0 ? <span className="dot">{pending}</span> : null}
           </button>
         ))}
       </nav>

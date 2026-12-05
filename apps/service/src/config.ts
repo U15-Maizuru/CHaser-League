@@ -18,14 +18,12 @@ export interface ServiceConfig {
   /** 新しいグループと公開申請のグループに発行するコードの、既定の有効日数 */
   codeDays: number;
   /**
-   * 公開申請 (見知らぬ人が、ニックネーム案を出して招待コードを申し込む) を受け付けるか。
-   * off: 受け付けない (既定) / manual: 受け付けて、管理者が承認する
+   * 一般参加 (だれでも「参加する」で、その場で参加できる。運営の人が確かめるまでは、組み込みの AI とだけ対戦) を、いつも受け付けるか。
+   * off: 管理アプリで時間を決めたときだけ (既定) / manual: いつも受け付ける。名前は、前の「公開申請」のときのまま
    */
   applyMode: 'off' | 'manual';
-  /** 確認待ちの申請の上限。超えたら、承認が進むまで新しい申請を断る */
-  applyMaxPending: number;
-  /** 承認してから、受付キーでコードを見られる日数 */
-  applyRevealDays: number;
+  /** 一般参加で新しく入れる人数の、1 日の上限 (全体) */
+  joinMaxPerDay: number;
   /**
    * 基準 Bot (組み込みの AI)。参加者の目盛りと、対戦相手になる。
    * 動かすのは Python なので、試合を動かすマシンに Python の Bot のイメージが要る (提出を受け付ける言語とは別)
@@ -58,7 +56,10 @@ export interface ServiceConfig {
 export class ConfigError extends Error {}
 
 function parseLanguages(text: string | undefined): BotLanguage[] {
-  const list = (text ?? 'javascript').split(',').map((s) => s.trim()).filter(Boolean);
+  const list = (text ?? 'javascript')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   for (const l of list) {
     if (!(BOT_LANGUAGES as readonly string[]).includes(l)) throw new ConfigError(`LEAGUE_LANGUAGES に知らない言語があります: ${l}`);
   }
@@ -77,7 +78,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
   const applyMode = env.LEAGUE_APPLY_MODE ?? 'off';
   if (applyMode !== 'off' && applyMode !== 'manual') throw new ConfigError('LEAGUE_APPLY_MODE は off か manual にしてください');
   if (applyMode !== 'off' && adminToken === null) {
-    throw new ConfigError('公開申請を受け付けるには、承認に使う LEAGUE_ADMIN_TOKEN (32 文字以上) が必要です');
+    throw new ConfigError('一般参加を受け付けるには、確かめに使う LEAGUE_ADMIN_TOKEN (32 文字以上) が必要です');
   }
   const positive = (name: string, fallback: number, max: number): number => {
     const v = env[name] === undefined ? fallback : Number(env[name]);
@@ -92,8 +93,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
     adminToken,
     codeDays: positive('LEAGUE_CODE_DAYS', 30, 3000),
     applyMode,
-    applyMaxPending: positive('LEAGUE_APPLY_MAX_PENDING', 200, 10_000),
-    applyRevealDays: positive('LEAGUE_APPLY_REVEAL_DAYS', 7, 365),
+    joinMaxPerDay: positive('LEAGUE_JOIN_MAX_PER_DAY', 50, 10_000),
     anchors: ANCHORS,
     anchorsEnabled: env.LEAGUE_ANCHORS !== 'off',
     languages: parseLanguages(env.LEAGUE_LANGUAGES),

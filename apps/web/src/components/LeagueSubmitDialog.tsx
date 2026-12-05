@@ -2,9 +2,13 @@
 // リーグに組み込んだビルドだけで読み込む (routes/Create.tsx が、VITE_LEAGUE_URL のあるときだけ import する。デスクトップ版には入らない)。
 //
 // 流れ: 確かめる (ログイン済みか)
-//   → 未ログイン: 招待コードを入れてログイン (ここで済む)。コードがない人には、申し込みの案内 (受け付けているとき。リーグの画面へ、別のタブ)
-//                 か、管理者からもらうことと、ブロックの保存を案内する
-//   → ログイン済み: 「〇〇 さんとして出します」を見せて、出す。ログインしただけでは、出さない
+//   → 未ログイン: 一般参加を受け付けているときは、「はじめて」と「参加コードを持っている」を、同じ大きさで並べて聞く
+//                 (ログインが切れた子や、講習会でコードをもらった子が、まちがえて新しく作らないように。ブラウザには何も覚えない:
+//                  講習会などでは、同じ PC をほかの人も使うため)。
+//                 「はじめて」は、参加してエントリーまで済ませる (参加コードは、エントリーのあとに見せて、ファイルにも保存できる)。
+//                 どちらもできない人には、運営の人からもらうことと、ブロックの保存を案内する
+//   → ログイン済み: 「〇〇 さんとしてエントリーします」を見せて、出す。共用の PC で、前の人のまま出さないように、
+//                 「別の人としてはじめる」(ログアウトして、最初から) も置く
 //
 // プログラムを失わないために、開いた時点で、いまのブロックを「前回実行したプログラム」の場所に保存する (自動保存が入っているとき)。
 // コードをもらうまでのあいだに、タブを閉じたり、ブラウザに破棄されたり、同じ窓でリーグが開いたりしても、「作る」を開き直せば戻る。
@@ -15,6 +19,7 @@ import { downloadBlob, exportBlch } from '../blockly/files';
 import { generateDisplayCode } from '../blockly/setup';
 import { t, tf } from '../i18n';
 import { LEAGUE_URL } from '../lib/league';
+import { saveLeagueCode } from '../lib/leagueCodeFile';
 import { checkReady, latestEntry, league, LeagueError, type LeagueInfo, type LeagueMe } from '../lib/leagueSubmit';
 import { readLastRun, writeLastRun } from '../lib/settings';
 import { Modal } from './Modal';
@@ -26,7 +31,8 @@ type Stage =
   | { k: 'ready'; me: LeagueMe }
   | { k: 'sending'; me: LeagueMe }
   | { k: 'blocked'; reason: string; link: boolean }
-  | { k: 'done' }
+  /** code: 一般参加で入ったときの参加コード (ここで見せる。あとは、リーグのマイページで見られる)。name: その人の呼び名 */
+  | { k: 'done'; code?: string; name?: string }
   | { k: 'failed'; message: string };
 
 /** コードを間違えたとき、ヒントを出すまでの回数 */
@@ -112,6 +118,32 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
     }
   };
 
+  /** 一般参加: その場で参加して、そのままエントリーする。参加コードは、エントリーのあとに見せる */
+  const joinAndSend = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { code: joinedCode } = await league.join();
+      const me = await league.me();
+      if (!me) throw new LeagueError(t('ログインできませんでした。もう一度ためしてください。'), 401);
+      const r = checkReady(me, source.current);
+      if (!r.ok) return setStage({ k: 'blocked', reason: r.reason, link: true });
+      try {
+        await league.submit(source.current);
+      } catch (err) {
+        // 参加はできている。エントリーだけ、やり直せるようにする
+        setStage({ k: 'ready', me });
+        setError(err instanceof Error ? err.message : String(err));
+        return;
+      }
+      setStage({ k: 'done', code: joinedCode, name: me.nickname });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = async (me: LeagueMe): Promise<void> => {
     setStage({ k: 'sending', me });
     setError(null);
@@ -128,6 +160,21 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       }
       setStage({ k: 'ready', me });
       setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  /** 共用の PC で、前の人のログインが残っていたとき: ログアウトして、最初から */
+  const switchUser = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await league.logout();
+      setHasCode('ask');
+      await check();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -152,9 +199,11 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       break;
 
     case 'login': {
+      // 一般参加を受け付けていて、まだどちらも選んでいない: 「はじめて」と「参加コードを持っている」を並べる
+      const askFirst = hasCode === 'ask' && info?.joinOpen === true;
       const saveBlock = (
         <>
-          <p>{t('あとでエントリーするときは、先に保存しておこう。招待コードをもらったら、保存したファイルを「読み込み」で開いて、もういちど「リーグにエントリー」を押そう。')}</p>
+          <p>{t('あとでエントリーするときは、先に保存しておこう。参加コードをもらったら、保存したファイルを「読み込み」で開いて、もういちど「リーグにエントリー」を押そう。')}</p>
           <p className="league-dialog__sub">
             {draftSaved
               ? t('ブロックは、このブラウザにも保存しました。ページを開き直しても、もどります。')
@@ -169,17 +218,42 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       );
       body = (
         <>
-          <p>{t('作ったプログラムをエントリーすると、ほかの人のプログラムと自動で対戦して、ランキングが出ます。')}</p>
-          <p>
-            <strong>{t('まず、リーグにログインしてください。')}</strong>
-          </p>
-          {hasCode === 'ask' ? (
+          <p>{t('作ったプログラムをエントリーすると、ほかの人のプログラムと、自動で対戦します。')}</p>
+          {askFirst ? (
+            <div className="league-dialog__form">
+              <p>{tf('ブロック {n} 個', { n: blocks.current })}</p>
+              <p>
+                <strong>{t('リーグで戦わせるのは、はじめて？')}</strong>
+              </p>
+              {/* 2 つを同じ大きさで並べる (ログインが切れた子や、講習会でコードをもらった子が、まちがえて新しく作らないように) */}
+              <div className="league-dialog__choices">
+                <button className="btn btn--primary btn--big league-dialog__choice" disabled={busy} onClick={() => void joinAndSend()}>
+                  <span>{busy ? t('エントリーしています…') : t('はじめて')}</span>
+                  <small>{t('このまま戦わせる')}</small>
+                </button>
+                <button className="btn btn--primary btn--big league-dialog__choice" disabled={busy} onClick={() => setHasCode('yes')}>
+                  <span>{t('参加コードを持っている')}</span>
+                  <small>{t('前に戦わせた・コードをもらった')}</small>
+                </button>
+              </div>
+              {error && (
+                <p className="notice" role="alert">
+                  {error}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p>
+              <strong>{t('まず、リーグにログインしてください。')}</strong>
+            </p>
+          )}
+          {!askFirst && hasCode === 'ask' ? (
             <div className="league-dialog__form">
               <button className="btn btn--primary btn--big" onClick={() => setHasCode('yes')}>
-                {t('招待コードを持っている')}
+                {t('参加コードを持っている')}
               </button>
               <button className="btn btn--big" onClick={() => setHasCode('no')}>
-                {t('招待コードを持っていない')}
+                {t('参加コードを持っていない')}
               </button>
             </div>
           ) : null}
@@ -187,7 +261,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
             <>
               <form className="league-dialog__form" onSubmit={(e) => void login(e)}>
                 <label className="league-dialog__field">
-                  <span>{t('招待コード')}</span>
+                  <span>{t('参加コード')}</span>
                   <input
                     className="input league-dialog__code"
                     value={code}
@@ -211,38 +285,21 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
                   {busy ? t('ログインしています…') : t('ログインする')}
                 </button>
               </form>
-              <p className="league-dialog__sub">{t('招待コードは、ほかの人に教えないでください。')}</p>
+              <p className="league-dialog__sub">{t('参加コードは、自分だけのコードです。ほかの人には教えないでね。')}</p>
               <p>
                 <button className="btn" onClick={() => setHasCode('no')}>
-                  {t('招待コードを持っていないとき')}
+                  {t('参加コードを持っていないとき')}
                 </button>
               </p>
             </>
           ) : null}
           {hasCode === 'no' ? (
             <>
-              {info?.applyOpen ? (
-                <>
-                  <p>{t('招待コードを持っていない人は、次の順番で進めます。')}</p>
-                  <ol>
-                    <li>{t('下のボタンで、申し込みのページを開いて、ニックネームを申し込む')}</li>
-                    <li>{t('出てきた「受付キー」を、控えておく (なくすと、申し込みからやり直し)')}</li>
-                    <li>{t('しばらくしてから、申し込みのページの「受付キーで状態を見る」に、受付キーを入れる。「承認されました」と出たら、招待コードが見られる (まだのときは、また、しばらくしてから)')}</li>
-                    <li>{t('招待コードでログインして、ここにもどる')}</li>
-                  </ol>
-                  <p className="league-dialog__sub">{t('管理者が確認してから決まるので、時間がかかることがあります。知らせは出ないので、自分で見にいってください。承認されたら、早めにコードを見てください。見られる期間があります。')}</p>
-                  <a className="btn btn--primary" href={`${leagueUrl}/apply`} target="_blank" rel="noopener noreferrer">
-                    {t('申し込みのページを開く')}
-                  </a>
-                  <p className="league-dialog__sub">{t('新しいタブで開きます。この画面は、そのまま残ります。')}</p>
-                </>
-              ) : (
-                <p>{t('招待コードは、管理者からもらいます。持っていないときは、管理者に聞いてください。')}</p>
-              )}
+              <p>{t('参加コードは、運営の人からもらえます。持っていないときは、運営の人に聞いてください。')}</p>
               {saveBlock}
               <p>
                 <button className="btn" onClick={() => setHasCode('yes')}>
-                  {t('招待コードを入力する')}
+                  {t('参加コードを入力する')}
                 </button>
               </p>
             </>
@@ -263,11 +320,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
             <strong>{tf('{name} さんとしてエントリーします。', { name: me.nickname })}</strong>
           </p>
           <p>{tf('ブロック {n} 個', { n: blocks.current })}</p>
-          <p>
-            {latest
-              ? tf('いまのプログラム (レーティング {rating}・{games} 試合) と入れ替わります。レーティングは引き継ぎます。', { rating: Math.round(latest.rating), games: latest.games })
-              : t('はじめてのエントリーです。')}
-          </p>
+          <p>{latest ? tf('いまのプログラム (レーティング {rating}・{games} 試合) と入れ替わります。レーティングは引き継ぎます。', { rating: Math.round(latest.rating), games: latest.games }) : t('はじめてのエントリーです。')}</p>
           {error && (
             <p className="notice" role="alert">
               {error}
@@ -277,8 +330,11 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
       );
       actions = (
         <>
-          <button className="btn btn--primary" onClick={() => void send(me)} disabled={sending}>
+          <button className="btn btn--primary" onClick={() => void send(me)} disabled={sending || busy}>
             {sending ? t('エントリーしています…') : t('エントリー')}
+          </button>
+          <button className="btn" onClick={() => void switchUser()} disabled={sending || busy}>
+            {tf('{name} ではない', { name: me.nickname })}
           </button>
           <button className="btn" onClick={close} disabled={sending}>
             {t('やめる')}
@@ -310,6 +366,17 @@ export default function LeagueSubmitDialog({ workspace, autoSave, onClose }: Pro
             <strong>{t('エントリーしました。')}</strong>
           </p>
           <p>{t('対戦は、自動で行われます。結果は、リーグの画面で見られます。')}</p>
+          {stage.code ? (
+            <>
+              {stage.name ? <p>{tf('リーグでの名前は「{name}」です。', { name: stage.name })}</p> : null}
+              <p>{t('あなたの参加コードです。別のパソコンやタブレットで続けるときに使うので、メモするか、ファイルに保存してね。ほかの人には教えないでね。')}</p>
+              <p className="league-dialog__key">{stage.code}</p>
+              <button className="btn" onClick={() => saveLeagueCode(stage.code!, stage.name)}>
+                {t('参加コードをファイルに保存する')}
+              </button>
+              <p className="league-dialog__sub">{t('リーグのマイページでも、また見られます。')}</p>
+            </>
+          ) : null}
           <a className="btn btn--primary" href={leagueUrl} target="_blank" rel="noopener noreferrer">
             {t('リーグで見る')}
           </a>

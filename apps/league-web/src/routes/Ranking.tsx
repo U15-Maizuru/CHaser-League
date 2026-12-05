@@ -121,7 +121,7 @@ function Rows({ rows, mine, ranked, grouped = false }: { rows: Row[]; mine: Set<
 
 /** me が null のときは、ログインしていない人が見ている (管理アプリで公開しているときだけ) */
 export function RankingPage({ me }: { me: Me | null }) {
-  // グループの名前は出さない (先生の管理用の名前なので)。「自分のグループ」とだけ出す
+  // グループの名前は出さない (運営の人の管理用の名前なので)。「自分のグループ」とだけ出す
   const canGroup = me?.groupRanking === true;
   const [scope, setScopeState] = useState<Scope>(() => initialScope(canGroup));
   const [data, setData] = useState<Ranking | null>(null);
@@ -153,7 +153,7 @@ export function RankingPage({ me }: { me: Me | null }) {
         .then((r) => alive && (setData(r), setError(null), setLoadedAt(Date.now())))
         .catch((e: unknown) => {
           if (!alive) return;
-          // 開いている間に、先生がグループの中の順位を見せないようにしたときは、みんなの順位に戻す
+          // 開いている間に、運営の人がグループの中の順位を見せないようにしたときは、みんなの順位に戻す
           if (grouped && e instanceof ApiError && e.status === 403) return void (setData(null), setScopeState('all'));
           setError(e instanceof Error ? e.message : String(e));
         });

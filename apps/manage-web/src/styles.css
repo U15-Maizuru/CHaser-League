@@ -45,7 +45,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.5 system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    'Hiragino Sans',
+    'Noto Sans JP',
+    sans-serif;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior-y: contain;
 }
@@ -396,4 +401,20 @@ label.field {
 .kv dd {
   margin: 0;
   text-align: right;
+}
+
+/* 確かめ待ちの、プログラムの中身 */
+.source {
+  margin: 0 0 12px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg, #f3f5f9);
+  font:
+    12px/1.5 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre;
 }

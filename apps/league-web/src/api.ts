@@ -35,8 +35,14 @@ export interface Me {
   nameRequest: NameRequest | null;
   languages: Language[];
   entries: MyEntry[];
-  /** 自分のグループの中の順位を見られるか (公開申請で入った人と、先生が見せないにしたグループの人は、見られない) */
+  /** 自分のグループの中の順位を見られるか (一般参加で入った人と、運営の人が見せないにしたグループの人は、見られない) */
   groupRanking: boolean;
+  /** 確かめ待ち: 運営の人が確かめるまで、組み込みの AI とだけ対戦し、順位表にのらない (理由は来ない) */
+  underReview: boolean;
+  /** 試合を止めている (運営の人が確かめるまで。理由は来ない) */
+  stopped: boolean;
+  /** ニックネームを申し込めるか (一般参加の人などは、呼び名だけ) */
+  nicknameAllowed: boolean;
   /** 呼び名と、順位表と名前を見せる範囲 */
   profile: Profile;
 }
@@ -53,13 +59,13 @@ export interface Profile {
   codename: string;
   /** 管理者が、公開の順位表ではニックネームを見せないようにしているか (本人の選択より優先) */
   hidden: boolean;
-  /** いま効いている範囲 (本人の選択か、先生の決めた最初の値。先生の上限で狭まる) */
+  /** いま効いている範囲 (本人の選択か、運営の人の決めた最初の値。運営の人の上限で狭まる) */
   ranking: RankingScope;
   nickname: NicknameScope;
-  /** 選べる範囲 (先生の上限まで) */
+  /** 選べる範囲 (運営の人の上限まで) */
   rankingChoices: RankingScope[];
   nicknameChoices: NicknameScope[];
-  /** ニックネームを見せ合うグループに入っている (公開申請で入った人は false) */
+  /** ニックネームを見せ合うグループに入っている (一般参加で入った人は false) */
   inGroup: boolean;
 }
 
@@ -113,12 +119,11 @@ export interface PairDetail {
   logs: Record<string, [string, string]>;
 }
 
-/** 公開申請の状態 (受付キーで見る)。承認済みのときだけ、招待コードが入る */
-export type ApplyStatus =
-  | { state: 'pending'; nickname: string }
-  | { state: 'rejected'; nickname: string; reason: string | null }
-  | { state: 'approved'; nickname: string; code: string; expiresAt: number | null }
-  | { state: 'reveal-ended' | 'revoked' | 'expired'; nickname: string };
+/** 入口の画面に見せる、にぎわい (いま対戦している参加者の数と、今日の試合の数)。参加者が少ないうちは、サーバーが null を返す */
+export interface Activity {
+  players: number;
+  gamesToday: number;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -147,21 +152,19 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 }
 
 export const api = {
-  /** ログイン不要。公開申請を受け付けているか */
-  info: () => call<{ publicRanking: boolean; applyOpen: boolean; notice: string | null }>('GET', '/api/league/info'),
-  /** website: 人には見えない罠の項目の値 (人はいつも空。ボットが埋めると、サーバーは受け付けた振りをして何も保存しない) */
-  apply: (nickname: string, website: string) => call<{ receiptKey: string }>('POST', '/api/league/apply', { nickname, website }),
-  applyStatus: (receiptKey: string) => call<ApplyStatus>('POST', '/api/league/apply/status', { receiptKey }),
+  /** ログイン不要。ランキングの公開・一般参加の受付・お知らせ・にぎわい */
+  info: () => call<{ publicRanking: boolean; joinOpen: boolean; notice: string | null; activity: Activity | null }>('GET', '/api/league/info'),
   login: (code: string) => call<{ userId: string }>('POST', '/api/league/login', { code }),
   codenames: () => call<{ candidates: string[] }>('GET', '/api/league/me/codenames'),
+  /** 自分の参加コード (別の端末で続けるときに使う。ログインしている本人だけ) */
+  myCode: () => call<{ code: string }>('GET', '/api/league/me/code'),
   setProfile: (input: { codename?: string; ranking?: RankingScope; nickname?: NicknameScope }) => call<{ profile: Profile }>('POST', '/api/league/me/profile', input),
-  /** ニックネームを申し込む (先生が確かめるまで、いまの名前のまま)。確認待ちの前の申請は、置き換わる */
+  /** ニックネームを申し込む (運営の人が確かめるまで、いまの名前のまま)。確認待ちの前の申請は、置き換わる */
   requestNickname: (nickname: string) => call<{ nameRequest: NameRequest }>('POST', '/api/league/me/nickname', { nickname }),
   cancelNicknameRequest: () => call('POST', '/api/league/me/nickname/cancel', {}),
   logout: () => call('POST', '/api/league/logout', {}),
   me: () => call<Me>('GET', '/api/league/me'),
-  source: (entryId: string) =>
-    call<{ source: string; language: Language; name: string }>('GET', `/api/league/me/entries/${encodeURIComponent(entryId)}/source`),
+  source: (entryId: string) => call<{ source: string; language: Language; name: string }>('GET', `/api/league/me/entries/${encodeURIComponent(entryId)}/source`),
   /** 表示名は、サーバーが、ニックネームから決める。名前は送らない */
   submit: (input: { language: Language; source: string }) => call<{ entry: MyEntry }>('POST', '/api/league/submissions', input),
   /** scope 'group': 自分のグループの中の順位 (ログインしていて、me.groupRanking のときだけ) */

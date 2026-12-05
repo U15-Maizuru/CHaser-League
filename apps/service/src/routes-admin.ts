@@ -1,12 +1,11 @@
 // 管理 API (/api/admin/*)。合言葉 (Authorization: Bearer ...) が要る。管理者の PC の CLI (`invite remote`) から使う。
-// 招待コードの一括発行・一覧・失効と、公開申請の承認・却下。
+// 招待コードの一括発行・一覧・失効と、確かめ待ちの人の OK。
 
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Router } from 'express';
 import { buildLeagueSettings, buildStatus } from './admin-views.js';
 import type { AgentState } from './agent-state.js';
-import type { ApplyService } from './apply.js';
 import { createBackup, parseBackup, restoreBackup, summarize } from './backup.js';
 import type { CodeAdmin } from './codes.js';
 import { MAX_DEVICES, type DeviceRegistry } from './devices.js';
@@ -14,7 +13,9 @@ import { PUBLIC_APPLY_GROUP } from '@league/invite';
 import { ACTIVE_DAYS_MAX, type LeagueService, type Viewer } from './core.js';
 import { bearer, handle, requireJson } from './http.js';
 import type { NameRequests } from './name-requests.js';
+import type { JoinService } from './join.js';
 import type { ParticipantAdmin } from './participants.js';
+import type { ReviewAdmin } from './reviews.js';
 import { TimedSwitch } from './runtime-settings.js';
 import { UserError } from './errors.js';
 
@@ -22,7 +23,9 @@ import type { ServerLedger } from './server-ledger.js';
 
 export interface AdminRouteDeps {
   codes: CodeAdmin;
-  apply: ApplyService;
+  join: JoinService;
+  /** 確かめ待ちの人の、一覧・OK・戻す */
+  reviews: ReviewAdmin;
   service: LeagueService;
   ledger: ServerLedger;
   participants: ParticipantAdmin;
@@ -41,7 +44,7 @@ export interface AdminRouteDeps {
 }
 
 export function adminRouter(deps: AdminRouteDeps): Router {
-  const { codes, apply, service, ledger, participants, nameRequests } = deps;
+  const { codes, join, reviews, service, ledger, participants, nameRequests } = deps;
   const router = express.Router();
   /** URL の中のグループの ID */
   const groupId = (raw: string): number => (/^[0-9]{1,9}$/.test(raw) ? Number(raw) : Number.NaN);
@@ -50,7 +53,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、招待コードが入る
     next();
   });
-  // 完全バックアップ (戻せる形式)。ニックネーム・プログラム・申請の受付キーのハッシュが入る。pairs=1 で棋譜も入れる
+  // 完全バックアップ (戻せる形式)。ニックネーム・プログラムが入る。pairs=1 で棋譜も入れる
   router.get('/backup', (req, res) => {
     res.json({ ok: true, backup: createBackup(deps.dataDir, deps.now(), { includePairs: req.query.pairs === '1' }) });
   });
@@ -90,7 +93,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
 
   // 管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う
   router.get('/status', (_req, res) => {
-    res.json({ ok: true, ...buildStatus({ service, apply, codes, agent: deps.agent }) });
+    res.json({ ok: true, ...buildStatus({ service, join, ledger, codes, agent: deps.agent }) });
   });
 
   // 一括発行 (講習会で配る、など)。ニックネームは、その場でサーバーの台帳に登録される。応答に、コードが入る
@@ -103,8 +106,8 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
-  // リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・公開申請の受付)。変えた値は保存されて、再起動しても残る
-  const leagueSettings = () => buildLeagueSettings(service, apply);
+  // リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・参加の受付)。変えた値は保存されて、再起動しても残る
+  const leagueSettings = () => buildLeagueSettings(service, join);
   router.get('/settings', (_req, res) => {
     res.json({ ok: true, ...leagueSettings() });
   });
@@ -114,23 +117,25 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     requireJson,
     handle((req, res) => {
       // 渡された設定だけ変える。どれかが正しくなければ、何も変えない (先に全部確かめる)
-      const body = (req.body ?? {}) as { activeWithinDays?: unknown; paused?: unknown; anchorsEnabled?: unknown; publicRankingHours?: unknown; applyHours?: unknown };
-      const { activeWithinDays: days, paused, anchorsEnabled, publicRankingHours, applyHours } = body;
-      if (days === undefined && paused === undefined && anchorsEnabled === undefined && publicRankingHours === undefined && applyHours === undefined) {
+      const body = (req.body ?? {}) as { activeWithinDays?: unknown; paused?: unknown; anchorsEnabled?: unknown; publicRankingHours?: unknown; joinHours?: unknown; resumeJoin?: unknown };
+      const { activeWithinDays: days, paused, anchorsEnabled, publicRankingHours, joinHours, resumeJoin } = body;
+      if (days === undefined && paused === undefined && anchorsEnabled === undefined && publicRankingHours === undefined && joinHours === undefined && resumeJoin === undefined) {
         throw new UserError('変える設定がありません');
       }
+      if (resumeJoin !== undefined && resumeJoin !== true) throw new UserError('一般参加の再開の指定が正しくありません');
       if (paused !== undefined && typeof paused !== 'boolean') throw new UserError('一時停止するかどうかの指定が正しくありません');
       if (anchorsEnabled !== undefined && typeof anchorsEnabled !== 'boolean') throw new UserError('組み込みの AI を使うかどうかの指定が正しくありません');
       if (days !== undefined && (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > ACTIVE_DAYS_MAX)) {
         throw new UserError(`対戦から外すまでの日数は、1〜${ACTIVE_DAYS_MAX} の整数にしてください`);
       }
       const publicHours = publicRankingHours === undefined ? undefined : TimedSwitch.checkHours(publicRankingHours, 'ランキングを公開する');
-      if (applyHours !== undefined) TimedSwitch.checkHours(applyHours, '申請を受け付ける');
+      if (joinHours !== undefined) TimedSwitch.checkHours(joinHours, '参加を受け付ける');
       if (days !== undefined) service.setActiveWithinDays(days);
       if (paused !== undefined) service.operations.setPaused(paused);
       if (anchorsEnabled !== undefined) service.setAnchorsEnabled(anchorsEnabled);
       if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
-      if (applyHours !== undefined) apply.setOpenHours(applyHours);
+      if (joinHours !== undefined) join.setOpenHours(joinHours);
+      if (resumeJoin === true) join.resumeAfterWarning();
       res.json({ ok: true, ...leagueSettings() });
     }),
   );
@@ -216,9 +221,9 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/groups/:id',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown };
-      const { name, validityDays, loginKeep, showRanking, visibility } = body;
-      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name, validityDays, loginKeep, showRanking, visibility }) });
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown; allowNickname?: unknown };
+      const { name, validityDays, loginKeep, showRanking, visibility, allowNickname } = body;
+      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name, validityDays, loginKeep, showRanking, visibility, allowNickname }) });
     }),
   );
   // このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに)
@@ -312,7 +317,8 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     '/participants/:userId/excluded',
     requireJson,
     handle((req, res) => {
-      participants.setExcluded(String(req.params.userId), (req.body as { excluded?: unknown } | undefined)?.excluded);
+      const body = req.body as { excluded?: unknown; note?: unknown; message?: unknown } | undefined;
+      participants.setExcluded(String(req.params.userId), body?.excluded, body?.note, body?.message);
       res.json({ ok: true, participants: participants.list() });
     }),
   );
@@ -370,33 +376,38 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
-  // 台帳と申請の写し (バックアップ用)。ニックネームが入る。受付キーのハッシュは入らない
+  // 台帳の写し (バックアップ用)。ニックネームが入る
   router.get('/export', (_req, res) => {
-    res.json({ ok: true, ledger: ledger.snapshot(), applications: apply.list('all') });
+    res.json({ ok: true, ledger: ledger.snapshot() });
   });
 
-  // 公開申請の一覧 (受付キーは入らない)。?state=pending / approved / rejected (ないときは全部)
-  router.get('/applications', (req, res) => {
-    const s = req.query.state;
-    const state = s === 'pending' || s === 'approved' || s === 'rejected' ? s : 'all';
-    res.json({ ok: true, applications: apply.list(state) });
+  // 確かめ待ちの人 (組み込みの AI とだけ対戦している人)。プログラムの中身は /reviews/:serial/source
+  router.get('/reviews', (_req, res) => {
+    res.json({ ok: true, reviews: reviews.list() });
   });
 
-  router.post(
-    '/applications/:id/approve',
-    requireJson,
+  router.get(
+    '/reviews/:serial/source',
     handle((req, res) => {
-      const body = (req.body ?? {}) as { nickname?: unknown };
-      res.json({ ok: true, application: apply.approve(req.params.id, body.nickname) });
+      res.json({ ok: true, program: reviews.source(req.params.serial) });
     }),
   );
 
   router.post(
-    '/applications/:id/reject',
+    '/reviews/:serial/ok',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { reason?: unknown };
-      res.json({ ok: true, application: apply.reject(req.params.id, body.reason) });
+      reviews.ok(req.params.serial);
+      res.json({ ok: true });
+    }),
+  );
+
+  router.post(
+    '/reviews/:serial/hold',
+    requireJson,
+    handle((req, res) => {
+      reviews.hold(req.params.serial);
+      res.json({ ok: true });
     }),
   );
 

@@ -14,8 +14,8 @@ const AUDIT_TEXT: Record<string, string> = {
   resume: '試合を再開',
   'notice-set': 'お知らせを出した',
   'notice-clear': 'お知らせを消した',
-  'application-approve': '申請を承認',
-  'application-reject': '申請を却下',
+  'review-ok': '確かめ待ちに OK',
+  'review-hold': '確かめ待ちに戻す',
   'name-approve': 'ニックネームの申請を承認',
   'name-reject': 'ニックネームの申請を却下',
   'name-approve-all': 'ニックネームの申請をまとめて承認',
@@ -80,10 +80,7 @@ export function PhonesSection() {
   return (
     <>
       <ActionMessages error={error ?? loadError} message={message} />
-      <Card
-        title="スマホで管理する"
-        description="登録したスマホで、申請の承認・状況の確認・試合の一時停止・参加者の対応・ランキングの確認ができ、新しい申請などの通知も届きます。管理の合言葉は、スマホには渡しません。"
-      >
+      <Card title="スマホで管理する" description="登録したスマホで、申請の承認・状況の確認・試合の一時停止・参加者の対応・ランキングの確認ができ、新しい申請などの通知も届きます。管理の合言葉は、スマホには渡しません。">
         {pair ? (
           <>
             <PairCode
@@ -125,52 +122,52 @@ export function PhonesSection() {
           <p className="muted">まだ、登録したスマホはありません</p>
         ) : (
           <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>名前</th>
-                <th>登録した日</th>
-                <th>最後に使った</th>
-                <th>通知</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {devices.map((d) => (
-                <tr key={d.id}>
-                  <td>{d.name}</td>
-                  <td>{dateTime(d.createdAt)}</td>
-                  <td>{dateTime(d.lastSeenAt)}</td>
-                  <td>{d.pushEnabled ? 'オン' : 'オフ'}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn--warn"
-                      onClick={() =>
-                        void (async () => {
-                          const ok = await confirm({
-                            title: `「${d.name}」の登録を解除しますか`,
-                            message: '解除すると、そのスマホは、すぐに使えなくなります (なくしたときや、手放すときに)。もう一度使うには、新しい登録コードが要ります。',
-                            confirmLabel: '解除する',
-                            level: 'warn',
-                          });
-                          if (!ok) return;
-                          void run(async () => {
-                            const rest = await unwrap(bridge.deleteDevice(d.id));
-                            setValue(value === null ? null : { ...value, devices: rest });
-                            void reload();
-                            return `「${d.name}」の登録を解除しました`;
-                          });
-                        })()
-                      }
-                    >
-                      解除
-                    </button>
-                  </td>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>名前</th>
+                  <th>登録した日</th>
+                  <th>最後に使った</th>
+                  <th>通知</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {devices.map((d) => (
+                  <tr key={d.id}>
+                    <td>{d.name}</td>
+                    <td>{dateTime(d.createdAt)}</td>
+                    <td>{dateTime(d.lastSeenAt)}</td>
+                    <td>{d.pushEnabled ? 'オン' : 'オフ'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn--warn"
+                        onClick={() =>
+                          void (async () => {
+                            const ok = await confirm({
+                              title: `「${d.name}」の登録を解除しますか`,
+                              message: '解除すると、そのスマホは、すぐに使えなくなります (なくしたときや、手放すときに)。もう一度使うには、新しい登録コードが要ります。',
+                              confirmLabel: '解除する',
+                              level: 'warn',
+                            });
+                            if (!ok) return;
+                            void run(async () => {
+                              const rest = await unwrap(bridge.deleteDevice(d.id));
+                              setValue(value === null ? null : { ...value, devices: rest });
+                              void reload();
+                              return `「${d.name}」の登録を解除しました`;
+                            });
+                          })()
+                        }
+                      >
+                        解除
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </Card>
@@ -180,24 +177,24 @@ export function PhonesSection() {
           <p className="muted">まだ、操作はありません</p>
         ) : (
           <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>日時</th>
-                <th>スマホ</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {value.audit.map((a, i) => (
-                <tr key={`${a.at}-${i}`}>
-                  <td>{dateTime(a.at)}</td>
-                  <td>{deviceName(devices, a)}</td>
-                  <td>{AUDIT_TEXT[a.action] ?? a.action}</td>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>日時</th>
+                  <th>スマホ</th>
+                  <th>操作</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {value.audit.map((a, i) => (
+                  <tr key={`${a.at}-${i}`}>
+                    <td>{dateTime(a.at)}</td>
+                    <td>{deviceName(devices, a)}</td>
+                    <td>{AUDIT_TEXT[a.action] ?? a.action}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </Card>

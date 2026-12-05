@@ -22,17 +22,17 @@ const EPOCH_JST_MS = Date.UTC(2025, 0, 1) - 9 * 3_600_000;
 export const MAX_SERIAL = 0xffffff;
 
 /**
- * 公開申請 (見知らぬ人がニックネームを申し込む) で発行するコードのグループ。台帳に、いつも固定の記録として入っている
+ * 一般参加 (だれでも「参加する」で入る) で作るコードのグループ (前は、公開申請)。台帳に、いつも固定の記録として入っている
  * (名前の付け直し・削除はできない)。一括発行でグループを指定しないときも、ここに入る
  */
 export const PUBLIC_APPLY_GROUP = 0;
-export const PUBLIC_APPLY_GROUP_NAME = '公開申請';
+export const PUBLIC_APPLY_GROUP_NAME = '一般参加';
+/** 前の名前 (公開申請で入った人のグループ)。台帳を読むときに、いまの名前に直す */
+export const LEGACY_PUBLIC_APPLY_GROUP_NAME = '公開申請';
 
 export type VerifyFailure = 'format' | 'signature' | 'expired' | 'revoked' | 'not-issued';
 
-export type VerifyResult =
-  | { ok: true; serial: number; expiryDay: number | null; expiresAt: number | null; userId: string }
-  | { ok: false; reason: VerifyFailure };
+export type VerifyResult = { ok: true; serial: number; expiryDay: number | null; expiresAt: number | null; userId: string } | { ok: false; reason: VerifyFailure };
 
 /** 日本時間の日付 (ms) → 期限の日数 */
 export function expiryDayOf(ms: number): number {

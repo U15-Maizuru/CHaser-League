@@ -2,29 +2,29 @@ import { useEffect, useState } from 'react';
 import { bridge } from '../bridge';
 import { PageHead } from '../components/Card';
 import { SubTabs } from '../components/SubTabs';
-import { ApplicationsPage } from './ApplicationsPage';
 import { NameRequestsPage } from './NameRequestsPage';
+import { ReviewsPage } from './ReviewsPage';
 
-export type RequestsTab = 'names' | 'applications';
+export type RequestsTab = 'names' | 'reviews';
 
 /**
- * 申請: 確認待ちを承認する入口を、1 か所に集める。
- * 〈名前の申請〉本人が出したニックネーム (最初のニックネームと付け直し)。〈公開申請〉見知らぬ人が出した、招待コードの申請。
- * 区切りの名前に、確認待ちの件数を出す。最初に開くのは、指定がなければ、確認待ちがあるほう (どちらもなければ、名前の申請)
+ * 確認待ち: 運営の人が確かめるものを、1 か所に集める。
+ * 〈確かめ待ち〉強い警告で試合を止めた人・運営の人が戻した人 (プログラムを読んで OK を出す)。一般参加で入って、自動 OK を待っている人も、たたんで出す (件数には入れない)。〈名前の申請〉本人が出したニックネーム (最初のニックネームと付け直し)。
+ * 区切りの名前に、件数を出す。最初に開くのは、指定がなければ、件数があるほう (どちらもなければ、確かめ待ち)
  */
 export function RequestsPage({ initialTab, refreshKey, onChanged }: { initialTab: RequestsTab | null; refreshKey: number; onChanged: () => void }) {
-  const [tab, setTab] = useState<RequestsTab>(initialTab ?? 'names');
-  const [counts, setCounts] = useState<{ names: number; applications: number } | null>(null);
+  const [tab, setTab] = useState<RequestsTab>(initialTab ?? 'reviews');
+  const [counts, setCounts] = useState<{ names: number; reviews: number } | null>(null);
   const [auto, setAuto] = useState(initialTab === null);
 
   const load = () => {
     void bridge.status().then((r) => {
       if (!r.ok) return;
-      setCounts({ names: r.value.nameRequestCount, applications: r.value.pendingCount });
-      // 指定がなければ、最初の 1 回だけ、確認待ちのあるほうを開く
+      setCounts({ names: r.value.nameRequestCount, reviews: r.value.reviewCount });
+      // 指定がなければ、最初の 1 回だけ、件数のあるほうを開く
       if (auto) {
         setAuto(false);
-        if (r.value.nameRequestCount === 0 && r.value.pendingCount > 0) setTab('applications');
+        if (r.value.reviewCount === 0 && r.value.nameRequestCount > 0) setTab('names');
       }
     });
   };
@@ -32,8 +32,8 @@ export function RequestsPage({ initialTab, refreshKey, onChanged }: { initialTab
   useEffect(load, [refreshKey]);
 
   const tabs = [
+    { id: 'reviews', label: counts?.reviews ? `確かめ待ち (${counts.reviews})` : '確かめ待ち' },
     { id: 'names', label: counts?.names ? `名前の申請 (${counts.names})` : '名前の申請' },
-    { id: 'applications', label: counts?.applications ? `公開申請 (${counts.applications})` : '公開申請' },
   ] as const;
 
   const changed = () => {
@@ -43,10 +43,10 @@ export function RequestsPage({ initialTab, refreshKey, onChanged }: { initialTab
 
   return (
     <section>
-      <PageHead title="申請" />
+      <PageHead title="確認待ち" />
       <SubTabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'names' ? <NameRequestsPage onChanged={changed} /> : null}
-      {tab === 'applications' ? <ApplicationsPage refreshKey={refreshKey} onChanged={changed} /> : null}
+      {tab === 'reviews' ? <ReviewsPage refreshKey={refreshKey} onChanged={changed} /> : null}
     </section>
   );
 }

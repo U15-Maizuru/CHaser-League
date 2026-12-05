@@ -19,9 +19,7 @@ export function agentState(status: AdminStatus): { tone: 'ok' | 'stale' | 'none'
   const last = status.agent.lastSeenAt;
   if (last === null) return { tone: 'none', text: 'まだ報告がありません', since: null };
   const since = ageText(status.now - last);
-  return status.now - last >= RUNNER_STALE_MINUTES * 60_000
-    ? { tone: 'stale', text: `報告が途絶えています (最後の報告は ${since})`, since }
-    : { tone: 'ok', text: `報告があります (最後の報告は ${since})`, since };
+  return status.now - last >= RUNNER_STALE_MINUTES * 60_000 ? { tone: 'stale', text: `報告が途絶えています (最後の報告は ${since})`, since } : { tone: 'ok', text: `報告があります (最後の報告は ${since})`, since };
 }
 
 /** 試合の実行プログラムとの通信の状態 (ok: 通信がある / stale: 途絶えている / none: まだ通信がない) */
@@ -29,9 +27,7 @@ export function runnerState(status: AdminStatus): { tone: 'ok' | 'stale' | 'none
   const last = status.runner.lastSeenAt;
   if (last === null) return { tone: 'none', text: 'まだ通信がありません', since: null };
   const since = ageText(status.now - last);
-  return status.now - last >= RUNNER_STALE_MINUTES * 60_000
-    ? { tone: 'stale', text: `通信が途絶えています (最後の通信は ${since})`, since }
-    : { tone: 'ok', text: `通信があります (最後の通信は ${since})`, since };
+  return status.now - last >= RUNNER_STALE_MINUTES * 60_000 ? { tone: 'stale', text: `通信が途絶えています (最後の通信は ${since})`, since } : { tone: 'ok', text: `通信があります (最後の通信は ${since})`, since };
 }
 
 function Stat({ label, value, sub, tone, onOpen }: { label: string; value: string; sub?: string; tone?: 'ok' | 'warn' | 'dim'; onOpen?: () => void }) {
@@ -69,22 +65,20 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
       {status.paused ? <Banner tone="warn">試合を一時停止しています。実行プログラムには、新しい試合を渡していません（「サーバー」→「試合」で再開）。</Banner> : null}
       {settings?.publicRanking.active ? (
         <Banner tone="warn">
-          ランキングを、招待コードなしで公開中です（{settings.publicRanking.until === null ? '' : `${dateTime(settings.publicRanking.until)} まで`}）
-          {soon(status.expires.publicRanking)}
+          ランキングを、招待コードなしで公開中です（{settings.publicRanking.until === null ? '' : `${dateTime(settings.publicRanking.until)} まで`}）{soon(status.expires.publicRanking)}
         </Banner>
       ) : null}
-      {settings?.apply.active ? (
+      {settings?.join.active ? (
         <Banner>
-          公開申請を受け付けています（{settings.apply.always || settings.apply.until === null ? '環境変数で、常に受け付け' : `${dateTime(settings.apply.until)} まで`}）
-          {soon(status.expires.apply)}
+          一般参加を受け付けています（{settings.join.always || settings.join.until === null ? '環境変数で、常に受け付け' : `${dateTime(settings.join.until)} まで`}）{soon(status.expires.join)}
         </Banner>
       ) : null}
       {settings?.notice ? <Banner>画面にお知らせを出しています: {settings.notice.text}</Banner> : null}
-      {status.pendingCount + status.nameRequestCount > 0 ? (
+      {status.reviewCount + status.nameRequestCount > 0 ? (
         <Banner>
-          確認待ちが {status.pendingCount + status.nameRequestCount} 件あります (名前の申請 {status.nameRequestCount} 件・公開申請 {status.pendingCount} 件){' '}
-          <button type="button" className="btn" onClick={() => go(status.nameRequestCount > 0 ? 'names' : 'applications')}>
-            申請を見る
+          確認待ちが {status.reviewCount + status.nameRequestCount} 件あります (プログラムの確認 {status.reviewCount} 人・名前の申請 {status.nameRequestCount} 件){' '}
+          <button type="button" className="btn" onClick={() => go(status.reviewCount > 0 ? 'reviews' : 'names')}>
+            確認待ちを見る
           </button>
         </Banner>
       ) : null}
@@ -113,8 +107,8 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
           <Alerts status={s} settings={settings.value} go={go} />
           <div className="quick" aria-label="よく使う操作">
             <span className="muted small">よく使う操作:</span>
-            <button type="button" className="btn" onClick={() => go(s.nameRequestCount > 0 || s.pendingCount === 0 ? 'names' : 'applications')}>
-              申請を確認する{s.pendingCount + s.nameRequestCount > 0 ? ` (${s.pendingCount + s.nameRequestCount})` : ''}
+            <button type="button" className="btn" onClick={() => go(s.reviewCount > 0 || s.nameRequestCount === 0 ? 'reviews' : 'names')}>
+              確認待ちを見る{s.reviewCount + s.nameRequestCount > 0 ? ` (${s.reviewCount + s.nameRequestCount})` : ''}
             </button>
             <button type="button" className="btn" onClick={() => go('people')}>
               参加者を探す

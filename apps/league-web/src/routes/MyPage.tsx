@@ -4,6 +4,7 @@ import { api, type Me, type MyEntry, type NicknameScope, type PairSummary, type 
 import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
 import { currentLang, t, tf } from '../i18n';
 import { LoginBadge } from './LoginBadge';
+import { LogoutButton } from './LogoutButton';
 import { NicknameForm } from './NicknameForm';
 import { VisibilityForm } from './VisibilityForm';
 
@@ -18,7 +19,46 @@ function unlistedNote(entry: MyEntry, ranking: RankingScope): string | null {
   return null;
 }
 
-function Current({ entry, ranking }: { entry: MyEntry; ranking: RankingScope }) {
+/** 確かめ待ちの人に見せる文 (理由は言わない。いまどうなっているかだけ)。stopped: 試合を止めている */
+function ReviewNote({ stopped }: { stopped: boolean }) {
+  return <p className="league-sub">{stopped ? t('いまは、対戦をお休みしています。運営の人が確かめたら、また対戦します。') : t('いまは、組み込みの AI と対戦しています。ほかの人と対戦するまで、もう少し待ってね。')}</p>;
+}
+
+/** 自分の参加コードを、もう一度見る (別のパソコンやタブレットで続けるとき)。押したときだけ取りに行く */
+function MyCode() {
+  const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const show = async () => {
+    setError(null);
+    try {
+      setCode((await api.myCode()).code);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <details className="card league-card league-details">
+      <summary>{t('参加コード')}</summary>
+      <p className="league-sub">{t('別のパソコンやタブレットで続けるときに使います。ほかの人には教えないでね。')}</p>
+      {code ? (
+        <p className="league-key">{code}</p>
+      ) : (
+        <p>
+          <button type="button" className="btn" onClick={() => void show()}>
+            {t('参加コードを見る')}
+          </button>
+        </p>
+      )}
+      {error ? (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </details>
+  );
+}
+
+function Current({ entry, ranking, underReview, stopped }: { entry: MyEntry; ranking: RankingScope; underReview: boolean; stopped: boolean }) {
   const note = unlistedNote(entry, ranking);
   return (
     <section className="card league-card" aria-labelledby="mp-current">
@@ -31,12 +71,14 @@ function Current({ entry, ranking }: { entry: MyEntry; ranking: RankingScope }) 
       <p className="league-current__name">{entry.name}</p>
       <p className="league-sub">
         {languageText(entry.language)} · {dateTime(entry.createdAt)}
-        {entry.proxy ? ` ${t('(管理者が代わりにエントリー)')}` : ''}
+        {entry.proxy ? ` ${t('(運営の人が代わりにエントリー)')}` : ''}
       </p>
       {entry.suspendedReason ? (
         <p className="notice" role="status">
           {entry.suspendedReason}
         </p>
+      ) : underReview ? (
+        <ReviewNote stopped={stopped} />
       ) : null}
       <dl className="league-stats">
         {entry.groupRank ? (
@@ -71,7 +113,7 @@ function Current({ entry, ranking }: { entry: MyEntry; ranking: RankingScope }) 
   );
 }
 
-export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => void; onLogout: () => void }) {
+export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
   // 入れ替えたあとの古いプログラムは、履歴に回す。いま動いている (お休み中を含む) のは、新しい方の 1 つ
   const current = me.entries.find((e) => e.status !== 'retired');
   const past = me.entries.filter((e) => e !== current);
@@ -148,25 +190,26 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
         <LoginBadge me={me} />
       </header>
       <div className="page__scroll league-stack">
-        {/* 0. ニックネームが、まだ決まっていない人には、いちばん上で、決めてもらう */}
-        {me.provisional ? (
+        {/* 0. ニックネームが、まだ決まっていない人には、いちばん上で、決めてもらう (ニックネームを使える人だけ。一般参加の人などは、呼び名だけ) */}
+        {me.provisional && me.nicknameAllowed ? (
           <section className="card league-card" aria-labelledby="mp-nick">
             <h2 className="league-h2" id="mp-nick">
               {t('ニックネームを決めよう')}
             </h2>
-            <p className="league-sub">{t('ランキングなどに出る名前です。本名は入れないでください。')}</p>
-            <p className="league-sub">{tf('先生が確かめるまで、いまの名前 ({name}) のまま遊べます。', { name: me.nickname })}</p>
+            <p className="league-sub">{t('ほかの人に見せる名前です。本名は入れないでください。')}</p>
+            <p className="league-sub">{tf('運営の人が確かめるまで、いまの名前 ({name}) のまま遊べます。', { name: me.nickname })}</p>
             <NicknameForm me={me} onChange={onChange} />
           </section>
         ) : null}
 
         {/* 1. いまの状態 (開いて、まず知りたいこと) */}
         {current ? (
-          <Current entry={current} ranking={profile.ranking} />
+          <Current entry={current} ranking={profile.ranking} underReview={me.underReview} stopped={me.stopped} />
         ) : (
           <section className="card league-card">
             <h2 className="league-h2">{t('いまのプログラム')}</h2>
             <p className="league-sub">{t('まだプログラムをエントリーしていません。')}</p>
+            {me.underReview ? <ReviewNote stopped={me.stopped} /> : null}
           </section>
         )}
 
@@ -180,6 +223,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
               : t('「作る」で保存したファイル (.blch) を選んで、「エントリー」を押してください。')}
             {current ? t('前のプログラムと入れ替わります (レーティングは引き継ぎます)。') : null}
           </p>
+          <p className="league-sub">{t('「作る」の「リーグにエントリー」からも、エントリーできます。')}</p>
           <label className="league-field">
             <span>{t('ファイル')}</span>
             <input ref={fileInput} type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -214,9 +258,7 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
                     <Link to={`/pairs/${p.id}`} className="league-pair">
                       <span className="league-pair__when">{dateTime(p.at)}</span>
                       <span className="league-pair__vs">{tf('{name} と', { name: opp.name })}</span>
-                      <span className={`league-pair__score league-pair__score--${myScore > 1 ? 'win' : myScore < 1 ? 'lose' : 'draw'}`}>
-                        {myScore > 1 ? t('勝ち越し') : myScore < 1 ? t('負け越し') : t('五分')}
-                      </span>
+                      <span className={`league-pair__score league-pair__score--${myScore > 1 ? 'win' : myScore < 1 ? 'lose' : 'draw'}`}>{myScore > 1 ? t('勝ち越し') : myScore < 1 ? t('負け越し') : t('五分')}</span>
                       <span className="league-sub">{p.games.map((g) => reasonText(g.reason)).join(' / ')}</span>
                     </Link>
                   </li>
@@ -251,18 +293,18 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
         {/* 名前と順位表の設定 (たまにしか使わないので、たたんでおく): ニックネームの付け直し・順位表にのせる範囲・ニックネームを見せる人・呼び名 */}
         <details className="card league-card league-details" open={me.nameRequest !== null}>
           <summary>{t('名前と順位表の設定')}</summary>
-          {me.provisional ? null : (
+          {me.provisional || !me.nicknameAllowed ? null : (
             <>
               <h3 className="league-h3">{t('ニックネームを変える')}</h3>
               <p className="league-sub">
-                {t('いまのニックネーム')}: <strong>{me.nickname}</strong>。{t('先生が確かめると、変わります。')}
+                {t('いまのニックネーム')}: <strong>{me.nickname}</strong>。{t('運営の人が確かめると、変わります。')}
               </p>
               <NicknameForm me={me} onChange={onChange} />
             </>
           )}
-          <VisibilityForm profile={profile} groupRanking={me.groupRanking} onPick={(input) => void changeProfile(input)} />
+          <VisibilityForm profile={profile} groupRanking={me.groupRanking} showNickname={!me.provisional} onPick={(input) => void changeProfile(input)} />
           <h3 className="league-h3">{t('呼び名')}</h3>
-          <p className="league-sub">{t('ニックネームを見せない人には、この呼び名が見えます。')}</p>
+          <p className="league-sub">{me.provisional ? t('リーグでは、この呼び名で見えます。') : t('ニックネームを見せない人には、この呼び名が見えます。')}</p>
           <p>
             {t('いまの呼び名')}: <strong>{profile.codename}</strong>{' '}
             <button type="button" className="btn" onClick={() => void loadCandidates()}>
@@ -286,10 +328,10 @@ export function MyPage({ me, onChange, onLogout }: { me: Me; onChange: () => voi
           ) : null}
         </details>
 
+        <MyCode />
+
         <div className="league-actions">
-          <button className="btn" onClick={onLogout}>
-            {t('ログアウト')}
-          </button>
+          <LogoutButton name={me.nickname} />
         </div>
       </div>
     </div>

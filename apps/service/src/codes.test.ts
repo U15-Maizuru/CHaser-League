@@ -47,7 +47,12 @@ describe('招待コードの一括発行', () => {
 
     // 一覧には、コードそのものは入らない
     const list = await issued();
-    expect(list.filter((v) => v.groupName === '講習会A').map((v) => v.nickname).sort()).toEqual(['じろう2', 'たろう2', 'はなこ']);
+    expect(
+      list
+        .filter((v) => v.groupName === '講習会A')
+        .map((v) => v.nickname)
+        .sort(),
+    ).toEqual(['じろう2', 'たろう2', 'はなこ']);
     expect(JSON.stringify(list)).not.toContain(taro!.code);
   });
 
@@ -131,14 +136,14 @@ describe('招待コードの一括発行', () => {
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     expect(r.json.entries[0].expiresAt - now()).toBeGreaterThan(19 * DAY_MS);
     expect(r.json.entries[0].expiresAt - now()).toBeLessThan(21 * DAY_MS);
-    expect((await issued()).find((v) => v.nickname === 'あか')!.groupName).toBe('公開申請');
+    expect((await issued()).find((v) => v.nickname === 'あか')!.groupName).toBe('一般参加');
   });
 
   it('グループの一覧 (公開申請のグループが先頭、人数つき)。グループは ID でも選べる (ID と名前の両方は断る)', async () => {
     await start({ codeDays: 20 });
     await issue({ labels: ['あか', 'あお'], groupName: '講習会E', days: 5 });
     const groups = (await admin().req('GET', '/api/admin/groups')).json.groups as { id: number; name: string; validityDays: number | null; total: number; active: number; fixed: boolean }[];
-    expect(groups[0]).toMatchObject({ id: 0, name: '公開申請', validityDays: 20, fixed: true });
+    expect(groups[0]).toMatchObject({ id: 0, name: '一般参加', validityDays: 20, fixed: true });
     const e = groups.find((g) => g.name === '講習会E')!;
     expect(e).toMatchObject({ validityDays: 5, total: 2, active: 2, fixed: false });
 

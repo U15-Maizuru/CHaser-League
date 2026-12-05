@@ -1,4 +1,4 @@
-import { NICKNAME_SCOPE_TEXT, RANKING_SCOPE_TEXT } from '@league/invite/client';
+import { NICKNAME_SCOPE_TEXT, RANKING_SCOPE_TEXT, serialOfUserId } from '@league/invite/client';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CodeView, GroupView, IssuedStatus, IssuedView, ParticipantView } from '../../shared/ipc';
 import { ActionMenu, MenuItem, MenuSeparator } from '../components/ActionMenu';
@@ -76,15 +76,13 @@ export function PeopleList({
   // 失効の確認の画面 (対象の通し番号)。null なら出さない
   const [revokeDialog, setRevokeDialog] = useState<number[] | null>(null);
   const [revoking, setRevoking] = useState(false);
+  /** 対戦から外そうとしている人と、運営の人だけのメモ・本人に見せる文 */
+  const [excluding, setExcluding] = useState<{ r: PersonRow; note: string; message: string } | null>(null);
   const { error: actionError, message, run } = useAction();
 
   const load = useCallback(async () => {
     try {
-      const [codes, nextGroups, people] = await Promise.all([
-        unwrap(bridge.issued()),
-        unwrap(bridge.groups()).catch(() => [] as GroupView[]),
-        unwrap(bridge.participants()).catch(() => [] as ParticipantView[]),
-      ]);
+      const [codes, nextGroups, people] = await Promise.all([unwrap(bridge.issued()), unwrap(bridge.groups()).catch(() => [] as GroupView[]), unwrap(bridge.participants()).catch(() => [] as ParticipantView[])]);
       setIssued(codes);
       setGroups(nextGroups);
       setParticipants(people);
@@ -222,7 +220,12 @@ export function PeopleList({
     run(async () => {
       const targets = selectedCodes.filter((c) => c.status !== 'revoked');
       if (targets.length === 0) return '失効していないコードのある人を選んでください';
-      const changed = await unwrap(bridge.setLoginKeep(targets.map((c) => c.serial), loginKeepOfValue(keepTo) ?? null));
+      const changed = await unwrap(
+        bridge.setLoginKeep(
+          targets.map((c) => c.serial),
+          loginKeepOfValue(keepTo) ?? null,
+        ),
+      );
       setSelected(new Set());
       await load();
       return changed === 0 ? '選んだ人は、すでにその設定です' : `${changed} 人のログインを残す長さを変えました (次にログインしたときから)`;
@@ -254,7 +257,12 @@ export function PeopleList({
       const target = groups.find((g) => String(g.id) === moveTo);
       if (!target) return;
       if (selectedCodes.length === 0) return 'コードのある人を選んでください';
-      const moved = await unwrap(bridge.moveCodes(selectedCodes.map((c) => c.serial), target.id));
+      const moved = await unwrap(
+        bridge.moveCodes(
+          selectedCodes.map((c) => c.serial),
+          target.id,
+        ),
+      );
       setSelected(new Set());
       setMoveTo('');
       await load();
@@ -284,10 +292,51 @@ export function PeopleList({
     await act(r, () => unwrap(bridge.setParticipantHidden(r.userId, !p.hidden)), p.hidden ? '公開ランキングに出せるようにしました' : '公開ランキングでは呼び名にしました');
   };
 
-  /** 対戦から外す・戻す (外すときだけ、確かめる) */
+  /** 対戦から外す (メモと本人に見せる文を書く画面を出す)・戻す */
   const toggleExcluded = async (r: PersonRow, p: ParticipantView) => {
-    if (!p.excluded && !(await confirm({ title: `「${r.nickname}」を、対戦から外しますか？`, message: `「${r.nickname}」を、対戦とランキングから外します。外している間は、提出し直しもできません。外しますか？`, confirmLabel: '外す', level: 'warn' }))) return;
-    await act(r, () => unwrap(bridge.setParticipantExcluded(r.userId, !p.excluded)), p.excluded ? '対戦に戻しました' : '対戦とランキングから外しました');
+    if (!p.excluded) return setExcluding({ r, note: '', message: '' });
+    await act(r, () => unwrap(bridge.setParticipantExcluded(r.userId, false)), '対戦に戻しました');
+  };
+
+  const doExclude = async () => {
+    if (!excluding) return;
+    const { r, note, message } = excluding;
+    setExcluding(null);
+    await act(r, () => unwrap(bridge.setParticipantExcluded(r.userId, true, { note: note.trim(), message: message.trim() })), '対戦とランキングから外しました');
+  };
+
+  /** 確かめ待ち: OK を出す / 戻す (戻すときだけ、確かめる) */
+  const toggleReview = async (r: PersonRow, p: ParticipantView) => {
+    const serial = r.code?.serial ?? serialOfUserId(r.userId);
+    if (serial === null) return;
+    if (p.underReview) {
+      await act(
+        r,
+        async () => {
+          await unwrap(bridge.approveReview(serial));
+          return await unwrap(bridge.participants());
+        },
+        'OK を出しました。ほかの参加者とも対戦します',
+      );
+      return;
+    }
+    if (
+      !(await confirm({
+        title: `「${r.nickname}」を、確かめ待ちに戻しますか？`,
+        message: `「${r.nickname}」は、組み込みの AI とだけ対戦するようになり、順位表から外れます。本人には、理由は出ません (「組み込みの AI と対戦しています」とだけ出ます)。\n\nプログラムを確かめて、OK を出すと、元に戻ります。`,
+        confirmLabel: '戻す',
+        level: 'warn',
+      }))
+    )
+      return;
+    await act(
+      r,
+      async () => {
+        await unwrap(bridge.holdReview(serial));
+        return await unwrap(bridge.participants());
+      },
+      '確かめ待ちに戻しました',
+    );
   };
 
   const copy = async (text: string) => {
@@ -410,6 +459,15 @@ export function PeopleList({
           <dl className="facts">
             <dt>対戦</dt>
             <dd>{battleText(p)}</dd>
+            {p?.excluded && (p.excludedNote || p.excludedMessage) ? (
+              <>
+                <dt>外したわけ</dt>
+                <dd>
+                  {p.excludedNote ? <div>メモ: {p.excludedNote}</div> : null}
+                  <div className="muted small">本人に見せる文: {p.excludedMessage ?? '運営の人が、対戦をお休みにしています (決まった文)'}</div>
+                </dd>
+              </>
+            ) : null}
             <dt>プログラム</dt>
             <dd>{has === undefined ? '—' : has ? 'あり' : 'なし'}</dd>
             {p ? (
@@ -425,6 +483,17 @@ export function PeopleList({
             {canProxy ? (
               <button type="button" className="btn" disabled={busy === r.userId} title="本人の許可を得て預かったプログラムを、代わりに提出する" onClick={() => onProxy(r.userId)}>
                 代理で提出
+              </button>
+            ) : null}
+            {p !== null && !p.excluded && p.status !== 'retired' ? (
+              <button
+                type="button"
+                className={p.underReview ? 'btn btn--primary' : 'btn'}
+                disabled={busy === r.userId}
+                title={p.underReview ? 'ほかの参加者とも対戦し、順位表にのる' : '組み込みの AI とだけ対戦し、順位表から外れる'}
+                onClick={() => void toggleReview(r, p)}
+              >
+                {p.underReview ? '確かめて OK を出す' : '確かめ待ちに戻す'}
               </button>
             ) : null}
             {canExclude ? (
@@ -507,7 +576,6 @@ export function PeopleList({
 
       {error ? <Banner tone="error">{error}</Banner> : null}
       <ActionMessages error={actionError} message={message} />
-
 
       {people === null ? null : people.length === 0 ? (
         <p className="muted">まだ、コードを発行した人も、プログラムを出した人もいません。「コード発行」の「一括発行」から、コードを発行してください。</p>
@@ -627,9 +695,7 @@ export function PeopleList({
                       {open ? (
                         <tr className="row--detail">
                           <td />
-                          <td colSpan={5}>
-                            {personPanel(r)}
-                          </td>
+                          <td colSpan={5}>{personPanel(r)}</td>
                         </tr>
                       ) : null}
                     </Fragment>
@@ -655,7 +721,18 @@ export function PeopleList({
                   {(close) => (
                     <div className="menu__form">
                       <label>
-                        <input className="input input--short" type="number" min={1} max={3000} value={extendDays} disabled={extendNoExpiry} placeholder="既定" title="空にすると、それぞれのグループの既定の日数" onChange={(e) => setExtendDays(e.target.value)} /> 日後まで
+                        <input
+                          className="input input--short"
+                          type="number"
+                          min={1}
+                          max={3000}
+                          value={extendDays}
+                          disabled={extendNoExpiry}
+                          placeholder="既定"
+                          title="空にすると、それぞれのグループの既定の日数"
+                          onChange={(e) => setExtendDays(e.target.value)}
+                        />{' '}
+                        日後まで
                       </label>
                       <label className="check">
                         <input type="checkbox" checked={extendNoExpiry} onChange={(e) => setExtendNoExpiry(e.target.checked)} /> 期限なし
@@ -758,6 +835,20 @@ export function PeopleList({
         </>
       )}
 
+      {excluding ? (
+        <ConfirmDialog title={`「${excluding.r.nickname}」を、対戦から外しますか？`} confirmLabel="外す" level="warn" onConfirm={() => void doExclude()} onCancel={() => setExcluding(null)}>
+          <p>対戦とランキングから外します。外している間は、エントリーし直しもできません。「対戦に戻す」で戻せます。</p>
+          <label className="field">
+            <span>運営の人だけのメモ (本人には見えません)</span>
+            <textarea className="input textarea" rows={2} maxLength={200} value={excluding.note} onChange={(e) => setExcluding({ ...excluding, note: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>本人に見せる文 (書かなければ「運営の人が、対戦をお休みにしています」)</span>
+            <textarea className="input textarea" rows={2} maxLength={200} value={excluding.message} placeholder="運営の人が、対戦をお休みにしています" onChange={(e) => setExcluding({ ...excluding, message: e.target.value })} />
+          </label>
+        </ConfirmDialog>
+      ) : null}
+
       {revokeDialog && dialogRows.length > 0 ? (
         <ConfirmDialog
           title={dialogOnlyLeftovers ? `${dialogRows.length} 人のプログラムを消しますか？` : `${dialogRows.length} 件のコードを失効させますか？`}
@@ -776,9 +867,7 @@ export function PeopleList({
           </p>
           <ul>
             {dialogOnlyLeftovers ? null : <li>招待コードが使えなくなります。ログインしている人も、すぐに使えなくなります。</li>}
-            <li>
-              提出したプログラム ({dialogPrograms} 件) を、サーバーから消します。対戦とランキングからも外れます。
-            </li>
+            <li>提出したプログラム ({dialogPrograms} 件) を、サーバーから消します。対戦とランキングからも外れます。</li>
             <li>
               <strong>元に戻せません。</strong>消したプログラムは、戻せません。
             </li>

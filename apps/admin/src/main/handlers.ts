@@ -51,6 +51,12 @@ function serialList(v: unknown, max: number): number[] {
   return v as number[];
 }
 
+/** 通し番号 (正の整数) を確かめる */
+function serialOf(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 1) throw new Error('通し番号が正しくありません');
+  return v;
+}
+
 /** 時間を決めて有効にする時間 (0〜720 の整数) を確かめる */
 function hoursOf(v: unknown): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 720) throw new Error('時間は、0〜720 の整数で入れてください');
@@ -72,8 +78,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   const { store } = deps;
   const now = deps.now ?? Date.now;
 
-  const clientFor = (baseUrl: string, token: string): AdminClient =>
-    new AdminClient({ baseUrl, token, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+  const clientFor = (baseUrl: string, token: string): AdminClient => new AdminClient({ baseUrl, token, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
 
   /** 保存済みの設定でつなぐ。設定がなければ、画面が設定へ誘導できるメッセージで止める */
   const client = (): AdminClient => {
@@ -122,15 +127,23 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     status: () => wrap(() => client().status()),
 
-    applications: (state) =>
+    reviews: () => wrap(() => client().reviews()),
+
+    reviewSource: (serial) => wrap(() => client().reviewSource(serialOf(serial))),
+
+    approveReview: (serial) =>
       wrap(async () => {
-        if (state !== 'pending' && state !== 'approved' && state !== 'rejected' && state !== 'all') throw new Error('状態の指定が正しくありません');
-        return await client().applications(state);
+        const c = client();
+        await c.approveReview(serialOf(serial));
+        return await c.reviews();
       }),
 
-    approve: (id, nickname) => wrap(() => client().approve(str(id, 'ID'), optStr(nickname, 'ニックネーム'))),
-
-    reject: (id, reason) => wrap(() => client().reject(str(id, 'ID'), optStr(reason, '理由'))),
+    holdReview: (serial) =>
+      wrap(async () => {
+        const c = client();
+        await c.holdReview(serialOf(serial));
+        return await c.reviews();
+      }),
 
     issue: (labels, options) =>
       wrap(async () => {
@@ -164,6 +177,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         if (c.validityDays !== undefined && c.validityDays !== null && (typeof c.validityDays !== 'number' || !Number.isInteger(c.validityDays))) throw new Error('有効日数は、整数か、期限なしにしてください');
         if (c.loginKeep !== undefined && c.loginKeep !== null && !isLoginKeep(c.loginKeep)) throw new Error('ログインを残す長さが正しくありません');
         if (c.showRanking !== undefined && typeof c.showRanking !== 'boolean') throw new Error('グループの中の順位を見せるかが正しくありません');
+        if (c.allowNickname !== undefined && typeof c.allowNickname !== 'boolean') throw new Error('ニックネームを使うかが正しくありません');
         if (c.visibility !== undefined) {
           const problem = checkGroupVisibility(c.visibility);
           if (problem) throw new Error(problem);
@@ -174,6 +188,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
           ...(c.loginKeep !== undefined ? { loginKeep: c.loginKeep } : {}),
           ...(c.showRanking !== undefined ? { showRanking: c.showRanking } : {}),
           ...(c.visibility !== undefined ? { visibility: c.visibility } : {}),
+          ...(c.allowNickname !== undefined ? { allowNickname: c.allowNickname } : {}),
         });
       }),
 
@@ -259,10 +274,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     renameParticipant: (userId, nickname) => wrap(() => client().renameParticipant(str(userId, '参加者'), str(nickname, 'ニックネーム'))),
 
-    setParticipantExcluded: (userId, excluded) =>
+    setParticipantExcluded: (userId, excluded, texts) =>
       wrap(async () => {
         if (typeof excluded !== 'boolean') throw new Error('対戦から外すかどうかの指定が正しくありません');
-        return await client().setParticipantExcluded(str(userId, '参加者'), excluded);
+        const note = optStr(texts?.note, 'メモ');
+        const message = optStr(texts?.message, '本人に見せる文');
+        return await client().setParticipantExcluded(str(userId, '参加者'), excluded, { ...(note ? { note } : {}), ...(message ? { message } : {}) });
       }),
 
     submitForParticipant: (userId, language, source) =>
@@ -306,7 +323,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     setPublicRanking: (hours) => wrap(async () => client().setLeagueSettings({ publicRankingHours: hoursOf(hours) })),
 
-    setApplyOpen: (hours) => wrap(async () => client().setLeagueSettings({ applyHours: hoursOf(hours) })),
+    setJoinOpen: (hours) => wrap(async () => client().setLeagueSettings({ joinHours: hoursOf(hours) })),
+    resumeJoin: () => wrap(async () => client().setLeagueSettings({ resumeJoin: true })),
 
     pairCode: () => wrap(() => client().createPairCode()),
 

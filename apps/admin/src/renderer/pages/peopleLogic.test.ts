@@ -23,6 +23,7 @@ const person = (serial: number, over: Partial<ParticipantView> = {}): Participan
   hidden: false,
   publicName: 'ミントのタコ',
   excluded: false,
+  underReview: false,
   rating: 1500,
   games: 0,
   status: 'active',
@@ -106,6 +107,7 @@ describe('対戦の状態の文', () => {
     expect(battleText(null)).toBe('まだ提出していません');
     expect(battleText(person(1, { excluded: true }))).toBe('対戦から外しています');
     expect(battleText(person(1))).toBe('対戦中');
+    expect(battleText(person(1, { underReview: true }))).toContain('確かめ待ち');
     expect(battleText(person(1, { status: 'suspended' }))).toContain('停止中');
     expect(battleText(person(1, { status: 'retired' }))).toContain('対戦終了');
   });

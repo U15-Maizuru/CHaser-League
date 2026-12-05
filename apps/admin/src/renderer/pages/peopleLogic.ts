@@ -68,7 +68,7 @@ export function filterPeople(rows: readonly PersonRow[], f: PeopleFilter): Perso
 export function battleText(p: ParticipantView | null): string {
   if (p === null) return 'まだ提出していません';
   if (p.excluded) return '対戦から外しています';
-  if (p.status === 'active') return '対戦中';
+  if (p.status === 'active') return p.underReview ? '組み込みの AI とだけ対戦中 (確かめ待ち)' : '対戦中';
   if (p.status === 'suspended') return '停止中 (連続して失敗)';
   return '対戦終了 (新しい提出に交代・失効)';
 }

@@ -34,9 +34,8 @@ export class RunnerAlert {
   }
 }
 
-
 /** 時間を決めて始めた、公開と受付 */
-export type ExpiryKey = 'publicRanking' | 'apply';
+export type ExpiryKey = 'publicRanking' | 'join';
 
 /**
  * 時間を決めて始めた、ランキングの公開と公開申請の受付が、期限の 1 日前になったときに、1 回ずつ知らせる。Electron に依存しない。
@@ -57,7 +56,7 @@ export class ExpiryAlert {
   ) {}
 
   update(expires: Record<ExpiryKey, number | null>, serverNow: number): void {
-    for (const key of ['publicRanking', 'apply'] as const) {
+    for (const key of ['publicRanking', 'join'] as const) {
       const until = expires[key];
       if (until === null || until <= serverNow) {
         this.far.delete(key);

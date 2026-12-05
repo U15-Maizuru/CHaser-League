@@ -18,7 +18,8 @@ import type { Server } from 'socket.io';
 import { attachGameServer, listen, type Catalog, type GameServer } from '@blockly-chaser/server';
 import { AgentState } from './agent-state.js';
 import { buildStatus } from './admin-views.js';
-import { ApplyService } from './apply.js';
+import { JoinService } from './join.js';
+import { ReviewAdmin } from './reviews.js';
 import { CodeAdmin } from './codes.js';
 import type { ServiceConfig } from './config.js';
 import { LeagueService } from './core.js';
@@ -41,7 +42,8 @@ export interface RunningService {
   game: GameServer;
   service: LeagueService;
   ledger: ServerLedger;
-  apply: ApplyService;
+  join: JoinService;
+  reviews: ReviewAdmin;
   /** スマホへの通知の判定 (管理 API を開いていないときは null) */
   notifier: MobileNotifier | null;
   port: number;
@@ -54,7 +56,8 @@ export interface StartOptions {
   /** テスト用: Blockly CHaser のルーム定義 (省略時は data/ から読む) */
   catalog?: Catalog;
   loginLimit?: number;
-  applyLimit?: number;
+  /** テスト用: 一般参加の連打止めの上限 (IP ごと、1 時間) */
+  joinLimit?: number;
   /** テスト用: スマホ登録の試行の上限 */
   pairLimit?: number;
   /** テスト用: 通知の送り先 (省略時は web-push で送る) */
@@ -80,10 +83,19 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     groupOf: (userId) => bySerial(userId, (s) => ledger.groupOf(s), undefined),
     circleOf: (userId) => bySerial(userId, (s) => ledger.circleOf(s), undefined),
     visibilityOf: (userId) => bySerial(userId, (s) => ledger.visibilityOf(s), undefined),
+    isUnderReview: (userId) => bySerial(userId, (s) => ledger.isUnderReview(s), false),
+    isStopped: (userId) => bySerial(userId, (s) => ledger.isStopped(s), false),
+    isSelfJoinGroup: (userId) => bySerial(userId, (s) => ledger.isSelfJoinGroup(s), false),
+    stopForWarning: (userId) => bySerial(userId, (s) => ledger.stopForWarning(s, now()), false),
   });
   const signer = new SessionSigner(config.inviteSecret);
-  const nicknames = new NicknameRules(ledger, store);
-  const apply = new ApplyService(store, ledger, nicknames, config, now);
+  const nicknames = new NicknameRules(ledger);
+  const join = new JoinService(store, ledger, config, now);
+  const reviews = new ReviewAdmin(ledger, service, now);
+  // 一般参加の人に強い警告が出たら、一般参加の受付を、しばらく止める (作り直して、続けて試せないように)
+  service.onHold = (userId) => {
+    if (bySerial(userId, (s) => ledger.isSelfJoinGroup(s), false)) join.pauseAfterWarning();
+  };
   const participants = new ParticipantAdmin(service, ledger, nicknames, store);
   // 本人が出す、ニックネームの申請 (承認は、管理 API から)
   const nameRequests = new NameRequests(ledger, nicknames, participants, service, now);
@@ -96,7 +108,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.disable('x-powered-by');
   app.use('/api', helmet({ contentSecurityPolicy: false }));
   app.get('/healthz', (_req, res) => void res.json({ ok: true }));
-  app.use('/api/league', leagueRouter({ service, ledger, apply, nameRequests, signer, config, now, loginLimit: options.loginLimit ?? 10, applyLimit: options.applyLimit ?? 5 }));
+  app.use('/api/league', leagueRouter({ service, ledger, join, nameRequests, signer, config, now, loginLimit: options.loginLimit ?? 10, joinLimit: options.joinLimit ?? 30 }));
   if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
   let notifier: MobileNotifier | null = null;
   if (config.adminToken) {
@@ -104,15 +116,16 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     const agent = new AgentState(now);
     const devices = new DeviceRegistry(store, config.inviteSecret, now);
     const sender = options.push ?? createWebPushSender(store, config.pushSubject);
-    const status = () => buildStatus({ service, apply, codes, agent });
-    notifier = new MobileNotifier({ devices, sender, apply, now, status });
+    const status = () => buildStatus({ service, join, ledger, codes, agent });
+    notifier = new MobileNotifier({ devices, sender, ledger, now, status });
     // スマホの管理画面 (登録したスマホだけ。管理の合言葉は使わない)
-    app.use('/api/mobile', mobileRouter({ devices, apply, service, participants, nameRequests, status, sender, notifier, secureCookies: config.secureCookies, pairLimit: options.pairLimit ?? 10 }));
+    app.use('/api/mobile', mobileRouter({ devices, join, reviews, service, participants, nameRequests, status, sender, notifier, secureCookies: config.secureCookies, pairLimit: options.pairLimit ?? 10 }));
     app.use(
       '/api/admin',
       adminRouter({
         codes,
-        apply,
+        join,
+        reviews,
         service,
         ledger,
         participants,
@@ -156,11 +169,11 @@ export async function startService(config: ServiceConfig, options: StartOptions 
 
   const port = await listen(httpServer, config.port);
 
-  // 実行プログラムが止まって試合を返さないとき、次の問い合わせを待たずに期限切れにする。古い申請も消す (1 時間に 1 回)
+  // 実行プログラムが止まって試合を返さないとき、次の問い合わせを待たずに期限切れにする
   const leaseTimer = setInterval(() => {
     service.expireLease();
-    apply.prune();
-    notifier?.check(); // スマホへの通知 (新しい申請・実行プログラムの停止・期限の 1 日前)
+    reviews.autoApprove(); // 一般参加の確かめ待ちで、条件を満たした人に、自動で OK を出す
+    notifier?.check(); // スマホへの通知 (確かめ待ちの人・実行プログラムの停止・期限の 1 日前)
   }, 30_000);
   leaseTimer.unref();
 
@@ -170,7 +183,8 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     game: game.game,
     service,
     ledger,
-    apply,
+    join,
+    reviews,
     notifier,
     port,
     close: async () => {

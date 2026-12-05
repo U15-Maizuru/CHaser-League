@@ -38,19 +38,19 @@ export function Home({ load, go }: { load: Loaded<StatusBody>; go: (tab: Tab) =>
     <>
       <ErrorBox message={load.error} />
 
-      <button type="button" className="card item" style={{ width: '100%' }} onClick={() => go('applications')}>
+      <button type="button" className="card item" style={{ width: '100%' }} onClick={() => go('reviews')}>
         <span className="grow">
-          <span className="muted small">確認待ちの申請</span>
+          <span className="muted small">確認待ち</span>
           <br />
-          <span className="big num">{st.pendingCount + st.nameRequestCount}</span> <span className="muted">件</span>
-          {st.pendingCount + st.nameRequestCount > 0 ? (
+          <span className="big num">{st.reviewCount + st.nameRequestCount}</span> <span className="muted">件</span>
+          {st.reviewCount + st.nameRequestCount > 0 ? (
             <span className="muted small">
               {' '}
-              (名前 {st.nameRequestCount}・公開 {st.pendingCount})
+              (プログラム {st.reviewCount}・名前 {st.nameRequestCount})
             </span>
           ) : null}
         </span>
-        <span className="muted">{st.pendingCount + st.nameRequestCount > 0 ? '確認する ›' : '›'}</span>
+        <span className="muted">{st.reviewCount + st.nameRequestCount > 0 ? '確認する ›' : '›'}</span>
       </button>
 
       <section className="card">
@@ -95,10 +95,10 @@ export function Home({ load, go }: { load: Loaded<StatusBody>; go: (tab: Tab) =>
       <section className="card">
         <h2>受付と公開</h2>
         <dl className="kv">
-          <dt>公開申請の受付</dt>
+          <dt>一般参加の受付</dt>
           <dd>
-            {st.applyOpen ? '受付中' : '閉じています'}
-            {st.expires.apply !== null ? ` (${leftText(st.expires.apply, st.now)})` : ''}
+            {st.joinPausedUntil !== null ? '強い警告が出たので止めています' : st.joinOpen ? '受付中' : '閉じています'}
+            {st.joinPausedUntil !== null ? ` (${leftText(st.joinPausedUntil, st.now)})` : st.expires.join !== null ? ` (${leftText(st.expires.join, st.now)})` : ''}
           </dd>
           <dt>ランキングの公開</dt>
           <dd>{st.expires.publicRanking !== null ? `公開中 (${leftText(st.expires.publicRanking, st.now)})` : '—'}</dd>

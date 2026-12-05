@@ -111,8 +111,8 @@ async function boot(): Promise<void> {
       agentAlert.update(status.agent, status.now); // 保守プログラムの報告が途絶えたことと、戻ったことを、1 回ずつ知らせる
       runnerAlert.update(status.runner, status.now); // 実行プログラムの止まったことと、戻ったことを、1 回ずつ知らせる
       expiryAlert.update(status.expires, status.now); // 公開と受付の期限の 1 日前を、1 回ずつ知らせる
-      // 確認待ち = 公開申請 + 本人が出した、ニックネームの申請 (メニューのバッジ・トレイ・通知に使う)
-      return status.pendingCount + (status.nameRequestCount ?? 0);
+      // 確認待ち = 確かめ待ちの人 + 本人が出した、ニックネームの申請 (メニューのバッジ・トレイ・通知に使う)
+      return status.reviewCount + (status.nameRequestCount ?? 0);
     },
     onCount: (count) => {
       lastCount = count;
@@ -120,7 +120,7 @@ async function boot(): Promise<void> {
       refreshIndicators();
       win?.webContents.send(EVENT_PENDING, count);
     },
-    onNotify: (count) => notify(`新しい申請があります (確認待ち ${count} 件)`, () => showWindow('applications')),
+    onNotify: (count) => notify(`確認待ちが増えました (${count} 件)`, () => showWindow('reviews')),
     onError: (message) => {
       lastError = message;
       refreshIndicators();
@@ -164,7 +164,11 @@ async function boot(): Promise<void> {
 
 /** 完全バックアップを残すフォルダ。サーバーごとに分ける (別のサーバーのバックアップを、取り違えて戻さないため) */
 function currentBackups(): BackupManager {
-  const host = store.url.replace(/^https?:\/\//, '').replace(/[^A-Za-z0-9.-]+/g, '_').slice(0, 80) || 'unconfigured';
+  const host =
+    store.url
+      .replace(/^https?:\/\//, '')
+      .replace(/[^A-Za-z0-9.-]+/g, '_')
+      .slice(0, 80) || 'unconfigured';
   return new BackupManager({ dir: path.join(app.getPath('userData'), 'backups', host) });
 }
 
@@ -248,14 +252,7 @@ function createTray(): void {
   }
   tray.setToolTip(TITLE);
   tray.on('click', () => showWindow());
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: '開く', click: () => showWindow() },
-      { label: '今すぐ確認する', click: () => void watcher.checkNow() },
-      { type: 'separator' },
-      { label: '終了', click: () => app.quit() },
-    ]),
-  );
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: '開く', click: () => showWindow() }, { label: '今すぐ確認する', click: () => void watcher.checkNow() }, { type: 'separator' }, { label: '終了', click: () => app.quit() }]));
 }
 
 function createWindow(): void {
@@ -363,7 +360,22 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   /** 画面の中の区切り (SubTabs の下線のタブ) と、どちらにするかの切り替え (.seg) */
   const TAB = '.tabs__item, .seg__item';
   // [メニュー, 区切り] の順。区切りがないものは、メニューだけ
-  const shotsList: [string, string?][] = [['ホーム'], ['コード発行', '申請の承認'], ['コード発行', '一括発行'], ['参加者', '一覧'], ['参加者', '代理提出'], ['グループ'], ['ランキング', 'ランキング'], ['ランキング', '組み込みの AI'], ['サーバー', '公開と受付'], ['サーバー', '試合'], ['サーバー', 'お知らせ'], ['サーバー', 'スマホ'], ['サーバー', 'データ'], ['サーバー', '接続']];
+  const shotsList: [string, string?][] = [
+    ['ホーム'],
+    ['コード発行', '申請の承認'],
+    ['コード発行', '一括発行'],
+    ['参加者', '一覧'],
+    ['参加者', '代理提出'],
+    ['グループ'],
+    ['ランキング', 'ランキング'],
+    ['ランキング', '組み込みの AI'],
+    ['サーバー', '公開と受付'],
+    ['サーバー', '試合'],
+    ['サーバー', 'お知らせ'],
+    ['サーバー', 'スマホ'],
+    ['サーバー', 'データ'],
+    ['サーバー', '接続'],
+  ];
   for (const [i, [label, sub]] of shotsList.entries()) {
     let clicked = await click('.nav__item', label);
     if (clicked && sub) {
@@ -555,7 +567,10 @@ async function runSmokeServer(w: BrowserWindow, server: string, token: string): 
       ['発行済みの一覧に出る', r.issued.ok === true && r.issued.value.filter((x: { nickname: string }) => x.nickname.startsWith('スモーク')).length === 2],
       ['コードを再表示できる', r.code.ok === true && r.code.value.code === r.issue.value.entries[0].code],
       ['失効できる', r.revoke.ok === true && r.revoke.value.revoked === 1 && r.after.ok === true && r.after.value.status === 'revoked'],
-      ['スマホの登録コードを出せる (QR に使うアドレスは、サーバーの /manage/#pair=)', r.pair.ok === true && r.pair.value.url === `${server.replace(/\/+$/, '')}/manage/#pair=${encodeURIComponent(r.pair.value.code)}` && r.pair.value.expiresAt > Date.now()],
+      [
+        'スマホの登録コードを出せる (QR に使うアドレスは、サーバーの /manage/#pair=)',
+        r.pair.ok === true && r.pair.value.url === `${server.replace(/\/+$/, '')}/manage/#pair=${encodeURIComponent(r.pair.value.code)}` && r.pair.value.expiresAt > Date.now(),
+      ],
       ['登録したスマホの一覧を取れる', r.devices.ok === true && Array.isArray(r.devices.value.devices) && r.devices.value.max === 5],
       ['スマホの解除は、形の違う ID を送らない', r.delBad.ok === false],
       ['違う合言葉は断る', r.wrong.ok === false && r.wrong.status === 401],
@@ -572,12 +587,7 @@ function buildMenu(): Menu {
   const template: MenuItemConstructorOptions[] = [
     {
       label: 'ファイル',
-      submenu: [
-        { label: '接続の設定', click: () => showWindow('settings') },
-        { label: '今すぐ確認する', click: () => void watcher.checkNow() },
-        { type: 'separator' },
-        { label: '終了', click: () => app.quit() },
-      ],
+      submenu: [{ label: '接続の設定', click: () => showWindow('settings') }, { label: '今すぐ確認する', click: () => void watcher.checkNow() }, { type: 'separator' }, { label: '終了', click: () => app.quit() }],
     },
     {
       label: '表示',

@@ -7,7 +7,10 @@ import { UserError } from './errors.js';
 import type { FileStore, Profile } from './store.js';
 
 /** 参加者の設定 (呼び名は、最初に使うときに割り当てるので、必ずある) */
-export type FullProfile = Required<Pick<Profile, 'codename' | 'hidden'>> & Pick<Profile, 'excluded'>;
+export type FullProfile = Required<Pick<Profile, 'codename' | 'hidden'>> & Pick<Profile, 'excluded' | 'excludedNote' | 'excludedMessage'>;
+
+/** 外したときのメモ・本人に見せる文の、長さの上限 */
+export const EXCLUDE_TEXT_MAX = 200;
 
 export class Profiles {
   private readonly map: Record<string, Profile>;
@@ -31,7 +34,13 @@ export class Profiles {
       p.codename = pickCodenames(this.takenCodenames(), 1)[0]!;
       this.save();
     }
-    return { codename: p.codename, hidden: p.hidden === true, ...(p.excluded ? { excluded: true } : {}) };
+    return {
+      codename: p.codename,
+      hidden: p.hidden === true,
+      ...(p.excluded ? { excluded: true } : {}),
+      ...(p.excluded && p.excludedNote ? { excludedNote: p.excludedNote } : {}),
+      ...(p.excluded && p.excludedMessage ? { excludedMessage: p.excludedMessage } : {}),
+    };
   }
 
   /** 本人が選んだ範囲 (選んでいないものは、ない)。前の形の「公開ランキングに出してよい」は、順位表もニックネームも「だれでも」と読む */
@@ -49,10 +58,22 @@ export class Profiles {
     return this.map[userId]?.excluded === true;
   }
 
-  setExcluded(userId: string, excluded: boolean): void {
+  /** 本人に見せる文 (外していないとき・決めていないときは null) */
+  excludedMessageOf(userId: string): string | null {
+    const p = this.map[userId];
+    return p?.excluded && p.excludedMessage ? p.excludedMessage : null;
+  }
+
+  /** 外す (メモと本人に見せる文を添えて) / 戻す (メモと文も消す) */
+  setExcluded(userId: string, excluded: boolean, texts: { note?: string; message?: string } = {}): void {
     const p = (this.map[userId] ??= {});
-    if (excluded) p.excluded = true;
-    else delete p.excluded;
+    delete p.excludedNote;
+    delete p.excludedMessage;
+    if (excluded) {
+      p.excluded = true;
+      if (texts.note) p.excludedNote = texts.note;
+      if (texts.message) p.excludedMessage = texts.message;
+    } else delete p.excluded;
     this.save();
   }
 
@@ -95,5 +116,4 @@ export class Profiles {
     this.save();
     return this.profileOf(userId);
   }
-
 }

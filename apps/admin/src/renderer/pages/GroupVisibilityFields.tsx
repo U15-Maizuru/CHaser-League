@@ -21,7 +21,7 @@ const RANKING_MAX_TEXT: Record<RankingScope, string> = {
 };
 const NICKNAME_MAX_TEXT: Record<NicknameScope, string> = {
   group: 'グループの人まで',
-  all: '参加者みんなまで',
+  all: 'コードを配った参加者みんなまで (一般参加の人には見せない)',
   public: 'だれでもまで',
 };
 // いちばん広い範囲 (公開・だれでも) は、「どれでも」と同じなので、「選べるのは」には並べない

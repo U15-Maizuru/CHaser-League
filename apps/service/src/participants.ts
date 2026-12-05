@@ -7,11 +7,11 @@ import type { Entry } from '@league/league';
 import type { LeagueService, PublicEntry } from './core.js';
 import { UserError } from './errors.js';
 import type { NicknameRules } from './nicknames.js';
+import { EXCLUDE_TEXT_MAX } from './profiles.js';
 import type { ServerLedger } from './server-ledger.js';
 import type { FileStore } from './store.js';
 
-/** 管理者が対戦から外した参加者の、停止の理由 (戻すとき、この理由のものだけ戻す) */
-export const EXCLUDED_REASON = '管理者が、対戦から外しました';
+import { EXCLUDED_REASON } from './suspension.js';
 
 export class ParticipantAdmin {
   constructor(
@@ -55,6 +55,9 @@ export class ParticipantAdmin {
           hidden: p.hidden,
           publicName: this.service.publicNameOf(e.userId, e.name),
           excluded: p.excluded === true,
+          ...(p.excludedNote ? { excludedNote: p.excludedNote } : {}),
+          ...(p.excludedMessage ? { excludedMessage: p.excludedMessage } : {}),
+          underReview: this.service.isUnderReview(e.userId),
           rating: Math.round(e.rating),
           games: e.games,
           status: e.status,
@@ -106,9 +109,20 @@ export class ParticipantAdmin {
     console.log(`[league] 管理 API で、${userId} の名前を、公開で${hidden ? '出さない' : '出す'}ようにしました`);
   }
 
-  /** 対戦とランキングから外す (excluded = true) / 戻す (false)。外している間は、提出し直しもできない */
-  setExcluded(userId: string, excluded: unknown): void {
+  /**
+   * 対戦とランキングから外す (excluded = true) / 戻す (false)。外している間は、提出し直しもできない。
+   * note: 運営の人だけのメモ。message: 本人に見せる文 (ないときは、決まった文。理由は書かなくてよい)
+   */
+  setExcluded(userId: string, excluded: unknown, note?: unknown, message?: unknown): void {
     if (typeof excluded !== 'boolean') throw new UserError('対戦から外すかどうかの指定が正しくありません');
+    const text = (v: unknown, what: string): string | undefined => {
+      if (v === undefined || v === null) return undefined;
+      if (typeof v !== 'string') throw new UserError(`${what}の指定が正しくありません`);
+      const t = v.trim();
+      if (t.length > EXCLUDE_TEXT_MAX) throw new UserError(`${what}は ${EXCLUDE_TEXT_MAX} 文字までです`);
+      return t || undefined;
+    };
+    const texts = { note: text(note, 'メモ'), message: text(message, '本人に見せる文') };
     this.serialOf(userId);
     for (const e of this.entriesOf(userId)) {
       if (excluded) {
@@ -118,7 +132,7 @@ export class ParticipantAdmin {
       }
     }
     this.service.save();
-    this.service.profiles.setExcluded(userId, excluded);
+    this.service.profiles.setExcluded(userId, excluded, excluded ? texts : {});
     console.log(`[league] 管理 API で、${userId} を、対戦とランキングから${excluded ? '外し' : '戻し'}ました`);
   }
 }

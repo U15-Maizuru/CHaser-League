@@ -255,7 +255,11 @@ describe('ランキング', () => {
   function played(): League {
     const league = setup(['a', 'b', 'c'], { dutyCycle: 1, burstSeconds: 100_000, maxPairsPerPairPerDay: 100 });
     // a と b が 2ペア (各4試合)、c は a と1ペア (2試合)
-    const pairs: [string, string, 'a' | 'b'][] = [['a', 'b', 'a'], ['a', 'b', 'a'], ['a', 'c', 'a']];
+    const pairs: [string, string, 'a' | 'b'][] = [
+      ['a', 'b', 'a'],
+      ['a', 'b', 'a'],
+      ['a', 'c', 'a'],
+    ];
     pairs.forEach(([x, y, w], i) => {
       const plan: PairPlan = { pairId: `p${i + 1}`, a: x, b: y, seed: i, estimatedSeconds: 10 };
       league.applyPairResult(plan, games(plan, w, 'score', 100), NOW + i * MIN);
@@ -362,5 +366,114 @@ describe('保存と復元', () => {
       league.applyPairResult(plan, games(plan, 'draw', 'score', 100), t);
     }
     expect(league.allPairs().length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('組み込みの AI とだけ対戦する人 (確かめる前の人など)', () => {
+  function withAnchors(): League {
+    const league = setup(['new', 'p1', 'p2']);
+    league.addAnchor({ id: 'anchor1', name: 'A', rating: 1100, now: NOW });
+    league.addAnchor({ id: 'anchor2', name: 'B', rating: 1900, now: NOW });
+    league.setAnchorsOnly((userId) => userId === 'u-new');
+    return league;
+  }
+
+  it('ほかの参加者とは組まれず、組み込みの AI とだけ組まれる (レーティングの離れた AI でも)', () => {
+    const league = withAnchors();
+    let now = NOW;
+    let withNew = 0;
+    for (let i = 0; i < 40; i++) {
+      const r = league.plan(now);
+      if (r.kind !== 'pair') break;
+      const ids = [r.plan.a, r.plan.b];
+      if (ids.includes('new')) {
+        withNew += 1;
+        expect(ids.some((id) => id.startsWith('anchor'))).toBe(true);
+      }
+      league.applyPairResult(r.plan, games(r.plan, 'a'), now);
+      now += 10 * MIN;
+    }
+    expect(withNew).toBeGreaterThan(0);
+  });
+
+  it('その人の試合は、1 日の合計の上限まで', () => {
+    const league = new League({ maxAnchorsOnlyGamesPerDay: 4 }, () => 0.5);
+    league.submit({ id: 'new', userId: 'u-new', name: 'new', now: NOW });
+    league.addAnchor({ id: 'anchor1', name: 'A', rating: 1500, now: NOW });
+    league.setAnchorsOnly((userId) => userId === 'u-new');
+    let now = NOW;
+    for (let i = 0; i < 2; i++) {
+      const plan = nextPlan(league, now);
+      league.applyPairResult(plan, games(plan, 'a'), now);
+      now += 10 * MIN;
+    }
+    expect(league.plan(now)).toMatchObject({ kind: 'idle' });
+    // 次の日は、また組まれる
+    expect(league.plan(now + DAY_MS)).toMatchObject({ kind: 'pair' });
+  });
+
+  it('確かめが済めば (判定が変われば)、ほかの参加者とも組まれる', () => {
+    const league = new League({}, () => 0.5);
+    league.submit({ id: 'new', userId: 'u-new', name: 'new', now: NOW });
+    league.submit({ id: 'p1', userId: 'u-p1', name: 'p1', now: NOW });
+    league.setAnchorsOnly((userId) => userId === 'u-new');
+    expect(league.plan(NOW)).toMatchObject({ kind: 'idle' });
+    league.setAnchorsOnly(() => false);
+    expect(league.plan(NOW)).toMatchObject({ kind: 'pair' });
+  });
+
+  it('1 人あたりの 1 日の試合も、少なめの上限まで (全体の上限とは別)', () => {
+    const league = new League({ maxAnchorsOnlyGamesPerPlayerPerDay: 4 }, () => 0.5);
+    league.submit({ id: 'new', userId: 'u-new', name: 'new', now: NOW });
+    league.addAnchor({ id: 'anchor1', name: 'A', rating: 1500, now: NOW });
+    league.setAnchorsOnly((userId) => userId === 'u-new');
+    let now = NOW;
+    for (let i = 0; i < 2; i++) {
+      const plan = nextPlan(league, now);
+      league.applyPairResult(plan, games(plan, 'a'), now);
+      now += 10 * MIN;
+    }
+    expect(league.plan(now)).toMatchObject({ kind: 'idle' });
+    // 確かめが済めば、ふつうの上限に戻る (同じ相手との 1 日の上限に当たらないよう、別の相手を足す)
+    league.submit({ id: 'p1', userId: 'u-p1', name: 'p1', now });
+    league.setAnchorsOnly(() => false);
+    expect([nextPlan(league, now).a, nextPlan(league, now).b]).toContain('new');
+  });
+});
+
+describe('試合を全部止める人 (強い警告で、運営の人の確認を待つ人)', () => {
+  it('組み込みの AI とも組まれない。止めるのをやめれば、また組まれる', () => {
+    const league = setup(['x', 'p1']);
+    league.addAnchor({ id: 'anchor1', name: 'A', rating: 1500, now: NOW });
+    league.setStopped((userId) => userId === 'u-x');
+    for (let i = 0; i < 10; i++) {
+      const r = league.plan(NOW + i * MIN);
+      if (r.kind !== 'pair') break;
+      expect([r.plan.a, r.plan.b]).not.toContain('x');
+      league.applyPairResult(r.plan, games(r.plan, 'a'), NOW + i * MIN);
+    }
+    league.setStopped(() => false);
+    const seen = new Set<string>();
+    for (let i = 0; i < 10; i++) {
+      const r = league.plan(NOW + DAY_MS + i * MIN);
+      if (r.kind !== 'pair') break;
+      seen.add(r.plan.a).add(r.plan.b);
+      league.applyPairResult(r.plan, games(r.plan, 'a'), NOW + DAY_MS + i * MIN);
+    }
+    expect(seen.has('x')).toBe(true);
+  });
+});
+
+describe('お休み (しばらくログインもエントリーもない人)', () => {
+  it('人ごとの日数は、全体の設定より短くできる (長くはできない)。お休みかを聞ける', () => {
+    const league = setup(['short', 'long'], { activeWithinDays: 30 });
+    league.setActiveDaysOf((userId) => (userId === 'u-short' ? 14 : userId === 'u-long' ? 60 : undefined));
+    const day15 = NOW + 15 * DAY_MS;
+    expect(league.isResting('short', day15)).toBe(true);
+    expect(league.isResting('long', day15)).toBe(false);
+    expect(league.isResting('long', NOW + 31 * DAY_MS)).toBe(true);
+    // ログインすれば戻る
+    league.touch('short', day15);
+    expect(league.isResting('short', day15)).toBe(false);
   });
 });

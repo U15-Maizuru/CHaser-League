@@ -21,10 +21,10 @@ export function InviteCards({ cards, serverUrl }: { cards: readonly InviteCardDa
         <article key={e.serial} className="ticket">
           {e.provisional ? <p className="ticket__label">仮ID</p> : null}
           <h3>{e.nickname}</h3>
-          <p className="ticket__label">招待コード</p>
+          <p className="ticket__label">参加コード</p>
           <p className="code">{e.code}</p>
           <p className="small">有効期限: {expiryText(e.expiresAt)}</p>
-          <p className="small">{serverUrl}/league/ を開いて、このコードを入れてください。ほかの人に教えないでください。</p>
+          <p className="small">{serverUrl}/league/ を開いて、このコードを入れてください。自分だけのコードなので、ほかの人には教えないでね。</p>
         </article>
       ))}
     </div>

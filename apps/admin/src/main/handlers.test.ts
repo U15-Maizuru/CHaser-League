@@ -83,9 +83,9 @@ describe('設定', () => {
   });
 
   it('testConnection: 保存せずに、つながるかを確かめる。合言葉を省くと、保存済みを使う', async () => {
-    const t = setup({ respond: () => ({ json: { ok: true, diskBytes: 5, pendingCount: 2, issuedCount: 7, applyOpen: true } }) });
+    const t = setup({ respond: () => ({ json: { ok: true, diskBytes: 5, reviewCount: 2, issuedCount: 7, joinOpen: true } }) });
     const r = await t.handlers.testConnection({ serverUrl: 'https://other.example', token: 'new' });
-    expect(r).toMatchObject({ ok: true, value: { pendingCount: 2, issuedCount: 7 } });
+    expect(r).toMatchObject({ ok: true, value: { reviewCount: 2, issuedCount: 7 } });
     expect(t.calls[0]).toMatchObject({ url: 'https://other.example/api/admin/status', auth: 'Bearer new' });
     expect(t.store.url).toBe('https://league.example'); // 保存していない
 
@@ -105,28 +105,31 @@ describe('操作', () => {
   });
 
   it('状況: 保存済みの URL・合言葉でサーバーを呼ぶ (ok は除く)', async () => {
-    const t = setup({ respond: () => ({ json: { ok: true, pendingCount: 3 } }) });
-    expect(await t.handlers.status()).toEqual({ ok: true, value: { pendingCount: 3 } });
+    const t = setup({ respond: () => ({ json: { ok: true, reviewCount: 3 } }) });
+    expect(await t.handlers.status()).toEqual({ ok: true, value: { reviewCount: 3 } });
     expect(t.calls[0]).toMatchObject({ method: 'GET', url: 'https://league.example/api/admin/status', auth: 'Bearer tok' });
   });
 
   it('サーバーのエラーは、状態コードつきで返す (例外にしない)', async () => {
-    const t = setup({ respond: (c) => (c.url.endsWith('/status') ? { status: 401, json: { ok: false } } : { status: 404, json: { ok: false, error: 'その申請はありません' } }) });
+    const t = setup({ respond: (c) => (c.url.endsWith('/status') ? { status: 401, json: { ok: false } } : { status: 404, json: { ok: false, error: 'その参加者はいません' } }) });
     expect(await t.handlers.status()).toMatchObject({ ok: false, status: 401, error: expect.stringContaining('合言葉が違います') });
-    expect(await t.handlers.approve('NOTEXIST')).toEqual({ ok: false, error: 'その申請はありません', status: 404 });
+    expect(await t.handlers.approveReview(999)).toEqual({ ok: false, error: 'その参加者はいません', status: 404 });
   });
 
-  it('申請の一覧・承認・却下: 保存済みの URL・合言葉でサーバーを呼ぶ', async () => {
-    const app = { id: 'ABCD1234', nickname: 'はやぶさ', state: 'pending', createdAt: 1, warnings: [] };
-    const t = setup({ respond: () => ({ json: { ok: true, applications: [app], application: app } }) });
-    expect(await t.handlers.applications('pending')).toMatchObject({ ok: true, value: [{ id: 'ABCD1234' }] });
-    expect(t.calls[0]).toMatchObject({ url: 'https://league.example/api/admin/applications?state=pending', auth: 'Bearer tok' });
-    await t.handlers.approve('ABCD1234', 'はやぶさ2');
-    expect(t.calls[1]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/applications/ABCD1234/approve', body: { nickname: 'はやぶさ2' } });
-    await t.handlers.reject('ABCD1234', '別の名前に');
-    expect(t.calls[2]).toMatchObject({ url: 'https://league.example/api/admin/applications/ABCD1234/reject', body: { reason: '別の名前に' } });
-    await t.handlers.approve('ABCD1234');
-    expect(t.calls[3]!.body).toEqual({});
+  it('確かめ待ち: 一覧・プログラム・OK・戻す。OK と戻すのあとは、一覧を読み直して返す', async () => {
+    const review = { serial: 7, userId: 'u0007', codename: 'あおいきつね', nickname: null, groupName: '公開', cause: 'join', since: 1, selfJoined: true, entry: null, flags: [] };
+    const t = setup({ respond: (c) => ({ json: c.url.endsWith('/source') ? { ok: true, program: { entryId: 'u0007.1', language: 'python', source: 'x' } } : { ok: true, reviews: [review] } }) });
+    expect(await t.handlers.reviews()).toMatchObject({ ok: true, value: [{ serial: 7 }] });
+    expect(t.calls[0]).toMatchObject({ method: 'GET', url: 'https://league.example/api/admin/reviews', auth: 'Bearer tok' });
+    expect(await t.handlers.reviewSource(7)).toMatchObject({ ok: true, value: { source: 'x' } });
+    expect(t.calls[1]).toMatchObject({ url: 'https://league.example/api/admin/reviews/7/source' });
+    expect(await t.handlers.approveReview(7)).toMatchObject({ ok: true, value: [{ serial: 7 }] });
+    expect(t.calls.slice(2, 4).map((c) => [c.method, c.url.replace('https://league.example/api/admin', '')])).toEqual([
+      ['POST', '/reviews/7/ok'],
+      ['GET', '/reviews'],
+    ]);
+    await t.handlers.holdReview(7);
+    expect(t.calls[4]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/reviews/7/hold' });
   });
 
   it('issue: 指定したものだけを送る。グループは ID か名前。検査で断られたときは、理由 (行ごと) をそのまま返す', async () => {
@@ -192,8 +195,9 @@ describe('操作', () => {
     const t = setup({ respond: () => ({ json: { ok: true, participants: [], entries: [], moved: 2 } }) });
     await t.handlers.renameParticipant('u1', 'ひろし');
     expect(t.calls[0]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/participants/u1/nickname', body: { nickname: 'ひろし' } });
-    await t.handlers.setParticipantExcluded('u1', true);
-    expect(t.calls[1]).toMatchObject({ url: 'https://league.example/api/admin/participants/u1/excluded', body: { excluded: true } });
+    await t.handlers.setParticipantExcluded('u1', true, { note: '運営のメモ', message: '' });
+    expect(t.calls[1]).toMatchObject({ url: 'https://league.example/api/admin/participants/u1/excluded' });
+    expect(t.calls[1]!.body).toEqual({ excluded: true, note: '運営のメモ' }); // 空の文は送らない
     await t.handlers.extendCodes({ serials: [1, 2], days: 30 });
     expect(t.calls[2]).toMatchObject({ url: 'https://league.example/api/admin/codes/extend', body: { serials: [1, 2], days: 30 } });
     await t.handlers.extendCodes({ serials: [1, 2], noExpiry: true });
@@ -289,20 +293,20 @@ describe('操作', () => {
 
   it('公開と受付: 時間 (0〜720 の整数) だけをサーバーに送る。公開で名前を出さない: 真偽の値だけを送る', async () => {
     const st = { always: false, until: null, active: false };
-    const t = setup({ respond: () => ({ json: { ok: true, publicRanking: st, apply: st, participants: [] } }) });
-    expect(await t.handlers.leagueSettings()).toMatchObject({ ok: true, value: { publicRanking: st, apply: st } });
+    const t = setup({ respond: () => ({ json: { ok: true, publicRanking: st, join: st, participants: [] } }) });
+    expect(await t.handlers.leagueSettings()).toMatchObject({ ok: true, value: { publicRanking: st, join: st } });
     await t.handlers.setPublicRanking(24);
-    await t.handlers.setApplyOpen(0);
+    await t.handlers.setJoinOpen(0);
     await t.handlers.setParticipantHidden('u1', true);
     expect(t.calls.map((c) => [c.method, c.url.replace('https://league.example/api/admin', ''), c.body ?? null])).toEqual([
       ['GET', '/settings', null],
       ['POST', '/settings', { publicRankingHours: 24 }],
-      ['POST', '/settings', { applyHours: 0 }],
+      ['POST', '/settings', { joinHours: 0 }],
       ['POST', '/participants/u1/hidden', { hidden: true }],
     ]);
     for (const bad of [-1, 721, 1.5, '3']) {
       expect(await t.handlers.setPublicRanking(bad as never)).toMatchObject({ ok: false });
-      expect(await t.handlers.setApplyOpen(bad as never)).toMatchObject({ ok: false });
+      expect(await t.handlers.setJoinOpen(bad as never)).toMatchObject({ ok: false });
     }
     expect(await t.handlers.setParticipantHidden('u1', 'x' as never)).toMatchObject({ ok: false });
     expect(t.calls).toHaveLength(4);
@@ -339,8 +343,7 @@ describe('操作', () => {
   it('グループの中の順位表: グループを付けて読む。CSV のファイル名に、グループの名前 (使えない文字は _) が入る', async () => {
     const row = (rank: number, name: string) => ({ rank, id: name, name, rating: 1600, rd: 50, score: 1500, games: 9, wins: 5, draws: 1, losses: 3, overallRank: 7 });
     const t = setup({
-      respond: (c) =>
-        c.url.endsWith('/groups') ? { json: { ok: true, groups: [{ id: 2, name: '舞鶴 11/3' }] } } : { json: { ok: true, ranked: [row(1, 'たろう')], provisional: [], anchors: [] } },
+      respond: (c) => (c.url.endsWith('/groups') ? { json: { ok: true, groups: [{ id: 2, name: '舞鶴 11/3' }] } } : { json: { ok: true, ranked: [row(1, 'たろう')], provisional: [], anchors: [] } }),
     });
     expect(await t.handlers.ranking(2)).toMatchObject({ ok: true, value: { ranked: [{ name: 'たろう', overallRank: 7 }] } });
     expect(t.calls[0]!.url).toBe('https://league.example/api/admin/ranking?group=2');
@@ -399,9 +402,10 @@ describe('操作', () => {
 
   it('画面から来た値の型を確かめる (サーバーには送らない)', async () => {
     const t = setup();
-    expect(await t.handlers.applications('x' as never)).toMatchObject({ ok: false });
-    expect(await t.handlers.approve(5 as never)).toMatchObject({ ok: false });
-    expect(await t.handlers.approve('A', 5 as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.approveReview('7' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.holdReview(0)).toMatchObject({ ok: false });
+    expect(await t.handlers.reviewSource(1.5)).toMatchObject({ ok: false });
+    expect(await t.handlers.setParticipantExcluded('u1', true, { note: 5 } as never)).toMatchObject({ ok: false });
     expect(await t.handlers.issue('たろう' as never)).toMatchObject({ ok: false });
     expect(await t.handlers.issue([1] as never)).toMatchObject({ ok: false });
     expect(await t.handlers.saveCsv([])).toMatchObject({ ok: false });

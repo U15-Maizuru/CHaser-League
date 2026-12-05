@@ -4,6 +4,9 @@ import { bridge, unwrap } from '../../bridge';
 import { useAction } from '../../hooks';
 import type { SectionProps } from './types';
 import { useConfirm } from '../../components/ConfirmProvider';
+import { Banner } from '../../components/Card';
+import { SELF_JOIN } from '@league/invite/client';
+import { dateTime } from '../../format';
 
 /** 公開で出る名前の一覧 (確認の画面に出す)。ニックネームを出してよいと言った人だけが、ニックネームで出る */
 async function publicNamesText(): Promise<string> {
@@ -28,7 +31,12 @@ export function AccessSection({ settings, onChange }: SectionProps) {
         labels={{ on: '公開中', off: '非公開', start: '公開する', extend: '公開の期限を延ばす', stop: '公開をやめる' }}
         confirm={async (h) => {
           const names = await publicNamesText().catch(() => '');
-          return confirm({ title: 'ランキングを公開しますか？', message: `ランキングが、招待コードなしで、だれでも見られるようになります。ニックネームを出してよいと言った人 (本人の許可があり、非表示にしていない人) だけが、ニックネームで出ます。それ以外の人は、公開用の呼び名 (色と動物) で出ます。\n\n${names}\n\n${h} 時間だけ公開して、そのあと自動で非公開に戻します。公開しますか？`, confirmLabel: '公開する', level: 'warn' });
+          return confirm({
+            title: 'ランキングを公開しますか？',
+            message: `ランキングが、招待コードなしで、だれでも見られるようになります。ニックネームを出してよいと言った人 (本人の許可があり、非表示にしていない人) だけが、ニックネームで出ます。それ以外の人は、公開用の呼び名 (色と動物) で出ます。\n\n${names}\n\n${h} 時間だけ公開して、そのあと自動で非公開に戻します。公開しますか？`,
+            confirmLabel: '公開する',
+            level: 'warn',
+          });
         }}
         onChange={(h) =>
           run(async () => {
@@ -37,18 +45,40 @@ export function AccessSection({ settings, onChange }: SectionProps) {
           })
         }
       />
+      {settings.joinPausedUntil !== null ? (
+        <Banner tone="warn">
+          一般参加で入った人に強い警告が出たので、一般参加を {dateTime(settings.joinPausedUntil)} まで止めています (作り直して、続けて試せないように)。止めた人は「確認待ち」にいます。{' '}
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void run(async () => {
+                onChange(await unwrap(bridge.resumeJoin()));
+                return '一般参加を再開しました';
+              })
+            }
+          >
+            すぐに再開する
+          </button>
+        </Banner>
+      ) : null}
       <TimedSwitch
-        title="公開申請の受付"
-        description="見知らぬ人が、ニックネーム案を出して、招待コードを申し込めるようにします。承認するまで、コードにはなりません (「コード発行」→「申請の承認」)。時間が来ると、自動で閉じます (最長 30 日。前日に通知が出ます)。閉じても、届いた申請は承認・却下できます。"
-        state={settings.apply}
+        title="一般参加の受付"
+        description={`「作る」で作ったプログラムを「リーグにエントリー」→「戦わせる」と押すだけで、だれでもその場で参加できるようにします (1 日の人数に上限があります)。入った人は呼び名だけで、組み込みの AI とだけ少なめに (1 日 ${SELF_JOIN.aiGamesPerDay} 試合まで) 対戦し、入って ${SELF_JOIN.autoOkAfterHours} 時間たち、AI と ${SELF_JOIN.autoOkGames} 試合して強い警告が出なければ、自動で OK になります。強い警告が出たら、その人の試合を止め、一般参加も ${SELF_JOIN.pauseHours} 時間止めます。時間が来ると、自動で閉じます (最長 30 日。前日に通知が出ます)。閉じても、もう入った人はそのまま遊べます。`}
+        state={settings.join}
         alwaysText="環境変数 LEAGUE_APPLY_MODE=manual で、常に受け付けています（ここでは閉じられません）。"
         labels={{ on: '受付中', off: '受け付けていません', start: '受け付ける', extend: '受付の期限を延ばす', stop: '受付を閉じる' }}
         confirm={(h) =>
-          confirm({ title: '公開申請を受け付けますか？', message: `見知らぬ人が、ニックネーム案を出して、招待コードを申し込めるようになります。申請は、管理者が承認するまで、コードになりません。\n\n${h} 時間だけ受け付けて、そのあと自動で閉じます。受け付けますか？`, confirmLabel: '受け付ける', level: 'warn' })
+          confirm({
+            title: '一般参加を受け付けますか？',
+            message: `だれでも「作る」の「戦わせる」を押すだけで、参加できるようになります。入った人は、自動で OK になるまで、組み込みの AI とだけ対戦します。\n\n${h} 時間だけ受け付けて、そのあと自動で閉じます。受け付けますか？`,
+            confirmLabel: '受け付ける',
+            level: 'warn',
+          })
         }
         onChange={(h) =>
           run(async () => {
-            onChange(await unwrap(bridge.setApplyOpen(h)));
+            onChange(await unwrap(bridge.setJoinOpen(h)));
             return h > 0 ? `${h} 時間の受付を始めました` : '受付を閉じました';
           })
         }

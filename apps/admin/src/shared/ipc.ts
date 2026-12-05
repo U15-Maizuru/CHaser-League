@@ -6,14 +6,13 @@
 import type {
   AdminStatus,
   AgentView,
-  ApplicationState,
-  ApplicationView,
   BackupSummary,
   BatchIssueOptions,
   CodeView,
   DeviceAuditEntry,
   DevicesView,
   DeviceView,
+  FlagView,
   GroupView,
   GroupVisibility,
   IssueResult,
@@ -28,6 +27,8 @@ import type {
   ParticipantView,
   RankingRowView,
   RankingView,
+  ReviewProgram,
+  ReviewView,
   TimedState,
   WatchSettings,
 } from '@league/invite/client';
@@ -36,8 +37,6 @@ import type { BackupFileInfo } from '@league/ops';
 export type {
   AdminStatus,
   AgentView,
-  ApplicationState,
-  ApplicationView,
   BackupFileInfo,
   BackupSummary,
   BatchIssueOptions,
@@ -45,6 +44,7 @@ export type {
   DeviceAuditEntry,
   DevicesView,
   DeviceView,
+  FlagView,
   GroupView,
   GroupVisibility,
   IssueResult,
@@ -59,6 +59,8 @@ export type {
   ParticipantView,
   RankingRowView,
   RankingView,
+  ReviewProgram,
+  ReviewView,
   TimedState,
   WatchSettings,
 };
@@ -123,16 +125,21 @@ export interface AdminBridge {
   testConnection(input: { serverUrl: string; token?: string }): Promise<Result<AdminStatus>>;
 
   status(): Promise<Result<AdminStatus>>;
-  applications(state: ApplicationState | 'all'): Promise<Result<ApplicationView[]>>;
-  approve(id: string, nickname?: string): Promise<Result<ApplicationView>>;
-  reject(id: string, reason?: string): Promise<Result<ApplicationView>>;
+  /** 確かめ待ちの人 (組み込みの AI とだけ対戦している人。古い順) */
+  reviews(): Promise<Result<ReviewView[]>>;
+  /** 確かめ待ちの人の、いまのプログラムの中身 (まだエントリーしていなければ null) */
+  reviewSource(serial: number): Promise<Result<ReviewProgram | null>>;
+  /** OK を出す (ほかの参加者とも対戦し、順位表にのる)。残りの一覧を返す */
+  approveReview(serial: number): Promise<Result<ReviewView[]>>;
+  /** 確かめ待ちに戻す (組み込みの AI とだけ対戦する)。一覧を返す */
+  holdReview(serial: number): Promise<Result<ReviewView[]>>;
   issue(labels: string[], options?: BatchIssueOptions): Promise<Result<IssueResult>>;
   /** グループの一覧 (公開申請のグループが先頭) */
   groups(): Promise<Result<GroupView[]>>;
   /** グループを作る。validityDays: 既定のコードの期限 (日数。null: 期限なし。省略: サーバーの既定)。一覧を返す */
   createGroup(name: string, validityDays?: number | null, loginKeep?: LoginKeep): Promise<Result<GroupView[]>>;
   /** グループの名前・コードの期限・ログインを残す長さ (null: 決めない)・参加者にグループの中の順位を見せるか を変える (公開申請のグループは、変えられない)。一覧を返す */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility }): Promise<Result<GroupView[]>>;
+  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): Promise<Result<GroupView[]>>;
   /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
   cutGroupSessions(id: number): Promise<Result<null>>;
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
@@ -187,10 +194,15 @@ export interface AdminBridge {
   setNotice(text: string, hours?: number): Promise<Result<LeagueSettings>>;
   /** ランキングを、ログインなしで見せる時間 (1〜720 時間)。0 で、すぐにやめる */
   setPublicRanking(hours: number): Promise<Result<LeagueSettings>>;
-  /** 公開申請を受け付ける時間 (1〜720 時間)。0 で、すぐに閉じる */
-  setApplyOpen(hours: number): Promise<Result<LeagueSettings>>;
-  /** 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない */
-  setParticipantExcluded(userId: string, excluded: boolean): Promise<Result<ParticipantView[]>>;
+  /** 一般参加を受け付ける時間 (1〜720 時間)。0 で、すぐに閉じる */
+  setJoinOpen(hours: number): Promise<Result<LeagueSettings>>;
+  /** 強い警告で止めている、一般参加を、すぐに再開する */
+  resumeJoin(): Promise<Result<LeagueSettings>>;
+  /**
+   * 対戦とランキングから外す (true) / 戻す (false)。外している間は、エントリーし直しもできない。
+   * 外すときに、運営の人だけのメモ (note) と、本人に見せる文 (message) を添えられる
+   */
+  setParticipantExcluded(userId: string, excluded: boolean, texts?: { note?: string; message?: string }): Promise<Result<ParticipantView[]>>;
   /** スマホの登録コードを出す (1 回きり・10 分)。url を QR にして、スマホで読み取る */
   pairCode(): Promise<Result<PairCodeView>>;
   /** 登録したスマホの一覧と、スマホからの最近の操作 */
@@ -240,7 +252,7 @@ export interface AdminBridge {
   onNavigate(callback: (page: NavigatePage) => void): () => void;
 }
 
-export type NavigatePage = 'home' | 'applications' | 'settings';
+export type NavigatePage = 'home' | 'reviews' | 'settings';
 
 /** メインに頼む操作の名前 (ipcMain.handle / ipcRenderer.invoke のチャンネルは 'admin:' + 名前) */
 export const METHODS = [
@@ -248,9 +260,10 @@ export const METHODS = [
   'saveSettings',
   'testConnection',
   'status',
-  'applications',
-  'approve',
-  'reject',
+  'reviews',
+  'reviewSource',
+  'approveReview',
+  'holdReview',
   'issue',
   'groups',
   'createGroup',
@@ -280,7 +293,8 @@ export const METHODS = [
   'setNotice',
   'setAnchorsEnabled',
   'setPublicRanking',
-  'setApplyOpen',
+  'setJoinOpen',
+  'resumeJoin',
   'pairCode',
   'devices',
   'deleteDevice',

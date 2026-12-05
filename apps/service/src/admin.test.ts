@@ -30,17 +30,18 @@ describe('管理 API の土台', () => {
     return { player, entryId: r.json.entry.id as string };
   }
 
-  it('状況: 確認待ち・発行数・申請の受付・実行プログラム・負荷・言語を返す。合言葉がなければ使えない', async () => {
+  it('状況: 確かめ待ち・発行数・参加の受付・実行プログラム・負荷・言語を返す。合言葉がなければ使えない', async () => {
     await start();
-    await new Client(url()).req('POST', '/api/league/apply', { nickname: 'はやぶさ' });
+    await new Client(url()).req('POST', '/api/league/join', {});
     const r = await admin().req('GET', '/api/admin/status');
     expect(r.status).toBe(200);
     expect(r.json).toMatchObject({
       ok: true,
       now: now(),
-      pendingCount: 1,
-      issuedCount: 4, // テストの台帳に入っている 4 人
-      applyOpen: true,
+      reviewCount: 0, // 一般参加で入った人は、自動 OK を待つだけなので、運営の人の確認待ちには数えない
+      joinWaitingCount: 1,
+      issuedCount: 5, // テストの台帳に入っている 4 人と、一般参加の 1 人
+      joinOpen: true,
       runner: { lastSeenAt: null, runnerId: null, busy: false },
       languages: ['javascript'],
     });
@@ -57,17 +58,13 @@ describe('管理 API の土台', () => {
     expect((await admin().req('GET', '/api/admin/codes/abc')).status).toBe(404);
   });
 
-  it('写し: 台帳と申請が入る。受付キーのハッシュ・秘密鍵・コードは入らない', async () => {
-    const config = await start();
-    await new Client(url()).req('POST', '/api/league/apply', { nickname: 'はやぶさ' });
+  it('写し: 台帳が入る。秘密鍵・コードは入らない', async () => {
+    await start();
+    const joined = await new Client(url()).req('POST', '/api/league/join', {});
     const r = await admin().req('GET', '/api/admin/export');
-    expect(r.json.ledger.entries).toHaveLength(4);
-    expect(r.json.applications).toHaveLength(1);
-    expect(r.json.applications[0]).toMatchObject({ nickname: 'はやぶさ', state: 'pending' });
-    const [file] = fs.readdirSync(path.join(config.dataDir, 'applications'));
-    const stored = JSON.parse(fs.readFileSync(path.join(config.dataDir, 'applications', file!), 'utf8')) as { keyHash: string };
+    expect(r.json.ledger.entries).toHaveLength(5);
     const text = JSON.stringify(r.json);
-    expect(text).not.toContain(stored.keyHash);
+    expect(text).not.toContain(joined.json.code);
     expect(text).not.toContain(SECRET);
     expect(text).not.toContain(code(101));
   });
