@@ -20,7 +20,7 @@ export interface TimedState {
   active: boolean;
 }
 
-/** 時間を決めて有効にするもの (ランキングの公開・公開申請の受付)。時間が来ると、自動で戻る */
+/** 時間を決めて有効にするもの (ランキングの公開・一般参加の受付)。時間が来ると、自動で戻る */
 export class TimedSwitch {
   private until: number | null;
 

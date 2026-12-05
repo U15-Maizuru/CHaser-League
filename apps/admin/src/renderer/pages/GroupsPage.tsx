@@ -22,11 +22,11 @@ function summaryOf(g: GroupView): string {
 /**
  * グループ (講習会・大会などの単位) の管理: 作る・設定を直す・ログアウトさせる・消す。
  * 設定は、コードの期限 (日数。一括発行と期限の延長の既定) と、ログインを残す長さ (共用のパソコンの講習会は「ブラウザを閉じるまで」) と、
- * 参加者にグループの中の順位を見せるか (既定は見せる。公開申請のグループは、いつも見せない) と、
+ * 参加者にグループの中の順位を見せるか (既定は見せる。一般参加のグループは、いつも見せない) と、
  * 順位表と名前を見せる範囲 (参加者が選ぶ前の最初の値と、上限)。
  * 行に常に見えるのは「一覧で見る」と「操作」だけ。設定を直す・ログアウトさせる・消すは、「操作」の中 (消すのは、赤)。
  * メンバー (失効したコードも含む) がいるグループは、消せない (先に、別のグループへ移す)。
- * 公開申請のグループは、固定 (設定の変更と、削除はできない。コードの期限は、サーバーの設定)
+ * 一般参加のグループは、固定 (設定の変更と、削除はできない。コードの期限は、サーバーの設定)
  */
 export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMembers?: (id: number) => void; onIssue?: (id: number) => void; onShowRanking?: (id: number) => void }) {
   const { value: groups, setValue: setGroups, error, reload } = useRemote<GroupView[]>(() => bridge.groups());
@@ -44,7 +44,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
   const [deleting, setDeleting] = useState<GroupView | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /** サーバーの既定のコードの期限 (日数。公開申請のグループの値) */
+  /** サーバーの既定のコードの期限 (日数。一般参加のグループの値) */
   const serverDays = groups?.find((g) => g.fixed)?.validityDays ?? 30;
 
   const create = () =>

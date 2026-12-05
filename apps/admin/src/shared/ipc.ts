@@ -136,17 +136,17 @@ export interface AdminBridge {
   /** 確かめ待ちに戻す (組み込みの AI とだけ対戦する)。一覧を返す */
   holdReview(serial: number): Promise<Result<ReviewView[]>>;
   issue(labels: string[], options?: BatchIssueOptions): Promise<Result<IssueResult>>;
-  /** グループの一覧 (公開申請のグループが先頭) */
+  /** グループの一覧 (一般参加のグループが先頭) */
   groups(): Promise<Result<GroupView[]>>;
   /** グループを作る。validityDays: 既定のコードの期限 (日数。null: 期限なし。省略: サーバーの既定)。一覧を返す */
   createGroup(name: string, validityDays?: number | null, loginKeep?: LoginKeep): Promise<Result<GroupView[]>>;
-  /** グループの名前・コードの期限・ログインを残す長さ (null: 決めない)・参加者にグループの中の順位を見せるか を変える (公開申請のグループは、変えられない)。一覧を返す */
+  /** グループの名前・コードの期限・ログインを残す長さ (null: 決めない)・参加者にグループの中の順位を見せるか を変える (一般参加のグループは、変えられない)。一覧を返す */
   updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): Promise<Result<GroupView[]>>;
   /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
   cutGroupSessions(id: number): Promise<Result<null>>;
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
   deleteGroup(id: number): Promise<Result<GroupView[]>>;
-  /** 選んだコードを、既存のグループへ移す (公開申請のグループへは、移せない)。移した数を返す */
+  /** 選んだコードを、既存のグループへ移す (一般参加のグループへは、移せない)。移した数を返す */
   moveCodes(serials: number[], group: number): Promise<Result<number>>;
   /** 選んだ人だけの、ログインを残す長さを決める (null: 決めない = グループに従う)。次にログインしたときから効く。変えた数を返す */
   setLoginKeep(serials: number[], loginKeep: LoginKeep | null): Promise<Result<number>>;
@@ -184,7 +184,7 @@ export interface AdminBridge {
   submitForParticipant(userId: string, language: string, source: string): Promise<Result<ParticipantView[]>>;
   /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false) */
   setParticipantHidden(userId: string, hidden: boolean): Promise<Result<ParticipantView[]>>;
-  /** サーバーの、リーグの設定 (ランキングの公開・公開申請の受付) */
+  /** サーバーの、リーグの設定 (ランキングの公開・一般参加の受付) */
   leagueSettings(): Promise<Result<LeagueSettings>>;
   /** 対戦から外すまでの日数 (1〜3650) を変える */
   saveLeagueSettings(activeWithinDays: number): Promise<Result<LeagueSettings>>;

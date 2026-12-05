@@ -38,7 +38,7 @@ export function useRemote<T>(load: () => Promise<Result<T>>, deps: readonly unkn
   return { value, setValue, error, setError, reload, loaded };
 }
 
-/** サーバーの、リーグの設定 (ランキングの公開・公開申請の受付) */
+/** サーバーの、リーグの設定 (ランキングの公開・一般参加の受付) */
 export function useLeagueSettings(intervalMs?: number) {
   return useRemote<LeagueSettings>(() => bridge.leagueSettings(), [], intervalMs);
 }

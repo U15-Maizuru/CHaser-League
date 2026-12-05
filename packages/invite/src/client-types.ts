@@ -36,12 +36,12 @@ export interface BatchIssueOptions {
   provisionalDays?: number | null;
   /**
    * 入れるグループの名前。同じ名前 (表記ゆれを同じとみなす) のグループがあれば、それに入れ、なければ、新しく作る (有効日数は、この発行の日数)。
-   * ないときは、公開申請のグループ
+   * ないときは、一般参加のグループ
    */
   groupName?: string;
   /** 入れるグループの ID (既存)。groupName とは、どちらか一方 */
   group?: number;
-  /** 有効日数。ないときは、グループの既定 (新しいグループ・公開申請のグループは、サーバーの既定) */
+  /** 有効日数。ないときは、グループの既定 (新しいグループ・一般参加のグループは、サーバーの既定) */
   days?: number;
   noExpiry?: boolean;
 }
@@ -50,21 +50,21 @@ export interface BatchIssueOptions {
 export interface GroupView {
   id: number;
   name: string;
-  /** 既定の有効日数。null は、期限なし。公開申請のグループは、サーバーの設定 (LEAGUE_CODE_DAYS) の値 */
+  /** 既定の有効日数。null は、期限なし。一般参加のグループは、サーバーの設定 (LEAGUE_CODE_DAYS) の値 */
   validityDays: number | null;
-  /** 作った時刻 (ms)。公開申請のグループは 0 */
+  /** 作った時刻 (ms)。一般参加のグループは 0 */
   createdAt: number;
   /** 発行した数 (失効を含む) */
   total: number;
   /** いま有効な (失効していない) 数 */
   active: number;
-  /** 公開申請のグループ。名前・有効日数の変更、削除、ここへ移すことは、できない */
+  /** 一般参加のグループ。名前・有効日数の変更、削除、ここへ移すことは、できない */
   fixed: boolean;
   /** ログインを残す長さ (一人ずつの設定がなければ、これ)。ないときは、サーバーの既定 */
   loginKeep?: LoginKeep;
-  /** 参加者に、グループの中の順位を見せない (公開申請のグループは、いつも見せないので、付かない) */
+  /** 参加者に、グループの中の順位を見せない (一般参加のグループは、いつも見せないので、付かない) */
   hideRanking?: true;
-  /** 順位表と名前を見せる範囲の、最初の値と上限 (公開申請のグループには付かない) */
+  /** 順位表と名前を見せる範囲の、最初の値と上限 (一般参加のグループには付かない) */
   visibility?: GroupVisibility;
   /** このグループの人は、ニックネームを申し込めない (呼び名だけ)。一般参加のグループは、いつも付く */
   noNickname?: true;

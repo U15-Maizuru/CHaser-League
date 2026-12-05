@@ -4,7 +4,7 @@
 // ログインのとき、入力されたコードを、ここで引いて確かめる (verifyCode)。
 
 import {
-  LEGACY_PUBLIC_APPLY_GROUP_NAME,
+  LEGACY_PUBLIC_APPLY_GROUP_NAMES,
   PUBLIC_APPLY_GROUP,
   PUBLIC_APPLY_GROUP_NAME,
   SELF_JOIN,
@@ -65,9 +65,9 @@ export class ServerLedger {
     private readonly now: () => number,
   ) {
     this.ledger = store.loadInviteLedger();
-    // 前の名前 (公開申請) のままなら、いまの名前 (一般参加) に直す (同じ名前のグループを作っていれば、そのまま)。次に書くときに残る
+    // 前の名前 (公開申請・すぐ参加) のままなら、いまの名前 (一般参加) に直す (同じ名前のグループを作っていれば、そのまま)。次に書くときに残る
     const fixed = this.ledger.groups.find((g) => g.id === PUBLIC_APPLY_GROUP);
-    if (fixed?.name === LEGACY_PUBLIC_APPLY_GROUP_NAME && !this.ledger.groups.some((g) => g.name === PUBLIC_APPLY_GROUP_NAME)) fixed.name = PUBLIC_APPLY_GROUP_NAME;
+    if (fixed && LEGACY_PUBLIC_APPLY_GROUP_NAMES.includes(fixed.name) && !this.ledger.groups.some((g) => g.name === PUBLIC_APPLY_GROUP_NAME)) fixed.name = PUBLIC_APPLY_GROUP_NAME;
     this.reindex();
   }
 
@@ -222,13 +222,13 @@ export class ServerLedger {
     return this.ledger.groups.find((g) => normalizeForMatch(g.name) === key)?.id;
   }
 
-  /** このグループの既定の有効日数。公開申請のグループは、サーバーの設定 (publicDays) */
+  /** このグループの既定の有効日数。一般参加のグループは、サーバーの設定 (publicDays) */
   defaultDaysOf(id: number, publicDays: number): number | null {
     if (id === PUBLIC_APPLY_GROUP) return publicDays;
     return this.groupById(id)?.validityDays ?? null;
   }
 
-  /** グループの一覧 (ID の順。公開申請のグループが先頭)。publicDays: 公開申請のグループの有効日数 (サーバーの設定) */
+  /** グループの一覧 (ID の順。一般参加のグループが先頭)。publicDays: 一般参加のグループの有効日数 (サーバーの設定) */
   groupList(publicDays: number): GroupView[] {
     return [...this.ledger.groups]
       .sort((a, b) => a.id - b.id)
@@ -258,7 +258,7 @@ export class ServerLedger {
 
   /**
    * この人に見せる、グループの中の順位のグループの ID。見せないときは null:
-   * 公開申請のグループ (知らない人どうしの集まりなので、グループとしての順位に意味がない) と、管理者が「見せない」にしたグループ
+   * 一般参加のグループ (知らない人どうしの集まりなので、グループとしての順位に意味がない) と、管理者が「見せない」にしたグループ
    */
   rankingGroupOf(serial: number): number | null {
     const id = this.groupOf(serial);
@@ -269,7 +269,7 @@ export class ServerLedger {
 
   /**
    * 名前を見せるときの、この人の仲間のグループの ID。同じ値の人どうしには、ニックネームを見せる。
-   * 公開申請のグループの人と、台帳にない人は undefined (知らない人どうしなので、仲間にしない)
+   * 一般参加のグループの人と、台帳にない人は undefined (知らない人どうしなので、仲間にしない)
    */
   circleOf(serial: number): number | undefined {
     const id = this.groupOf(serial);
@@ -284,7 +284,7 @@ export class ServerLedger {
 
   /**
    * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲を変える (検査は、呼び出し側)。
-   * 公開申請のグループは変えられない。ほかと同じ名前は断る。保存する
+   * 一般参加のグループは変えられない。ほかと同じ名前は断る。保存する
    */
   updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): GroupChange {
     const g = this.groupById(id);
@@ -321,7 +321,7 @@ export class ServerLedger {
     return g;
   }
 
-  /** グループを消す。メンバー (失効したコードも含む) がいるグループと、公開申請のグループは、消せない。保存する */
+  /** グループを消す。メンバー (失効したコードも含む) がいるグループと、一般参加のグループは、消せない。保存する */
   deleteGroup(id: number): GroupDelete {
     if (!this.groupById(id)) return 'not-found';
     if (id === PUBLIC_APPLY_GROUP) return 'fixed';

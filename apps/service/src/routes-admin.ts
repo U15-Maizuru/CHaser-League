@@ -214,7 +214,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
-  // グループの一覧 (公開申請のグループが先頭。発行した数・有効な数つき)
+  // グループの一覧 (一般参加のグループが先頭。発行した数・有効な数つき)
   router.get('/groups', (_req, res) => {
     res.json({ ok: true, groups: codes.groups() });
   });

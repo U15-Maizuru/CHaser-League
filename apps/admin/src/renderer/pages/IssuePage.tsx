@@ -50,7 +50,7 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
   };
   useEffect(() => void loadGroups(), []);
 
-  /** サーバーの既定のコードの期限 (日数。公開申請のグループの値) */
+  /** サーバーの既定のコードの期限 (日数。一般参加のグループの値) */
   const serverDays = groups?.find((g) => g.fixed)?.validityDays ?? 30;
   const selectable = (groups ?? []).filter((g) => !g.fixed);
 

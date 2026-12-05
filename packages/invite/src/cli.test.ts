@@ -77,8 +77,8 @@ describe('台帳', () => {
     const fresh = emptyLedger();
     expect(fresh.groups).toEqual([{ id: PUBLIC_APPLY_GROUP, name: PUBLIC_APPLY_GROUP_NAME, createdAt: 0, validityDays: null }]);
     expect(checkLedgerShape(fresh)).toBeNull();
-    // 公開申請のグループがなければ断る
-    expect(checkLedgerShape({ ...fresh, groups: [] })).toContain('公開申請');
+    // 一般参加のグループがなければ断る
+    expect(checkLedgerShape({ ...fresh, groups: [] })).toContain('一般参加');
     // グループの記録がない
     const noGroups = { version: 1, nextSerial: 100, entries: [{ serial: 1, label: 'x', group: 7, expiryDay: null, issuedAt: 1 }] };
     expect(checkLedgerShape(noGroups)).toContain('グループの記録がありません');

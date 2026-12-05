@@ -60,8 +60,8 @@ export class CodeAdmin {
   /**
    * 一括発行 (講習会で配る、など)。1 人でも検査に通らなければ、1 人も発行しない (問題は行ごとに返す)。
    * group: 入れるグループの ID (既存)。groupName: 同じ名前 (表記ゆれを同じとみなす) のグループがあれば、それに入れ、なければ作る。
-   * どちらか一方。どちらもなければ、公開申請のグループ。
-   * days: 有効日数。省略すると、入れるグループの既定 (新しいグループ・公開申請のグループは、サーバーの既定 LEAGUE_CODE_DAYS)。noExpiry: 期限なし
+   * どちらか一方。どちらもなければ、一般参加のグループ。
+   * days: 有効日数。省略すると、入れるグループの既定 (新しいグループ・一般参加のグループは、サーバーの既定 LEAGUE_CODE_DAYS)。noExpiry: 期限なし
    */
   issueBatch(rawLabels: unknown, options: { group?: unknown; groupName?: unknown; days?: unknown; noExpiry?: unknown; provisional?: unknown; provisionalDays?: unknown } = {}): IssueResult {
     if (options.provisional !== undefined && typeof options.provisional !== 'boolean') throw new UserError('仮IDにするかどうかの指定が正しくありません');
@@ -162,7 +162,7 @@ export class CodeAdmin {
 
   /**
    * 選んだコードの期限を延ばす (縮めない)。days: 今日から何日、noExpiry: 期限なし。
-   * どちらもないときは、それぞれの人のグループの既定の有効日数 (公開申請のグループは、サーバーの設定)。
+   * どちらもないときは、それぞれの人のグループの既定の有効日数 (一般参加のグループは、サーバーの設定)。
    * 期限は台帳にあり、コードには入っていないので、延ばしても、コードは変わらない (配り直しは要らない)。延ばした項目を返す
    */
   extendCodes(options: { serials?: unknown; days?: unknown; noExpiry?: unknown }): { entries: IssuedEntry[] } {
@@ -200,7 +200,7 @@ export class CodeAdmin {
     return { serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.effectiveExpiresAt(e), status: this.ledger.status(e), ...(e.provisional ? { provisional: true } : {}) };
   }
 
-  /** グループの一覧 (公開申請のグループが先頭) */
+  /** グループの一覧 (一般参加のグループが先頭) */
   groups(): GroupView[] {
     return this.ledger.groupList(this.config.codeDays);
   }
@@ -235,7 +235,7 @@ export class CodeAdmin {
 
   /**
    * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲 (visibility。まるごと置き換える。{} で決まりなし) を変える。
-   * 公開申請のグループは変えられない (409)。ほかのグループと同じ名前は断る (409)
+   * 一般参加のグループは変えられない (409)。ほかのグループと同じ名前は断る (409)
    */
   updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown; allowNickname?: unknown }): GroupView[] {
     const gid = this.groupIdOf(id);
@@ -261,28 +261,28 @@ export class CodeAdmin {
     if (changes.validityDays !== undefined) patch.validityDays = this.vetValidityDays(changes.validityDays);
     const r = this.ledger.updateGroup(gid, patch);
     if (r === 'not-found') throw new UserError('そのグループはありません', 404);
-    if (r === 'fixed') throw new UserError('公開申請のグループは、変えられません', 409);
+    if (r === 'fixed') throw new UserError('一般参加のグループは、変えられません', 409);
     if (r === 'taken') throw new UserError('その名前のグループは、もうあります。別の名前にしてください', 409);
     console.log(`[league] 管理 API で、グループ ${gid} を変えました`);
     return this.groups();
   }
 
-  /** グループを消す。メンバーがいる (失効したコードも含む) グループ・公開申請のグループは、消せない (409) */
+  /** グループを消す。メンバーがいる (失効したコードも含む) グループ・一般参加のグループは、消せない (409) */
   deleteGroup(id: unknown): GroupView[] {
     const gid = this.groupIdOf(id);
     const r = this.ledger.deleteGroup(gid);
     if (r === 'not-found') throw new UserError('そのグループはありません', 404);
-    if (r === 'fixed') throw new UserError('公開申請のグループは、消せません', 409);
+    if (r === 'fixed') throw new UserError('一般参加のグループは、消せません', 409);
     if (r === 'has-members') throw new UserError('このグループには、まだメンバーがいます (失効したコードも含みます)。先に、ほかのグループへ移してください', 409);
     console.log(`[league] 管理 API で、グループ ${gid} を消しました`);
     return this.groups();
   }
 
-  /** 選んだコードを、既存のグループへ移す。1 つでも発行していない番号が入っていたら、何もしない (404)。公開申請のグループへは移せない (409)。移した数を返す */
+  /** 選んだコードを、既存のグループへ移す。1 つでも発行していない番号が入っていたら、何もしない (404)。一般参加のグループへは移せない (409)。移した数を返す */
   moveCodes(serials: unknown, group: unknown): number {
     const list = this.serialList(serials);
     if (typeof group !== 'number' || !Number.isInteger(group) || !this.ledger.groupById(group)) throw new UserError('移す先のグループがありません', 404);
-    if (group === PUBLIC_APPLY_GROUP) throw new UserError('公開申請のグループへは、移せません', 409);
+    if (group === PUBLIC_APPLY_GROUP) throw new UserError('一般参加のグループへは、移せません', 409);
     if (list.some((s) => !this.ledger.isIssued(s))) throw new UserError('発行したコードではない番号が入っています', 404);
     const moved = this.ledger.moveEntries(list, group);
     console.log(`[league] 管理 API で、コード ${moved} 件を、グループ ${group} へ移しました`);

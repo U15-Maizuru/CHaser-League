@@ -130,7 +130,7 @@ describe('招待コードの一括発行', () => {
     expect(big.json.entries).toHaveLength(500);
   });
 
-  it('グループを指定しないと、公開申請のグループに入る (有効日数は、サーバーの既定)', async () => {
+  it('グループを指定しないと、一般参加のグループに入る (有効日数は、サーバーの既定)', async () => {
     await start({ codeDays: 20 });
     const r = await issue({ labels: ['あか'] });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
@@ -139,7 +139,22 @@ describe('招待コードの一括発行', () => {
     expect((await issued()).find((v) => v.nickname === 'あか')!.groupName).toBe('一般参加');
   });
 
-  it('グループの一覧 (公開申請のグループが先頭、人数つき)。グループは ID でも選べる (ID と名前の両方は断る)', async () => {
+  it('台帳の一般参加のグループが前の名前 (公開申請・すぐ参加) なら、読むときに、いまの名前に直す', async () => {
+    for (const old of ['公開申請', 'すぐ参加']) {
+      const config = makeConfig();
+      const file = path.join(config.dataDir, 'invite-ledger.json');
+      const ledger = JSON.parse(fs.readFileSync(file, 'utf8')) as { groups: { id: number; name: string }[] };
+      ledger.groups.find((g) => g.id === 0)!.name = old;
+      fs.writeFileSync(file, JSON.stringify(ledger));
+      s = await startService(config, { now });
+      const groups = (await admin().req('GET', '/api/admin/groups')).json.groups as { id: number; name: string }[];
+      expect(groups[0], old).toMatchObject({ id: 0, name: '一般参加' });
+      await s.close();
+      s = null;
+    }
+  });
+
+  it('グループの一覧 (一般参加のグループが先頭、人数つき)。グループは ID でも選べる (ID と名前の両方は断る)', async () => {
     await start({ codeDays: 20 });
     await issue({ labels: ['あか', 'あお'], groupName: '講習会E', days: 5 });
     const groups = (await admin().req('GET', '/api/admin/groups')).json.groups as { id: number; name: string; validityDays: number | null; total: number; active: number; fixed: boolean }[];
@@ -155,7 +170,7 @@ describe('招待コードの一括発行', () => {
     expect((await issue({ labels: ['みどり'], group: e.id, groupName: '講習会E' })).status).toBe(400);
   });
 
-  it('グループを作る・名前と有効日数を変える・消す・コードを移す。公開申請のグループは変えられない', async () => {
+  it('グループを作る・名前と有効日数を変える・消す・コードを移す。一般参加のグループは変えられない', async () => {
     await start({ codeDays: 20 });
     type G = { id: number; name: string; validityDays: number | null; total: number; active: number };
     const post = (p: string, body: unknown) => admin().req('POST', `/api/admin${p}`, body);
@@ -175,7 +190,7 @@ describe('招待コードの一括発行', () => {
     expect((await post('/groups/999', { name: 'x' })).status).toBe(404);
     expect((await post(`/groups/${f.id}`, {})).status).toBe(400);
 
-    // 移す: 公開申請のグループへは移せない。発行していない番号が入っていたら、何もしない
+    // 移す: 一般参加のグループへは移せない。発行していない番号が入っていたら、何もしない
     const r = await issue({ labels: ['あか'], groupName: '講習会G' });
     const serial = r.json.entries[0].serial as number;
     expect((await post('/codes/move', { serials: [serial], group: f.id })).json.moved).toBe(1);
@@ -184,7 +199,7 @@ describe('招待コードの一括発行', () => {
     expect((await post('/codes/move', { serials: [serial, 999999], group: f.id })).status).toBe(404);
     expect((await post('/codes/move', { serials: [], group: f.id })).status).toBe(400);
 
-    // 消す: メンバーがいれば消せない (先に移す)。公開申請のグループは消せない
+    // 消す: メンバーがいれば消せない (先に移す)。一般参加のグループは消せない
     expect((await post(`/groups/${f.id}/delete`, {})).status).toBe(409);
     const g = ((await admin().req('GET', '/api/admin/groups')).json.groups as G[]).find((x) => x.name === '講習会G')!;
     expect((await post('/codes/move', { serials: [serial], group: g.id })).json.moved).toBe(1);

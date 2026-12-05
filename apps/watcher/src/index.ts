@@ -38,7 +38,7 @@ const runnerAlert = new RunnerAlert({
   onRecovered: () => log('試合の実行プログラムとの通信が戻りました'),
 });
 const expiryAlert = new ExpiryAlert({
-  onSoon: (key, hours) => log(`${key === 'publicRanking' ? 'ランキングの公開' : '公開申請の受付'}が、あと約 ${hours} 時間で終わります`),
+  onSoon: (key, hours) => log(`${key === 'publicRanking' ? 'ランキングの公開' : '一般参加の受付'}が、あと約 ${hours} 時間で終わります`),
 });
 const deps = {
   client,

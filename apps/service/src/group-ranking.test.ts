@@ -1,5 +1,5 @@
 // グループの中の順位の統合テスト: 全体の順位表を、本人のグループの人だけに絞って、順位を付け直す。
-// 参加者は、自分のグループだけを見る (グループの名前は返さない)。公開申請のグループと、管理者が「見せない」にしたグループは、見られない
+// 参加者は、自分のグループだけを見る (グループの名前は返さない)。一般参加のグループと、管理者が「見せない」にしたグループは、見られない
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { startService, type RunningService } from './app.js';
@@ -34,7 +34,7 @@ describe('グループの中の順位', () => {
     return player;
   }
 
-  /** 講習会 (A・C) と日ごろ (B) と公開申請 (D)。全体の並びは A1 > B1 > A2 > D1、C1 は試合が足りない */
+  /** 講習会 (A・C) と日ごろ (B) と一般参加 (D)。全体の並びは A1 > B1 > A2 > D1、C1 は試合が足りない */
   async function setup() {
     s = await startService(makeConfig(), { now });
     const [a1, a2, c1] = await issue(['エーいち', 'エーに', 'シーいち'], '講習会');
@@ -75,7 +75,7 @@ describe('グループの中の順位', () => {
     expect((await a2.req('GET', '/api/league/me')).json.entries[0]).toMatchObject({ rank: 3, groupRank: 2 });
     // 1 人だけのグループでも、グループの中の順位は付く
     expect((await b1.req('GET', '/api/league/me')).json.entries[0]).toMatchObject({ rank: 2, groupRank: 1 });
-    // 公開申請の人は、全体の順位だけ
+    // 一般参加の人は、全体の順位だけ
     const d = (await d1.req('GET', '/api/league/me')).json.entries[0];
     expect(d.rank).toBe(4);
     expect(d.groupRank).toBeUndefined();
@@ -85,7 +85,7 @@ describe('グループの中の順位', () => {
     expect(c.groupRank).toBeUndefined();
   });
 
-  it('公開申請のグループの人と、ログインしていない人は、グループの中の順位を見られない', async () => {
+  it('一般参加のグループの人と、ログインしていない人は、グループの中の順位を見られない', async () => {
     const { d1 } = await setup();
     expect((await d1.req('GET', '/api/league/me')).json.groupRanking).toBe(false);
     expect((await d1.req('GET', '/api/league/ranking?scope=group')).status).toBe(403);
@@ -106,12 +106,12 @@ describe('グループの中の順位', () => {
     const on = await admin().req('POST', `/api/admin/groups/${groupId}`, { showRanking: true });
     expect(on.json.groups.find((g: { id: number }) => g.id === groupId).hideRanking).toBeUndefined();
     expect((await a1.req('GET', '/api/league/ranking?scope=group')).status).toBe(200);
-    // 形が違うものは断る。公開申請のグループは変えられない
+    // 形が違うものは断る。一般参加のグループは変えられない
     expect((await admin().req('POST', `/api/admin/groups/${groupId}`, { showRanking: 'no' })).status).toBe(400);
     expect((await admin().req('POST', '/api/admin/groups/0', { showRanking: false })).status).toBe(409);
   });
 
-  it('管理 API: グループを選んだ順位表 (見せない設定でも、公開申請のグループでも見られる)。ないグループは 404', async () => {
+  it('管理 API: グループを選んだ順位表 (見せない設定でも、一般参加のグループでも見られる)。ないグループは 404', async () => {
     const { groupId } = await setup();
     await admin().req('POST', `/api/admin/groups/${groupId}`, { showRanking: false });
     const r = await admin().req('GET', `/api/admin/ranking?group=${groupId}`);

@@ -67,7 +67,7 @@ describe('通信', () => {
     await expect(league.submit('x')).rejects.toMatchObject({ status: 429, message: '続けてエントリーするときは、20 秒待ってください' });
   });
 
-  it('info: ログインなしで、公開申請を受け付けているかを聞く', async () => {
+  it('info: ログインなしで、一般参加を受け付けているかを聞く', async () => {
     const calls = stubFetch([200, { ok: true, joinOpen: true }]);
     expect(await league.info()).toMatchObject({ joinOpen: true });
     expect(calls[0]).toMatchObject({ url: '/api/league/info', init: { method: 'GET' } });
