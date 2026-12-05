@@ -29,6 +29,7 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `apps/watcher` — 保守プログラム。常設の PC (画面なし) で動いて、バックアップ・自動復元・状態の報告をし、管理アプリからの復元の依頼を受ける
 - `apps/station` — 常設の Windows PC 用アプリ (Electron)。トレイに常駐して、保守プログラムと実行プログラムを動かし、見張る
 - `docs/league` — リーグの仕様と運用
+- `docs/manual` — 使う人向けの説明書 (参加コードをもらった人・自分で参加する人・講習会をする人・運営の人)
 
 ## ルール
 - TypeScript strict。コメントは日本語。
