@@ -80,7 +80,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 |---|---|---|
 | `/` `/learn` `/create` … | Blockly CHaser の画面 (学ぶ・作る・戦う・マップ・設定) | `apps/web/dist` (Blockly CHaser のサーバーの部品が配信。`WEB_DIST` で変えられる) |
 | `/manage/` | スマホの管理画面 ([mobile.md](mobile.md)。`LEAGUE_ADMIN_TOKEN` があるときだけ) | `apps/manage-web/dist` (`MANAGE_WEB_DIST` で変えられる) |
-| `/league/` | リーグの画面 (ログイン・マイページ・ランキング・対戦の記録・あそびかた・保護者・先生の方へ) | `apps/league-web/dist` (`LEAGUE_WEB_DIST` で変えられる) |
+| `/league/` | リーグの画面 (ログイン・マイページ・ランキング・対戦の記録・あそびかた・保護者・先生の方へ)。`/league/request` は、講習会の実施者が発行の依頼ファイルを作るページ (リンクしない・検索に出さない・サーバーへは何も送らない。[invite.md](invite.md#講習会の実施者からの依頼-依頼ファイル)) | `apps/league-web/dist` (`LEAGUE_WEB_DIST` で変えられる) |
 
 - Blockly CHaser のホームとメニューの「🏆 リーグ」の入口は、`pnpm build` が Blockly CHaser の画面に `VITE_LEAGUE_URL=/league` を付けてビルドしたときだけ出る
   (`apps/web/src/lib/league.ts`)。デスクトップ版や、Blockly CHaser の画面だけのビルドには付かないので、そちらにはリーグが出てこない。
