@@ -109,11 +109,37 @@ export interface RandomEditorOptions {
   symmetric?: boolean;
 }
 
-/** ランダムなマップを作る (旧版のエディタの「ランダムマップ生成」)。置き場所がなければ空のマップ */
+/** 作り直す回数の上限。囲まれたアイテムが出るのは 1000 回に 1 回くらいなので、ふつうは 1 回目で決まる */
+const RANDOM_MAP_TRIES = 20;
+
+/**
+ * ランダムなマップを作る (旧版のエディタの「ランダムマップ生成」)。置き場所がなければ空のマップ。
+ * 旧版の作り方では、まれにアイテムがブロックで囲まれる (エディタが警告を出すマップになる) ので、
+ * そのときは作り直す。作り方 (mapgen) は対戦のマップと共通なので、そちらは変えない
+ */
 export function randomEditorMap(opt: RandomEditorOptions, rng: () => number = Math.random): EditorMap {
   const base = createEmptyMap(opt.width, opt.height, opt.turns);
-  const g = generateRandomMap({ width: base.width, height: base.height, blocks: opt.blocks ?? 20, items: opt.items ?? 35, symmetric: opt.symmetric !== false }, rng);
-  return g ? { ...base, cells: g.cells, cool: g.cool, hot: g.hot } : base;
+  let map = base;
+  for (let i = 0; i < RANDOM_MAP_TRIES; i++) {
+    const g = generateRandomMap({ width: base.width, height: base.height, blocks: opt.blocks ?? 20, items: opt.items ?? 35, symmetric: opt.symmetric !== false }, rng);
+    if (!g) return base;
+    map = { ...base, cells: g.cells, cool: g.cool, hot: g.hot };
+    if (!hasEnclosedItem(map)) break;
+  }
+  return map;
+}
+
+/** COOL からも HOT からも、ブロックを通らずに行けないアイテムがあるか */
+function hasEnclosedItem(map: EditorMap): boolean {
+  const seen = map.cells.map((row) => row.map(() => false));
+  const stack = [map.cool, map.hot].filter((p): p is Pos => p !== null);
+  while (stack.length) {
+    const p = stack.pop()!;
+    if (p.x < 0 || p.y < 0 || p.x >= map.width || p.y >= map.height || seen[p.y]![p.x] || map.cells[p.y]![p.x] === Terrain.Block) continue;
+    seen[p.y]![p.x] = true;
+    stack.push({ x: p.x + 1, y: p.y }, { x: p.x - 1, y: p.y }, { x: p.x, y: p.y + 1 }, { x: p.x, y: p.y - 1 });
+  }
+  return map.cells.some((row, y) => row.some((c, x) => c === Terrain.Item && !seen[y]![x]));
 }
 
 /** 保存形式 (行文字列グリッド) から編集用のマップにする */
