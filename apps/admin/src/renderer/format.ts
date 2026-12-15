@@ -1,3 +1,5 @@
+import { CANDIDATES_MAX } from '@league/invite/client';
+
 export { expiryText } from '@league/invite/client';
 
 /** 日時 (この PC の時刻で) */
@@ -31,6 +33,28 @@ export function loginKeepOfValue(v: string): 'browser' | number | undefined {
 /** 残す長さ → select の値 */
 export function loginKeepValue(k: 'browser' | number | undefined): string {
   return k === undefined ? '' : String(k);
+}
+
+/** 控えの数の選択肢 (値は、select の value。'' は「決めない」) */
+export const CANDIDATE_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: '', label: '決めない (控えなし)' },
+  { value: '0', label: '控えなし' },
+  ...Array.from({ length: CANDIDATES_MAX }, (_, i) => ({ value: String(i + 1), label: `${i + 1} つまで` })),
+];
+
+/** select の値 → 控えの数 ('' は null = 決めない) */
+export function candidatesOfValue(v: string): number | null {
+  return v === '' ? null : Number(v);
+}
+
+/** 控えの数 → select の値 */
+export function candidatesValue(n: number | undefined): string {
+  return n === undefined ? '' : String(n);
+}
+
+/** 控えの数の表示 */
+export function candidatesText(n: number): string {
+  return n === 0 ? '控えなし' : `控え ${n} つまで`;
 }
 
 /** 残す長さの表示。undefined は、決めていない (グループ → サーバーの既定に従う) */

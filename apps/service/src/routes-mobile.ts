@@ -184,7 +184,7 @@ export function mobileRouter(deps: MobileRouteDeps): Router {
   router.get(
     '/reviews/:serial/source',
     handle((req, res) => {
-      res.json({ ok: true, program: reviews.source(req.params.serial) });
+      res.json({ ok: true, program: reviews.source(req.params.serial, req.query.entry) });
     }),
   );
 
