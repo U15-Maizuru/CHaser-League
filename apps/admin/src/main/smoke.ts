@@ -68,7 +68,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
     ['コード発行', '申請の承認'],
     ['コード発行', '一括発行'],
     ['参加者', '一覧'],
-    ['参加者', '代理提出'],
+    ['参加者', '代理エントリー'],
     ['グループ'],
     ['ランキング', 'ランキング'],
     ['ランキング', '組み込みの AI'],
@@ -150,10 +150,10 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
     }
   }
 
-  // 代理提出は、入力した状態も撮る (人を選ぶ → ブロックのファイル (.blch) を渡して変換 → 貼り付けに入れ直す → 許可に印をつける → 提出)
+  // 代理エントリーは、入力した状態も撮る (人を選ぶ → ブロックのファイル (.blch) を渡して変換 → 貼り付けに入れ直す → 許可に印をつける → エントリー)
   await click('.nav__item', '参加者');
   await wait(300);
-  await click(TAB, '代理提出');
+  await click(TAB, '代理エントリー');
   await wait(700);
   const filled = (await w.webContents.executeJavaScript(`(() => {
     const row = [...document.querySelectorAll('.pick__row')].find((x) => !x.disabled);
@@ -185,7 +185,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   }
   console.log(`[smoke-blch] ${JSON.stringify(converted.slice(0, 160))}`);
   await wait(600); // 描き直しを待ってから撮る
-  await shot('96-参加者-代理提出-blch');
+  await shot('96-参加者-代理エントリー-blch');
   // 次の貼り付けの確認のために、入れ直す
   await w.webContents.executeJavaScript(`(() => { const b = [...document.querySelectorAll('.btn')].find((x) => x.textContent === '入れ直す'); if (b) b.click(); })()`);
   await wait(200);
@@ -201,15 +201,15 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
   await wait(500);
   const state = (await w.webContents.executeJavaScript(`(() => {
     const c = document.querySelector('.step__permit input');
-    const b = [...document.querySelectorAll('.btn--primary')].find((x) => x.textContent.includes('の提出として登録する'));
+    const b = [...document.querySelectorAll('.btn--primary')].find((x) => x.textContent.includes('のエントリーとして登録する'));
     return { checked: !!c && c.checked, buttonEnabled: !!b && !b.disabled, label: b ? b.textContent : null };
   })()`)) as { checked: boolean; buttonEnabled: boolean; label: string | null };
   console.log(`[smoke-proxy] 人を選んだ: ${filled} / 許可: ${state.checked} / ボタン: ${state.buttonEnabled} (${state.label})`);
-  await shot('97-参加者-代理提出-入力後');
+  await shot('97-参加者-代理エントリー-入力後');
   if (state.buttonEnabled) {
-    await w.webContents.executeJavaScript(`(() => { [...document.querySelectorAll('.btn--primary')].find((x) => x.textContent.includes('の提出として登録する')).click(); })()`);
+    await w.webContents.executeJavaScript(`(() => { [...document.querySelectorAll('.btn--primary')].find((x) => x.textContent.includes('のエントリーとして登録する')).click(); })()`);
     await wait(1500);
-    await shot('98-参加者-代理提出-提出後');
+    await shot('98-参加者-代理エントリー-エントリー後');
   }
 
   // 「注意」の確認の画面 (対戦から外す): 赤 (元に戻せない) ではなく、橙 (あとで戻せる) で出ること

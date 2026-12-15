@@ -160,7 +160,7 @@ describe('スマホの管理画面', () => {
       expect((await c.req('GET', '/api/admin/backup')).status).toBe(401);
     });
 
-    it('スマホにない操作 (バックアップ・復元・コードの再表示・失効・発行・代理提出・ほかの端末の管理) は、そもそもない', async () => {
+    it('スマホにない操作 (バックアップ・復元・コードの再表示・失効・発行・代理エントリー・ほかの端末の管理) は、そもそもない', async () => {
       await start();
       const c = await pairedPhone();
       for (const [method, p] of [

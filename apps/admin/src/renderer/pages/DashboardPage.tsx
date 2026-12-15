@@ -130,7 +130,7 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
             <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
             <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" onOpen={() => go('people')} />
             <Stat label="発行済みのコード" value={`${s.issuedCount} 件`} onOpen={() => go('people')} />
-            <Stat label="データの使用量" value={bytesText(s.diskBytes)} sub="提出・棋譜・申請・台帳の合計" onOpen={() => go('server')} />
+            <Stat label="データの使用量" value={bytesText(s.diskBytes)} sub="エントリー・棋譜・申請・台帳の合計" onOpen={() => go('server')} />
           </div>
           <p className="muted small">確認: {new Date().toLocaleTimeString('ja-JP')}（30 秒ごとに自動で読み直します）</p>
         </>

@@ -1,4 +1,4 @@
-// 代理提出で預かったファイルを、リーグが動かせるプログラムにする。リーグの画面 (apps/league-web/src/convert.ts) と同じ変換。
+// 代理エントリーで預かったファイルを、リーグが動かせるプログラムにする。リーグの画面 (apps/league-web/src/convert.ts) と同じ変換。
 //
 //   .blch / .json / .xml  Blockly CHaser の「作る」で保存したブロックのファイル → JavaScript
 //                         (Blockly CHaser の主催者の画面と同じ変換 programFileToCode。ブロックの強調は付かない)

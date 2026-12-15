@@ -1,6 +1,6 @@
-// 代理提出の画面の計算部分 (画面から切り離して、テストできるようにしてある)。
+// 代理エントリーの画面の計算部分 (画面から切り離して、テストできるようにしてある)。
 //
-// 候補 = 発行済みのコード (まだ提出していない人も、ここで見つかる) + 提出のある参加者 (CLI で発行したコードの人など、
+// 候補 = 発行済みのコード (まだエントリーしていない人も、ここで見つかる) + エントリーのある参加者 (CLI で発行したコードの人など、
 // サーバーの発行済み一覧にない人も、ここで見つかる)。同じ人は、通し番号から決まる識別子 (userIdOfSerial) で 1 つにまとめる。
 
 import { userIdOfSerial } from '@league/invite/client';
@@ -9,11 +9,11 @@ import type { IssuedView, ParticipantView } from '../../shared/ipc';
 export interface Candidate {
   userId: string;
   nickname: string;
-  /** 参加コードの通し番号。発行済み一覧にない人 (提出だけが分かっている人) は null */
+  /** 参加コードの通し番号。発行済み一覧にない人 (エントリーだけが分かっている人) は null */
   serial: number | null;
-  /** 提出のある参加者としての情報。まだ提出していなければ null */
+  /** エントリーのある参加者としての情報。まだエントリーしていなければ null */
   participant: ParticipantView | null;
-  /** 代理提出できない理由 (できるなら null) */
+  /** 代理エントリーできない理由 (できるなら null) */
   blocked: string | null;
   /** 補足 (できるが、知っておいてほしいこと) */
   note: string | null;
@@ -26,7 +26,7 @@ export function buildCandidates(issued: readonly IssuedView[], participants: rea
 
   const blockedReason = (revoked: boolean, p: ParticipantView | null): string | null => {
     if (revoked) return '参加コードが失効しています';
-    if (p?.excluded) return '対戦から外しています (戻すと、提出できます)';
+    if (p?.excluded) return '対戦から外しています (戻すと、エントリーできます)';
     return null;
   };
 
@@ -37,12 +37,12 @@ export function buildCandidates(issued: readonly IssuedView[], participants: rea
     const p = byUser.get(userId) ?? null;
     out.push({
       userId,
-      // 管理者が付け直したニックネームがあれば、それ (提出のある人)。なければ、発行のときのもの
+      // 管理者が付け直したニックネームがあれば、それ (エントリーのある人)。なければ、発行のときのもの
       nickname: p?.nickname ?? i.nickname,
       serial: i.serial,
       participant: p,
       blocked: blockedReason(i.status === 'revoked', p),
-      note: i.status === 'expired' ? 'コードの期限は切れています (代理提出はできます)' : null,
+      note: i.status === 'expired' ? 'コードの期限は切れています (代理エントリーはできます)' : null,
     });
   }
   for (const p of participants) {
@@ -50,7 +50,7 @@ export function buildCandidates(issued: readonly IssuedView[], participants: rea
     seen.add(p.userId);
     out.push({ userId: p.userId, nickname: p.nickname, serial: null, participant: p, blocked: blockedReason(false, p), note: null });
   }
-  // 提出できる人を先に。同じなかでは、ニックネーム順
+  // エントリーできる人を先に。同じなかでは、ニックネーム順
   return out.sort((a, b) => Number(a.blocked !== null) - Number(b.blocked !== null) || a.nickname.localeCompare(b.nickname, 'ja'));
 }
 

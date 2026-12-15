@@ -39,7 +39,7 @@ export function MatchSection({ settings, onChange }: SectionProps) {
 
       <Card
         title="対戦から外すまでの日数"
-        description={`ログインも提出もない人を、この日数で対戦から外します。登録は消えず、ログインか再提出で戻ります。(環境変数 LEAGUE_ACTIVE_DAYS: ${settings.defaultActiveWithinDays} 日。ここの値が優先されます)`}
+        description={`ログインもエントリーもない人を、この日数で対戦から外します。登録は消えず、ログインか再エントリーで戻ります。(環境変数 LEAGUE_ACTIVE_DAYS: ${settings.defaultActiveWithinDays} 日。ここの値が優先されます)`}
       >
         <div className="inline">
           <label>

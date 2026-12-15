@@ -189,11 +189,11 @@ export interface AdminBridge {
   rejectNameRequest(serial: number, reason?: string): Promise<Result<null>>;
   /** 警告のない申請を、まとめて承認する (serials を渡すと、その中のもの) */
   approveAllNameRequests(serials?: number[]): Promise<Result<NameRequestBulkResult>>;
-  /** 参加者 (提出した人) の一覧 */
+  /** 参加者 (エントリーした人) の一覧 */
   participants(): Promise<Result<ParticipantView[]>>;
   /** ニックネームを付け直す (検査に通ったものだけ) */
   renameParticipant(userId: string, nickname: string): Promise<Result<ParticipantView[]>>;
-  /** 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する (userId は、参加者の識別子) */
+  /** 代理エントリー: 本人の許可を得て預かったプログラムを、その人のエントリーとして登録する (userId は、参加者の識別子) */
   submitForParticipant(userId: string, language: string, source: string): Promise<Result<ParticipantView[]>>;
   /** 公開ランキングで、ニックネームを出さない (true) / 出せるようにする (false) */
   setParticipantHidden(userId: string, hidden: boolean): Promise<Result<ParticipantView[]>>;

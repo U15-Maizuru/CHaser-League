@@ -1,6 +1,6 @@
 // 管理の画面 (PC の管理アプリと、スマホの管理画面) に見せる、状況と設定の形。両方の API で同じものを返す。
 
-import type { AdminStatus, LeagueSettings } from '@league/invite';
+import { needsAdminLook, type AdminStatus, type LeagueSettings } from '@league/invite';
 import type { AgentState } from './agent-state.js';
 import type { CodeAdmin } from './codes.js';
 import type { LeagueService } from './core.js';
@@ -29,8 +29,8 @@ export function buildStatus({ service, join, ledger, codes, agent }: StatusDeps)
     now: st.now,
     diskBytes: st.diskBytes,
     // 運営の人が見る必要のある人だけ (強い警告で止めた人・運営の人が許可を取り消した人)。一般参加で入って、自動の許可を待っている人は数えない
-    reviewCount: ledger.reviewEntries().filter((e) => e.review!.cause !== 'join').length,
-    joinWaitingCount: ledger.reviewEntries().filter((e) => e.review!.cause === 'join').length,
+    reviewCount: ledger.reviewEntries().filter((e) => needsAdminLook(e.review!.cause)).length,
+    joinWaitingCount: ledger.reviewEntries().filter((e) => !needsAdminLook(e.review!.cause)).length,
     nameRequestCount: codes.nameRequestCount(),
     issuedCount: codes.issuedCount(),
     joinOpen: join.open,

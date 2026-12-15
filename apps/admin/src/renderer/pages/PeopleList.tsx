@@ -36,7 +36,7 @@ export function PeopleList({
   jumpGroup?: number | null;
   /** jumpGroup を使ったことを知らせる (次に、ふつうに開いたとき、絞り込んだままにならないように) */
   onJumpHandled?: () => void;
-  /** 「代理で提出」を押したとき (その人を選んだ状態で、代理提出を開く) */
+  /** 「代理でエントリー」を押したとき (その人を選んだ状態で、代理エントリーを開く) */
   onProxy: (userId: string) => void;
 }) {
   const confirm = useConfirm();

@@ -1,22 +1,22 @@
-// 参加者の一覧 (コードの一覧 + 提出した人の一覧) の、突き合わせと絞り込み。画面から切り出して、テストする。
+// 参加者の一覧 (コードの一覧 + エントリーした人の一覧) の、突き合わせと絞り込み。画面から切り出して、テストする。
 import { userIdOfSerial } from '@league/invite/client';
 import type { IssuedStatus, IssuedView, ParticipantView } from '../../shared/ipc';
 
-/** 一覧の 1 行 = 1 人。コードだけの人 (まだ提出していない) も、提出だけの人 (台帳にコードの記録がない) も、1 行になる */
+/** 一覧の 1 行 = 1 人。コードだけの人 (まだエントリーしていない) も、エントリーだけの人 (台帳にコードの記録がない) も、1 行になる */
 export interface PersonRow {
   /** ユーザー ID (コードの通し番号から決まる) */
   userId: string;
-  /** ニックネーム (台帳のもの。台帳にない人は、提出のもの) */
+  /** ニックネーム (台帳のもの。台帳にない人は、エントリーのもの) */
   nickname: string;
   /** 発行したコード。ない人は null */
   code: IssuedView | null;
-  /** 提出した人の情報 (対戦の状態・成績)。まだ提出していない人は null */
+  /** エントリーした人の情報 (対戦の状態・成績)。まだエントリーしていない人は null */
   participant: ParticipantView | null;
 }
 
 /**
- * コードの一覧と、提出した人の一覧を、ユーザー ID で突き合わせて、1 人 1 行にする。
- * 並びは、コードの一覧の順 (新しい順)。コードの記録がない提出の人 (台帳を戻したときなど) は、最後に足す
+ * コードの一覧と、エントリーした人の一覧を、ユーザー ID で突き合わせて、1 人 1 行にする。
+ * 並びは、コードの一覧の順 (新しい順)。コードの記録がないエントリーの人 (台帳を戻したときなど) は、最後に足す
  */
 export function joinPeople(issued: readonly IssuedView[], participants: readonly ParticipantView[]): PersonRow[] {
   const byUser = new Map(participants.map((p) => [p.userId, p]));
@@ -64,11 +64,11 @@ export function filterPeople(rows: readonly PersonRow[], f: PeopleFilter): Perso
   });
 }
 
-/** 対戦の状態の文 (提出していない人は、「まだ提出していません」) */
+/** 対戦の状態の文 (エントリーしていない人は、「まだエントリーしていません」) */
 export function battleText(p: ParticipantView | null): string {
-  if (p === null) return 'まだ提出していません';
+  if (p === null) return 'まだエントリーしていません';
   if (p.excluded) return '対戦から外しています';
   if (p.status === 'active') return p.underReview ? '組み込みの AI とだけ対戦中 (許可待ち)' : '対戦中';
   if (p.status === 'suspended') return '停止中 (連続して失敗)';
-  return '対戦終了 (新しい提出に交代・失効)';
+  return '対戦終了 (新しいエントリーに交代・失効)';
 }

@@ -16,3 +16,11 @@ export const FLAG_LEVEL_TEXT: Record<FlagLevel, string> = { error: 'エラー', 
 
 /** 参加コードの状態 */
 export const CODE_STATUS_TEXT: Record<IssuedStatus, string> = { active: '有効', revoked: '失効済み', expired: '期限切れ' };
+
+/** 参加者のプログラムの言語 (javascript は、ブロックから作ったもの) */
+export const ENTRY_LANGUAGE_TEXT: Record<string, string> = { python: 'Python', javascript: 'Blockly' };
+
+/** 参加者のプログラムの言語の表示。まだエントリーしていない (null) ときは「—」、知らない言語はそのまま */
+export function entryLanguageText(language: string | null): string {
+  return language === null ? '—' : (ENTRY_LANGUAGE_TEXT[language] ?? language);
+}

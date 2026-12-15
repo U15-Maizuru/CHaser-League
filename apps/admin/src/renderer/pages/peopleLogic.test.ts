@@ -32,7 +32,7 @@ const person = (serial: number, over: Partial<ParticipantView> = {}): Participan
 const none: PeopleFilter = { query: '', group: '', code: 'all', program: 'all' };
 
 describe('参加者の一覧: 突き合わせ', () => {
-  it('コードと提出を、ユーザー ID で突き合わせて、1 人 1 行にする。コードだけの人・提出だけの人も、行になる', () => {
+  it('コードとエントリーを、ユーザー ID で突き合わせて、1 人 1 行にする。コードだけの人・エントリーだけの人も、行になる', () => {
     const issued = [code(30), code(20), code(10)];
     const rows = joinPeople(issued, [person(20), person(99)]);
     // コードの一覧の順。コードの記録がない人 (99) は、最後
@@ -103,8 +103,8 @@ describe('参加者の一覧: 絞り込み', () => {
 });
 
 describe('対戦の状態の文', () => {
-  it('提出していない人・外している人・対戦中・停止中・終了', () => {
-    expect(battleText(null)).toBe('まだ提出していません');
+  it('エントリーしていない人・外している人・対戦中・停止中・終了', () => {
+    expect(battleText(null)).toBe('まだエントリーしていません');
     expect(battleText(person(1, { excluded: true }))).toBe('対戦から外しています');
     expect(battleText(person(1))).toBe('対戦中');
     expect(battleText(person(1, { underReview: true }))).toContain('許可待ち');

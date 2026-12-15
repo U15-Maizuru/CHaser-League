@@ -21,12 +21,12 @@ const person = (serial: number, nickname: string, over: Partial<ParticipantView>
 });
 
 describe('候補', () => {
-  it('発行済みのコード (まだ提出していない人) と、提出のある参加者を、1 人 1 行にまとめる', () => {
+  it('発行済みのコード (まだエントリーしていない人) と、エントリーのある参加者を、1 人 1 行にまとめる', () => {
     const list = buildCandidates([issued(1, 'たろう'), issued(2, 'はなこ')], [person(1, 'たろう'), person(99, 'CLI の人')]);
     expect(list.map((c) => [c.nickname, c.serial, c.participant !== null])).toEqual([
-      ['CLI の人', null, true], // 発行済み一覧にない人も、提出があれば出る
+      ['CLI の人', null, true], // 発行済み一覧にない人も、エントリーがあれば出る
       ['たろう', 1, true],
-      ['はなこ', 2, false], // まだ提出していない人
+      ['はなこ', 2, false], // まだエントリーしていない人
     ]);
   });
 
@@ -37,7 +37,7 @@ describe('候補', () => {
     expect(list.find((c) => c.serial === 3)!.blocked).toContain('外しています');
     expect(list.find((c) => c.serial === 4)).toMatchObject({ blocked: null, note: expect.stringContaining('期限は切れています') });
     const blocked = list.map((c) => c.blocked !== null);
-    expect(blocked).toEqual([...blocked].sort((a, b) => Number(a) - Number(b))); // 提出できる人が先
+    expect(blocked).toEqual([...blocked].sort((a, b) => Number(a) - Number(b))); // エントリーできる人が先
   });
 
   it('絞り込み: 名前の一部・通し番号 (12・#12・No.12)', () => {

@@ -124,7 +124,7 @@ describe('参加者の操作', () => {
     expect((await post('/codes/revoke', { serials: [] })).status).toBe(400);
   });
 
-  it('代理提出: その人のニックネームで、印つきで出る。まだ提出していない人にも出せる。失効・外している人・大きなプログラムの扱い', async () => {
+  it('代理エントリー: その人のニックネームで、印つきで出る。まだ提出していない人にも出せる。失効・外している人・大きなプログラムの扱い', async () => {
     await start();
     const u303 = userIdOf(303);
     const src = fixture('blockly_template.js');
