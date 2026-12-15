@@ -9,7 +9,8 @@
 //                 「はじめて」は、参加してエントリーまで済ませる (参加コードは、エントリーのあとに見せて、ファイルにも保存できる)。
 //                 どちらもできない人には、運営の人からもらうことと、ブロックの保存を案内する
 //   → ログイン済み: 「〇〇 さんとしてエントリーします」を見せて、出す。共用の PC で、前の人のまま出さないように、
-//                 「別の人としてはじめる」(ログアウトして、最初から) も置く
+//                 「別の人としてはじめる」(ログアウトして、最初から) も置く。
+//                 代表の候補を持てる人 (運営の人が決める) には、「候補にする」か「代表と入れ替える」かを選んでもらう
 //
 // Python は、受け付ける言語をログインの前に確かめる (/info の languages)。受け付けていないのに参加して、使わない参加コードができないように。
 //
@@ -24,7 +25,7 @@ import { generateDisplayCode } from '../blockly/setup';
 import { t, tf } from '../i18n';
 import { LEAGUE_URL } from '../lib/league';
 import { saveLeagueCode } from '../lib/leagueCodeFile';
-import { acceptsLanguage, checkReady, emptyText, latestEntry, league, LeagueError, notAcceptedText, type LeagueInfo, type LeagueLanguage, type LeagueMe } from '../lib/leagueSubmit';
+import { acceptsLanguage, candidateRoom, checkReady, emptyText, latestEntry, league, LeagueError, notAcceptedText, type LeagueInfo, type LeagueLanguage, type LeagueMe } from '../lib/leagueSubmit';
 import { readPythonCode, writePythonCode } from '../lib/pythonCode';
 import { readLastRun, writeLastRun } from '../lib/settings';
 import { Modal } from './Modal';
@@ -36,8 +37,8 @@ type Stage =
   | { k: 'ready'; me: LeagueMe }
   | { k: 'sending'; me: LeagueMe }
   | { k: 'blocked'; reason: string; link: boolean }
-  /** code: 一般参加で入ったときの参加コード (ここで見せる。あとは、リーグのマイページで見られる)。name: その人の呼び名 */
-  | { k: 'done'; code?: string; name?: string }
+  /** code: 一般参加で入ったときの参加コード (ここで見せる。あとは、リーグのマイページで見られる)。name: その人の呼び名。candidate: 候補として出した */
+  | { k: 'done'; code?: string; name?: string; candidate?: boolean }
   | { k: 'failed'; message: string };
 
 /** コードを間違えたとき、ヒントを出すまでの回数 */
@@ -69,6 +70,8 @@ export default function LeagueSubmitDialog({ workspace, autoSave = false, python
   const [info, setInfo] = useState<LeagueInfo | null>(null);
   /** プログラムを、このブラウザに保存できたか (開き直したときに戻せるか) */
   const [draftSaved, setDraftSaved] = useState(false);
+  /** 代表と入れ替えるか、候補にするか (選んでいなければ null: 候補にできるときは候補) */
+  const [pick, setPick] = useState<'rep' | 'cand' | null>(null);
   // 開いているあいだ、プログラムは動かせない (ダイアログが前にある)。開いた時点のソースと大きさ (ブロックの数・Python の行数) を使う
   const source = useRef('');
   const size = useRef('');
@@ -174,12 +177,12 @@ export default function LeagueSubmitDialog({ workspace, autoSave = false, python
     }
   };
 
-  const send = async (me: LeagueMe): Promise<void> => {
+  const send = async (me: LeagueMe, asCandidate: boolean): Promise<void> => {
     setStage({ k: 'sending', me });
     setError(null);
     try {
-      await league.submit(source.current, language);
-      setStage({ k: 'done' });
+      await league.submit(source.current, language, asCandidate);
+      setStage({ k: 'done', candidate: asCandidate });
     } catch (err) {
       if (err instanceof LeagueError && err.status === 401) {
         // ログインの期限が切れた
@@ -357,13 +360,31 @@ export default function LeagueSubmitDialog({ workspace, autoSave = false, python
       const me = stage.me;
       const latest = latestEntry(me);
       const sending = stage.k === 'sending';
+      // 代表の候補を持てる人だけ、選ぶ (候補にできるときは、候補が先。代表を入れ替えるより、気軽に試せるので)
+      const canChoose = latest !== null && (me.candidateLimit ?? 0) > 0;
+      const room = candidateRoom(me);
+      const asCandidate = room && (pick ?? 'cand') === 'cand';
+      const replaceText = latest ? tf('いまのプログラム (レーティング {rating}・{games} 試合) と入れ替わります。レーティングは引き継ぎます。', { rating: Math.round(latest.rating), games: latest.games }) : t('はじめてのエントリーです。');
       body = (
         <>
           <p>
             <strong>{tf('{name} さんとしてエントリーします。', { name: me.nickname })}</strong>
           </p>
           <p>{size.current}</p>
-          <p>{latest ? tf('いまのプログラム (レーティング {rating}・{games} 試合) と入れ替わります。レーティングは引き継ぎます。', { rating: Math.round(latest.rating), games: latest.games }) : t('はじめてのエントリーです。')}</p>
+          {canChoose ? (
+            <fieldset className="league-dialog__form league-dialog__target">
+              <label>
+                <input type="radio" name="league-target" checked={asCandidate} disabled={!room || sending} onChange={() => setPick('cand')} /> {t('候補にする (代表はそのまま。組み込みの AI とだけ戦います)')}
+              </label>
+              <label>
+                <input type="radio" name="league-target" checked={!asCandidate} disabled={sending} onChange={() => setPick('rep')} /> {t('代表と入れ替える')}
+              </label>
+              <p className="league-dialog__sub">{asCandidate ? t('候補は、順位表にのりません。よかったら、リーグのマイページで「代表にする」を押してね。') : replaceText}</p>
+              {!room ? <p className="league-dialog__sub">{t('候補がいっぱいです。リーグのマイページで、どれかの候補をやめると、候補にできます。')}</p> : null}
+            </fieldset>
+          ) : (
+            <p>{replaceText}</p>
+          )}
           {error && (
             <p className="notice" role="alert">
               {error}
@@ -373,7 +394,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave = false, python
       );
       actions = (
         <>
-          <button className="btn btn--primary" onClick={() => void send(me)} disabled={sending || busy}>
+          <button className="btn btn--primary" onClick={() => void send(me, asCandidate)} disabled={sending || busy}>
             {sending ? t('エントリーしています…') : t('エントリー')}
           </button>
           <button className="btn" onClick={() => void switchUser()} disabled={sending || busy}>
@@ -406,9 +427,9 @@ export default function LeagueSubmitDialog({ workspace, autoSave = false, python
       body = (
         <>
           <p>
-            <strong>{t('エントリーしました。')}</strong>
+            <strong>{stage.candidate ? t('候補としてエントリーしました。') : t('エントリーしました。')}</strong>
           </p>
-          <p>{t('対戦は、自動で行われます。結果は、リーグの画面で見られます。')}</p>
+          <p>{stage.candidate ? t('組み込みの AI と、自動で対戦します。代表とくらべた結果は、リーグのマイページで見られます。') : t('対戦は、自動で行われます。結果は、リーグの画面で見られます。')}</p>
           {stage.code ? (
             <>
               {stage.name ? <p>{tf('リーグでの名前は「{name}」です。', { name: stage.name })}</p> : null}

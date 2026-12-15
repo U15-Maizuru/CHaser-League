@@ -96,3 +96,18 @@
   user-select: all;
   text-align: center;
 }
+
+/* 候補にするか、代表と入れ替えるか (代表の候補を持てる人だけ) */
+.league-dialog__target {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  gap: var(--sp-2);
+}
+
+.league-dialog__target label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px; /* タブレットで押しやすく */
+}

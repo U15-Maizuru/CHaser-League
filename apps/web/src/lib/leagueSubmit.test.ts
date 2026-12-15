@@ -1,6 +1,6 @@
 // リーグにエントリーための通信と判定。fetch は差し替える (サーバーは立てない)。
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { acceptsLanguage, checkReady, latestEntry, league, LeagueError, type LeagueMe } from './leagueSubmit';
+import { acceptsLanguage, candidateRoom, checkReady, latestEntry, league, LeagueError, type LeagueMe } from './leagueSubmit';
 
 interface Call {
   url: string;
@@ -122,5 +122,23 @@ describe('出せるか', () => {
     const e = (id: string, createdAt: number) => ({ id, name: 'n', rating: 1500, games: 0, createdAt });
     expect(latestEntry(me())).toBeNull();
     expect(latestEntry(me({ entries: [e('a', 1), e('c', 3), e('b', 2)] }))?.id).toBe('c');
+    // 代表の候補は、いまの代表ではない
+    expect(latestEntry(me({ entries: [e('a', 1), { ...e('c', 3), candidate: true }] }))?.id).toBe('a');
+  });
+
+  it('候補にできるか: 持てる数があり、代表がいて、まだいっぱいでないとき', () => {
+    const rep = { id: 'r', name: 'n', rating: 1500, games: 0, createdAt: 1, status: 'active' as const };
+    const cand = (id: string, status: 'active' | 'retired' = 'active') => ({ id, name: 'n', rating: 1500, games: 0, createdAt: 2, status, candidate: true });
+    expect(candidateRoom(me({ entries: [rep] }))).toBe(false); // 古いサーバー (数がわからない)
+    expect(candidateRoom(me({ entries: [], candidateLimit: 2 }))).toBe(false); // 代表がいない
+    expect(candidateRoom(me({ entries: [rep, cand('c1')], candidateLimit: 2 }))).toBe(true);
+    expect(candidateRoom(me({ entries: [rep, cand('c1'), cand('c2')], candidateLimit: 2 }))).toBe(false);
+    expect(candidateRoom(me({ entries: [rep, cand('c1'), cand('c2', 'retired')], candidateLimit: 2 }))).toBe(true);
+  });
+
+  it('submit: 候補として送る', async () => {
+    const calls = stubFetch([201, { ok: true, entry: { id: 'u00001.3', name: 'たろう', rating: 1500, games: 0, createdAt: 3, candidate: true } }]);
+    await league.submit('get_ready();', 'javascript', true);
+    expect(JSON.parse(String(calls[0]!.init!.body))).toEqual({ language: 'javascript', source: 'get_ready();', candidate: true });
   });
 });
