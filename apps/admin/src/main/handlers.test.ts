@@ -264,7 +264,7 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(6);
   });
 
-  it('選んだコードの、まとめての失効 (プログラムも消える)・まとめての再表示 (招待カードの印刷用)・一覧', async () => {
+  it('選んだコードの、まとめての失効 (プログラムも消える)・まとめての再表示 (参加カードの印刷用)・一覧', async () => {
     const t = setup({
       respond: (c) =>
         c.url.endsWith('/issued')

@@ -141,7 +141,7 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
     e.preventDefault();
     if (labels.length === 0 || !groupReady) return;
     const groupLabel = groupChoice === '__new' ? `新しいグループ「${newGroupName.trim()}」${request ? ' (依頼の設定で作る)' : ''}` : `グループ「${selectedGroup?.name ?? ''}」`;
-    if (!(await confirm({ title: `${labels.length} 人ぶんの招待コードを発行しますか？`, message: isTemp ? `${groupLabel}に、仮ID (${labels[0]} 〜 ${labels[labels.length - 1]}) で発行します。仮IDは、名前が決まるまで、どの画面にも出ず、呼び名で出ます。仮IDの期限は、${tempNoExpiry ? 'なし' : `${tempDays} 日後まで`}です。` : `${groupLabel}に発行します。ニックネームは、その場でサーバーに登録されます。`, confirmLabel: '発行する' }))) return;
+    if (!(await confirm({ title: `${labels.length} 人ぶんの参加コードを発行しますか？`, message: isTemp ? `${groupLabel}に、仮ID (${labels[0]} 〜 ${labels[labels.length - 1]}) で発行します。仮IDは、名前が決まるまで、どの画面にも出ず、呼び名で出ます。仮IDの期限は、${tempNoExpiry ? 'なし' : `${tempDays} 日後まで`}です。` : `${groupLabel}に発行します。ニックネームは、その場でサーバーに登録されます。`, confirmLabel: '発行する' }))) return;
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -203,7 +203,7 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
   return (
     <section>
       {result === null ? (
-        <p className="lead no-print">招待コードをまとめて発行します (講習会で配る、など)。本名・学校名は入れないでください。</p>
+        <p className="lead no-print">参加コードをまとめて発行します (講習会で配る、など)。本名・学校名は入れないでください。</p>
       ) : null}
       {result === null ? (
         <div className="inline no-print">
@@ -367,7 +367,7 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
                 <thead>
                   <tr>
                     <th>{isTemp ? '仮ID' : 'ニックネーム'}</th>
-                    <th>招待コード</th>
+                    <th>参加コード</th>
                     <th>{isTemp ? '期限' : '有効期限'}</th>
                   </tr>
                 </thead>

@@ -7,7 +7,7 @@ Web サービス (apps/service。Render など)                Docker の使え�
  ├ /league/       リーグの画面 (apps/league-web)      ├ driver + Docker で2試合 (先手・後手を入れ替え)
  ├ /api/league/*  ログイン・提出・ランキング・棋譜    └ 結果と記録を返す
  ├ /api/runner/*  試合の受け渡し  ◀────────────────
- └ /api/admin/*   招待コードの発行・失効・一覧  ◀── 管理者の PC (invite remote)
+ └ /api/admin/*   参加コードの発行・失効・一覧  ◀── 管理者の PC (invite remote)
 ```
 
 - 実行プログラムから Web サービスに取りに行くので、試合を動かすマシンは外からの接続を受けなくてよい。
@@ -29,10 +29,10 @@ pnpm --filter @league/service test        # 統合テスト (実行プログラ�
 
 | 環境変数 | 必須 | 内容 |
 |---|---|---|
-| `LEAGUE_INVITE_SECRET` | ○ | 招待コードの秘密鍵 ([invite.md](invite.md))。セッションの鍵もここから作る |
+| `LEAGUE_INVITE_SECRET` | ○ | 参加コードの秘密鍵 ([invite.md](invite.md))。セッションの鍵もここから作る |
 | `LEAGUE_DATA_DIR` | | リーグのデータの保存先。既定は `./league-data`。Render では永続ディスクの場所 |
 | `LEAGUE_RUNNER_TOKEN` | | 実行プログラムの合言葉 (32文字以上)。ないと実行プログラムの API を開かない (試合が行われない) |
-| `LEAGUE_ADMIN_TOKEN` | | 管理 API (`/api/admin`) の合言葉 (32文字以上)。ないと管理 API を開かない (招待コードを発行できない)。実行プログラムの合言葉とは別の値にする |
+| `LEAGUE_ADMIN_TOKEN` | | 管理 API (`/api/admin`) の合言葉 (32文字以上)。ないと管理 API を開かない (参加コードを発行できない)。実行プログラムの合言葉とは別の値にする |
 | `LEAGUE_CODE_DAYS` | | 新しいグループと、一般参加のグループに発行するコードの、既定のコードの期限（日数） (既定 30、最大 3000) |
 | `LEAGUE_APPLY_MODE` | | `manual` で、一般参加 ([一般参加と許可待ち](#一般参加と許可待ち)) を常に受け付ける (`LEAGUE_ADMIN_TOKEN` が要る)。`off` (既定) は、管理アプリで時間を決めて開いたときだけ |
 | `LEAGUE_JOIN_MAX_PER_DAY` | | 一般参加で入れる人数の、全体の 1 日の上限 (既定 50) |
@@ -117,7 +117,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 |---|---|
 | `GET /api/league/info` | ログイン不要。ランキングを公開しているか (`publicRanking`)・一般参加を受け付けているか (`joinOpen`)・受け付けるプログラムの言語 (`languages`。エントリーの画面が、参加の前に断るため)・お知らせ (`notice`)・にぎわい (`activity`: 参加者の数と今日の試合の数。参加者が 5 人より少ないうちは null)・運営者の名前と連絡先 (`contact`: `{operator?, email?, formUrl?}`。決めていなければ null)。画面は 1 分ごとに読み直す |
 | `POST /api/league/join` `{website?}` | ログイン不要。一般参加: 仮ID の項目を作って、そのままログインする。参加コード (`code`) を 1 回だけ返す。受け付けていなければ 403、今日の上限なら 503。IP ごとに 1 時間 30 回まで (教室は同じ IP に見えるので、ゆるい連打止めだけ)。`website` は人には見えない罠の項目 (埋まっていれば、参加した振りをして何も作らない) |
-| `POST /api/league/login` `{code}` | 招待コードでログイン。失敗だけを数えて、IP ごとに 15 分 30 回まで (教室の全員が同じ IP に見えても、ログインできるように) |
+| `POST /api/league/login` `{code}` | 参加コードでログイン。失敗だけを数えて、IP ごとに 15 分 30 回まで (教室の全員が同じ IP に見えても、ログインできるように) |
 | `POST /api/league/logout` | |
 | `POST /api/league/me/nickname` `{nickname}` | ニックネームを申し込む (検査を通ったものだけ。承認待ちの前の申請は置き換わる)。管理者が承認するまで、名前は変わらない |
 | `POST /api/league/me/nickname/cancel` | 出した申請を取り下げる (承認待ち・却下の、どちらも消す) |

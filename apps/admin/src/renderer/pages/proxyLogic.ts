@@ -9,7 +9,7 @@ import type { IssuedView, ParticipantView } from '../../shared/ipc';
 export interface Candidate {
   userId: string;
   nickname: string;
-  /** 招待コードの通し番号。発行済み一覧にない人 (提出だけが分かっている人) は null */
+  /** 参加コードの通し番号。発行済み一覧にない人 (提出だけが分かっている人) は null */
   serial: number | null;
   /** 提出のある参加者としての情報。まだ提出していなければ null */
   participant: ParticipantView | null;
@@ -25,7 +25,7 @@ export function buildCandidates(issued: readonly IssuedView[], participants: rea
   const out: Candidate[] = [];
 
   const blockedReason = (revoked: boolean, p: ParticipantView | null): string | null => {
-    if (revoked) return '招待コードが失効しています';
+    if (revoked) return '参加コードが失効しています';
     if (p?.excluded) return '対戦から外しています (戻すと、提出できます)';
     return null;
   };

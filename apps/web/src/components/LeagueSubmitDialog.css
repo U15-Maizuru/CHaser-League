@@ -53,7 +53,7 @@
   font-weight: 600;
 }
 
-/* 招待コードの入力: 16px 以上 (タブレットで、入力のときに画面が拡大されないように)。見た目だけ等幅・大文字にする (サーバーが、打ち間違いを吸収する) */
+/* 参加コードの入力: 16px 以上 (タブレットで、入力のときに画面が拡大されないように)。見た目だけ等幅・大文字にする (サーバーが、打ち間違いを吸収する) */
 .league-dialog__code {
   font-size: max(16px, var(--fs-lg));
   font-family: ui-monospace, Consolas, 'Courier New', monospace;

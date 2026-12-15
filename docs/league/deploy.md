@@ -9,7 +9,7 @@ Render (Web サービス + 永続ディスク)                  Docker の使え
 管理者の PC: invite remote ── 管理 API ──▶ Render
 ```
 
-詳しい仕組みは [service.md](service.md)、招待コードは [invite.md](invite.md)。
+詳しい仕組みは [service.md](service.md)、参加コードは [invite.md](invite.md)。
 
 ## 0. 先に決めること
 
@@ -23,7 +23,7 @@ Render (Web サービス + 永続ディスク)                  Docker の使え
 ## 1. 事前に作るもの（自分の PC で）
 
 ```bash
-# 招待コードの秘密鍵 (失くすと、発行済みのコードは全部使えなくなる。安全な場所に保存する)
+# 参加コードの秘密鍵 (失くすと、発行済みのコードは全部使えなくなる。安全な場所に保存する)
 pnpm --filter @league/invite invite secret
 # 合言葉 (実行プログラム用・管理 API 用。32 文字以上) を 2 つ。別々の値にする
 node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
@@ -88,7 +88,7 @@ Build Filters の設定:
 | `LEAGUE_DATA_DIR` | **必須（永続ディスクを使うため）**。ディスクの Mount Path（例 `/var/data`）。未設定だと、消えるディレクトリに保存される |
 | `COMMON_KEY` | 推奨。手順 1 の値。未設定だと、起動ログに警告が出る |
 | `LEAGUE_RUNNER_TOKEN` | 実行プログラムを使うなら必須。32 文字以上。**ないと試合が行われない** |
-| `LEAGUE_ADMIN_TOKEN` | 招待コードを発行するなら必須。32 文字以上。実行プログラムの合言葉とは別の値 |
+| `LEAGUE_ADMIN_TOKEN` | 参加コードを発行するなら必須。32 文字以上。実行プログラムの合言葉とは別の値 |
 | `LEAGUE_LANGUAGES` | 既定 `javascript`。Python も受けるなら `javascript,python` |
 | `LEAGUE_ANCHORS` | 組み込みの AI を使わないなら `off`（既定は使う） |
 | `LEAGUE_ACTIVE_DAYS` | ログインも提出もない人を対戦から外すまでの日数（既定 30）。登録は残る |
@@ -195,7 +195,7 @@ pnpm --filter @league/runner start              # 起動 (Docker が動いてい
 
 ## 6. 運用
 
-- **データが消えたとき・コードが使えなくなったとき**: 参加者が「招待コードが違います」と言ってきたら、入力の間違いのほかに、サーバーのデータが消えていることを疑う。
+- **データが消えたとき・コードが使えなくなったとき**: 参加者が「参加コードが違います」と言ってきたら、入力の間違いのほかに、サーバーのデータが消えていることを疑う。
   `invite remote list` が空なら、データが消えている。管理アプリの「サーバー」→「データ」の完全バックアップから戻す（自動で戻す設定なら、空になったのに気づいた時点で戻る）。
   バックアップもなければ、一括発行で発行し直して配る（提出・ランキングは失われる）。
   消えていないのに通らないときは、**`LEAGUE_INVITE_SECRET` が、以前と同じか**を確かめる（違うと、コードが通らない）。

@@ -18,7 +18,7 @@ Blockly CHaser の再構築の計画は [docs/rewrite/plan.md](docs/rewrite/plan
 | 対戦の選び方・負荷・ランキング | [scheduling.md](docs/league/scheduling.md) |
 | 審判・Bot の隔離・時間の制限 | [rules.md](docs/league/rules.md) |
 | デプロイ・常設の PC | [deploy.md](docs/league/deploy.md)・[station.md](docs/league/station.md)・[watcher.md](docs/league/watcher.md) |
-| 招待コード・管理アプリ・組み込みの AI | [invite.md](docs/league/invite.md)・[admin.md](docs/league/admin.md)・[anchors.md](docs/league/anchors.md) |
+| 参加コード・管理アプリ・組み込みの AI | [invite.md](docs/league/invite.md)・[admin.md](docs/league/admin.md)・[anchors.md](docs/league/anchors.md) |
 
 各パッケージ・アプリの入口は、それぞれの `README.md`。
 

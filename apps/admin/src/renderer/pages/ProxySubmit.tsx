@@ -161,7 +161,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
           </span>
         </div>
         {candidates.length === 0 ? (
-          <p className="muted">{issued.value === null ? '読み込んでいます…' : '招待コードを発行した人も、提出のある参加者も、まだいません。'}</p>
+          <p className="muted">{issued.value === null ? '読み込んでいます…' : '参加コードを発行した人も、提出のある参加者も、まだいません。'}</p>
         ) : shown.length === 0 ? (
           <p className="muted">「{query}」に当てはまる人は、いません。</p>
         ) : (
@@ -191,9 +191,9 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
           </div>
         )}
         <details>
-          <summary className="muted small">一覧にない人を、招待コードの通し番号で指定する</summary>
+          <summary className="muted small">一覧にない人を、参加コードの通し番号で指定する</summary>
           <div className="inline details__body">
-            <input className="input input--short" inputMode="numeric" placeholder="例: 12" value={serialText} onChange={(e) => setSerialText(e.target.value)} disabled={busy} aria-label="招待コードの通し番号" />
+            <input className="input input--short" inputMode="numeric" placeholder="例: 12" value={serialText} onChange={(e) => setSerialText(e.target.value)} disabled={busy} aria-label="参加コードの通し番号" />
             <span className="muted small">通し番号は、「参加者」の一覧で、ニックネームにカーソルを合わせると出ます。</span>
           </div>
         </details>

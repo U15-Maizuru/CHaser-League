@@ -65,7 +65,7 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
       {status.paused ? <Banner tone="warn">試合を一時停止しています。実行プログラムには、新しい試合を渡していません（「サーバー」→「試合」で再開）。</Banner> : null}
       {settings?.publicRanking.active ? (
         <Banner tone="warn">
-          ランキングを、招待コードなしで公開中です（{settings.publicRanking.until === null ? '' : `${dateTime(settings.publicRanking.until)} まで`}）{soon(status.expires.publicRanking)}
+          ランキングを、参加コードなしで公開中です（{settings.publicRanking.until === null ? '' : `${dateTime(settings.publicRanking.until)} まで`}）{soon(status.expires.publicRanking)}
         </Banner>
       ) : null}
       {settings?.join.active ? (

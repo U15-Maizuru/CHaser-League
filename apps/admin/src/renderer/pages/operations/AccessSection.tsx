@@ -16,7 +16,7 @@ async function publicNamesText(): Promise<string> {
   return `公開で出る名前 (${people.length} 人):\n${shown.join('\n')}${more}`;
 }
 
-/** 公開と受付: ランキングを、招待コードなしで見せる・見知らぬ人の申請を受け付ける。どれも、時間を決めて始める */
+/** 公開と受付: ランキングを、参加コードなしで見せる・見知らぬ人の申請を受け付ける。どれも、時間を決めて始める */
 export function AccessSection({ settings, onChange }: SectionProps) {
   const confirm = useConfirm();
   const { error, message, run } = useAction();
@@ -26,14 +26,14 @@ export function AccessSection({ settings, onChange }: SectionProps) {
       <ActionMessages error={error} message={message} />
       <TimedSwitch
         title="ランキングの公開"
-        description="招待コードなしで、だれでもランキングを見られるようにします (大会のときなど)。時間が来ると、自動で非公開に戻ります (最長 30 日。前日に通知が出ます)。対戦の記録・棋譜・プログラムは、公開しません。"
+        description="参加コードなしで、だれでもランキングを見られるようにします (大会のときなど)。時間が来ると、自動で非公開に戻ります (最長 30 日。前日に通知が出ます)。対戦の記録・棋譜・プログラムは、公開しません。"
         state={settings.publicRanking}
         labels={{ on: '公開中', off: '非公開', start: '公開する', extend: '公開の期限を延ばす', stop: '公開をやめる' }}
         confirm={async (h) => {
           const names = await publicNamesText().catch(() => '');
           return confirm({
             title: 'ランキングを公開しますか？',
-            message: `ランキングが、招待コードなしで、だれでも見られるようになります。ニックネームを出してよいと言った人 (本人の許可があり、非表示にしていない人) だけが、ニックネームで出ます。それ以外の人は、公開用の呼び名 (色と動物) で出ます。\n\n${names}\n\n${h} 時間だけ公開して、そのあと自動で非公開に戻します。公開しますか？`,
+            message: `ランキングが、参加コードなしで、だれでも見られるようになります。ニックネームを出してよいと言った人 (本人の許可があり、非表示にしていない人) だけが、ニックネームで出ます。それ以外の人は、公開用の呼び名 (色と動物) で出ます。\n\n${names}\n\n${h} 時間だけ公開して、そのあと自動で非公開に戻します。公開しますか？`,
             confirmLabel: '公開する',
             level: 'warn',
           });

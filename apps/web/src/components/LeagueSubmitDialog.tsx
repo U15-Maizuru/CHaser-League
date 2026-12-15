@@ -65,7 +65,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave = false, python
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failures, setFailures] = useState(0);
-  /** ログインの画面で、招待コードを持っているか (ask: まだ聞いていない)。持っていない人に、入力欄を見せないため */
+  /** ログインの画面で、参加コードを持っているか (ask: まだ聞いていない)。持っていない人に、入力欄を見せないため */
   const [hasCode, setHasCode] = useState<'ask' | 'yes' | 'no'>('ask');
   const [info, setInfo] = useState<LeagueInfo | null>(null);
   /** プログラムを、このブラウザに保存できたか (開き直したときに戻せるか) */
@@ -141,7 +141,7 @@ export default function LeagueSubmitDialog({ workspace, autoSave = false, python
       await league.login(code);
       const me = await league.me();
       if (!me) throw new LeagueError(t('ログインできませんでした。もう一度ためしてください。'), 401);
-      setCode(''); // 招待コードは、画面に残さない
+      setCode(''); // 参加コードは、画面に残さない
       enter(me);
     } catch (err) {
       if (err instanceof LeagueError && err.status === 401) setFailures((n) => n + 1);

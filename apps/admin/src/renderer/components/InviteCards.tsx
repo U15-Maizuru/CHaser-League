@@ -1,6 +1,6 @@
 import { expiryText } from '../format';
 
-/** 招待カード 1 枚ぶんの内容 */
+/** 参加カード 1 枚ぶんの内容 */
 export interface InviteCardData {
   serial: number;
   nickname: string;
@@ -11,7 +11,7 @@ export interface InviteCardData {
 }
 
 /**
- * 印刷用の招待カード (切り取りやすいよう、点線で囲む)。window.print() で、このカードだけが紙に出る
+ * 印刷用の参加カード (切り取りやすいよう、点線で囲む)。window.print() で、このカードだけが紙に出る
  * (ページのほかの部分は、`no-print` を付けておく)。一括発行の画面と、発行済みの一覧で使う
  */
 export function InviteCards({ cards, serverUrl }: { cards: readonly InviteCardData[]; serverUrl: string }) {
