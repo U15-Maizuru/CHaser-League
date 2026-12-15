@@ -324,6 +324,11 @@ h3 {
   flex-wrap: wrap;
 }
 
+/* 表の操作の列など、ボタンを折り返さないところ */
+.inline--nowrap {
+  flex-wrap: nowrap;
+}
+
 /* 確認の画面 */
 .dialog-backdrop {
   position: fixed;

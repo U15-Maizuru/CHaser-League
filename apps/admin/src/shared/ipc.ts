@@ -209,6 +209,8 @@ export interface AdminBridge {
   addAnchor(input: AnchorInput): Promise<Result<LeagueSettings>>;
   /** 登録した組み込みの AI を差し替える (source を省くと、いまのソースのまま) */
   updateAnchor(key: string, input: AnchorUpdate): Promise<Result<LeagueSettings>>;
+  /** 組み込みの AI の定義ファイル (*.anchor.json。ソースつき) を、サーバーから取って保存する。「定義ファイルから読む」で、そのまま登録し直せる */
+  saveAnchorDefinition(key: string): Promise<Result<SavedFile>>;
   /** 登録した組み込みの AI を消す (成績は残り、同じ ID で登録し直すと引き継ぐ) */
   deleteAnchor(key: string): Promise<Result<LeagueSettings>>;
   /** リーグの画面の上に出すお知らせ (text が空なら消す)。hours: 出す時間 (1〜720)。省略は、消すまで */
@@ -319,6 +321,7 @@ export const METHODS = [
   'setAnchorsEnabled',
   'addAnchor',
   'updateAnchor',
+  'saveAnchorDefinition',
   'deleteAnchor',
   'setPublicRanking',
   'setJoinOpen',
