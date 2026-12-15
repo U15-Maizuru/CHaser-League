@@ -138,13 +138,34 @@ describe('基準 Bot (組み込みの AI)', () => {
       expect(JSON.stringify((await admin.req('GET', '/api/admin/settings')).json)).not.toContain('# sample');
     });
 
+    it('定義ファイルの中身を、登録と同じ形 (ソースつき) で返す。そのまま登録し直せる。同梱の AI も返す。合言葉がなければ使えない', async () => {
+      await start({ anchors: [wallhug] });
+      const admin = new Client(url(), ADMIN);
+      await admin.req('POST', '/api/admin/anchors', input());
+      await admin.req('POST', `/api/admin/anchors/sample`, { ...input({ name: 'サンプル2', rating: 1700 }), source: undefined });
+      const r = await admin.req('GET', '/api/admin/anchors/sample/definition');
+      expect(r.status).toBe(200);
+      // 差し替えたあとの定義 (最初のレーティングも、差し替えた値。いまのレーティングではない)
+      expect(r.json.definition).toEqual(input({ name: 'サンプル2', rating: 1700 }));
+
+      // 消してから、書き出した定義で登録し直せる
+      await admin.req('POST', '/api/admin/anchors/sample/delete', {});
+      expect((await admin.req('POST', '/api/admin/anchors', r.json.definition)).status).toBe(201);
+
+      expect((await admin.req('GET', '/api/admin/anchors/wallhug/definition')).json.definition).toEqual({
+        key: 'wallhug', name: wallhug.name, style: wallhug.style, summary: wallhug.summary, rating: wallhug.rating, language: 'python', source: anchorSource('wallhug'),
+      });
+      expect((await admin.req('GET', '/api/admin/anchors/nothing/definition')).status).toBe(404);
+      expect((await new Client(url()).req('GET', '/api/admin/anchors/sample/definition')).status).toBe(401);
+    });
+
     it('再起動しても残る (サーバーのデータの anchors/ に置く)。バックアップにも入る', async () => {
       const config = await start({ anchors: [] });
       const admin = new Client(url(), ADMIN);
       expect((await admin.req('POST', '/api/admin/anchors', input())).status).toBe(201);
       await s!.close();
       s = await startService(config, { now });
-      expect(s!.service.anchorsState().list.map((a) => a.key)).toEqual(['sample']);
+      expect(s!.service.anchors.state().list.map((a) => a.key)).toEqual(['sample']);
       expect(s!.service.league.entry(sampleId)?.status).toBe('active');
       const backup = (await new Client(url(), ADMIN).req('GET', '/api/admin/backup')).json.backup;
       expect(backup.files['anchors/sample.json']).toMatchObject({ id: 'sample', source: input().source });
@@ -154,7 +175,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       await start();
       const admin = new Client(url(), ADMIN);
       await admin.req('POST', '/api/admin/anchors', input());
-      expect(s!.service.anchorsState().list.map((a) => [a.key, a.builtIn])).toEqual([
+      expect(s!.service.anchors.state().list.map((a) => [a.key, a.builtIn])).toEqual([
         ['wallhug', true],
         ['sample', false],
       ]);
@@ -170,7 +191,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       if (ai) expect(ai.source).toBe(input().source);
       // ソースを渡すと、差し替わる
       expect((await admin.req('POST', '/api/admin/anchors/sample', { ...input({ name: 'サンプル改', source: '# v2\n' + anchorSource('wallhug') }), key: undefined })).status).toBe(200);
-      expect(s!.service.anchorsState().list[1]).toMatchObject({ name: 'サンプル改' });
+      expect(s!.service.anchors.state().list[1]).toMatchObject({ name: 'サンプル改' });
     });
 
     it('消すと、対戦から外れて成績が残る。同じ ID で登録し直すと、前のレーティングから続ける (定義から消えた AI を登録するときも同じ)', async () => {
@@ -202,7 +223,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       const levels = async (): Promise<string[]> => {
         await admin.req('POST', '/api/admin/settings', { publicRankingHours: 1 });
         const ranking = (await new Client(url()).req('GET', '/api/league/ranking')).json.anchors as { id: string; level: number }[];
-        const state = s!.service.anchorsState().list;
+        const state = s!.service.anchors.state().list;
         // ランキングと管理アプリの段階は、同じ
         for (const row of ranking) expect(state.find((a) => a.id === row.id)?.level).toBe(row.level);
         return [...ranking].sort((a, b) => a.level - b.level).map((row) => row.id.replace('anchor.', ''));
@@ -211,7 +232,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       // 試合でレーティングが動いて、順が入れ替わると、段階も入れ替わる
       (s!.service.league.entry(anchorEntryId('mini')) as { rating: number }).rating = 1300;
       expect(await levels()).toEqual(['wallhug', 'mini', 'looker', 'trap_escape']);
-      expect(s!.service.anchorsState().list.map((a) => a.level)).toEqual([1, 2, 3, 4]);
+      expect(s!.service.anchors.state().list.map((a) => a.level)).toEqual([1, 2, 3, 4]);
     });
 
     it('組み込みの AI を使わない設定のときは、登録しても対戦に入らない', async () => {

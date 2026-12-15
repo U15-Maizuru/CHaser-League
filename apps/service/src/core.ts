@@ -3,14 +3,14 @@
 // LeagueService は、リーグの状態 (League) と、保存先 (FileStore) を持ち、次の部品をつなぐ窓口:
 //   RunnerQueue     試合の実行プログラムとのやりとり (試合を渡す・結果を確かめて反映する)        runner-queue.ts
 //   Names           見る人に見せる名前と、順位表と名前を見せる範囲 (マイページの設定)            names.ts
+//   Anchors         組み込みの AI (使うか・登録・差し替え・段階)                                  anchors.ts
 // ここには、提出の受け付け・順位表・対戦の記録と状況を置く。
 
-import type { AnchorBot } from '@league/anchors';
-import { SELF_JOIN, rankingCovers, type AnchorsState, type FlagView, type RankingScope } from '@league/invite';
+import { SELF_JOIN, rankingCovers, type FlagView, type RankingScope } from '@league/invite';
 import { checkBotSource, type BotLanguage } from '@league/driver';
 import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
 import type { ClaimResponse } from '@league/runner-protocol';
-import { AnchorRegistry, anchorLevels, type AnchorDef } from './anchor-registry.js';
+import { Anchors, type AnchorRankingRow } from './anchors.js';
 import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
 import { FlagBook, scanGame, scanSource, type Finding } from './flags.js';
@@ -76,17 +76,15 @@ export interface ServiceRanking {
   ranked: PublicRow[];
   provisional: PublicRow[];
   /** 組み込みの AI (順位はつけない。段階・戦い方・説明つき) */
-  anchors: (PublicRow & Pick<AnchorBot, 'style' | 'summary'> & { level: number })[];
+  anchors: AnchorRankingRow[];
 }
 
 export type { PeopleDirectory, ProfileView, Viewer } from './names.js';
 
 export class LeagueService {
   readonly league: League;
-  /** 基準 Bot (同梱の AI と、管理アプリから登録した AI) */
-  private readonly anchors: AnchorRegistry;
-  /** 組み込みの AI を使うか (管理アプリで決めた値。なければ、環境変数の既定) */
-  private anchorsOn: boolean;
+  /** 組み込みの AI (同梱の AI と、管理アプリから登録した AI。使うか・登録・段階) */
+  readonly anchors: Anchors;
   /** 参加者ごとの設定 (呼び名・順位表と名前を見せる範囲・対戦から外すか) */
   readonly profiles: Profiles;
   /** ランキングを、ログインなしで見せる (管理アプリで決めた期限まで) */
@@ -125,9 +123,7 @@ export class LeagueService {
     // 管理アプリで決めた日数は、環境変数より優先する
     const savedDays = store.loadSettings().activeWithinDays;
     if (savedDays !== undefined) this.league.setActiveWithinDays(savedDays);
-    this.anchors = new AnchorRegistry(store, config.anchors);
-    this.anchorsOn = store.loadSettings().anchorsEnabled ?? config.anchorsEnabled;
-    this.syncAnchors();
+    this.anchors = new Anchors(store, config, this.league, now, () => this.save());
     this.save();
     this.runner = new RunnerQueue({
       league: this.league,
@@ -140,93 +136,6 @@ export class LeagueService {
       onPair: (pair, details) => this.checkPair(pair, details),
     });
     this.flags = new FlagBook(store);
-  }
-
-  /**
-   * 基準 Bot の登録を、いまの設定 (使うか) と定義に合わせる (起動のたび・登録した AI を変えたときに呼ぶ)。なければ定義のレーティングで作り、あれば名前だけ合わせる。
-   * 使わないとき・定義から消えたもの (登録を消した AI など) は、退役させる (成績は残る)
-   */
-  private syncAnchors(): void {
-    if (this.anchorsOn) {
-      const list = this.anchors.list();
-      for (const [id, a] of list) this.league.ensureAnchor({ id, name: a.name, rating: a.rating, now: this.now() });
-      this.league.retireMissingAnchors(new Set(list.map(([id]) => id)));
-    } else {
-      this.league.retireMissingAnchors(new Set());
-    }
-  }
-
-  /** 組み込みの AI の、使うか・定義・成績 (管理アプリ) */
-  anchorsState(): AnchorsState {
-    return {
-      enabled: this.anchorsOn,
-      defaultEnabled: this.config.anchorsEnabled,
-      list: this.anchorsWithLevels().map(([id, a, level]) => {
-        const e = this.league.entry(id);
-        return {
-          id,
-          key: a.id,
-          builtIn: a.builtIn,
-          language: a.language,
-          name: a.name,
-          level,
-          style: a.style,
-          summary: a.summary,
-          rating: Math.round(e?.rating ?? a.rating),
-          initialRating: a.rating,
-          games: e?.games ?? 0,
-          wins: e?.wins ?? 0,
-          draws: e?.draws ?? 0,
-          losses: e?.losses ?? 0,
-        };
-      }),
-    };
-  }
-
-  /** 定義のある組み込みの AI と、その段階 (並べる値の低い順に 1, 2, 3…。ランキングと同じ値で並べる)。段階の順 */
-  private anchorsWithLevels(): [string, AnchorDef, number][] {
-    const list = this.anchors.list();
-    const levels = anchorLevels(
-      list.map(([id, a]) => {
-        const e = this.league.entry(id);
-        return { id, score: e ? e.rating - 2 * e.rd : a.rating };
-      }),
-    );
-    return list.map(([id, a]): [string, AnchorDef, number] => [id, a, levels.get(id)!]).sort((x, y) => x[2] - y[2]);
-  }
-
-  /** 組み込みの AI を使う・使わない (管理アプリ。環境変数より優先し、再起動しても残る)。使わないときは退役させる (成績は残る) */
-  setAnchorsEnabled(enabled: unknown): void {
-    if (typeof enabled !== 'boolean') throw new UserError('組み込みの AI を使うかどうかの指定が正しくありません');
-    this.anchorsOn = enabled;
-    this.store.saveSettings({ ...this.store.loadSettings(), anchorsEnabled: enabled });
-    this.syncAnchors();
-    this.save();
-    console.log(`[league] 管理アプリで、組み込みの AI を${enabled ? '使う' : '使わない'}ようにしました`);
-  }
-
-  /** 組み込みの AI を登録する (管理アプリ)。使う設定なら、すぐ対戦に入る。前に同じ ID で使っていた AI の成績は、引き継ぐ */
-  addAnchor(input: unknown): void {
-    const a = this.anchors.add(input, this.now());
-    this.syncAnchors();
-    this.save();
-    console.log(`[league] 管理アプリで、組み込みの AI ${a.id} (${a.name}) を登録しました`);
-  }
-
-  /** 登録した組み込みの AI の定義やソースを差し替える (管理アプリ)。成績はそのまま */
-  updateAnchor(key: string, input: unknown): void {
-    const a = this.anchors.update(key, input, this.now());
-    this.syncAnchors();
-    this.save();
-    console.log(`[league] 管理アプリで、組み込みの AI ${a.id} (${a.name}) を差し替えました`);
-  }
-
-  /** 登録した組み込みの AI を消す (管理アプリ)。対戦から外れ、成績は退役として残る */
-  deleteAnchor(key: string): void {
-    this.anchors.remove(key);
-    this.syncAnchors();
-    this.save();
-    console.log(`[league] 管理アプリで、組み込みの AI ${key} を消しました`);
   }
 
   /** リーグの状態を保存する (管理者の操作で、名前や状態を変えたあとにも呼ぶ) */
@@ -603,14 +512,7 @@ export class LeagueService {
     return {
       ranked: r.ranked.filter(listed).map((row, i) => ({ ...strip(row), rank: i + 1, ...(overall ? { overallRank: overall.get(row.id) ?? 0 } : {}) })),
       provisional: r.provisional.filter(listed).map((row) => ({ ...strip(row), ...(overall ? { overallRank: 0 } : {}) })),
-      anchors: ((rows) => {
-        const levels = anchorLevels(rows);
-        return rows.flatMap((row) => {
-          const a = this.anchors.get(row.id)!;
-          const { userId: _userId, ...rest } = row;
-          return [{ ...rest, level: levels.get(row.id)!, style: a.style, summary: a.summary }];
-        });
-      })(r.anchors.filter((row) => this.anchors.has(row.id))),
+      anchors: this.anchors.rankingRows(r.anchors),
     };
   }
 

@@ -53,7 +53,7 @@ export function buildLeagueSettings(service: LeagueService, join: JoinService): 
     paused: service.operations.isPaused(),
     notice: service.operations.noticeNow(),
     contact: service.operations.contact(),
-    anchors: service.anchorsState(),
+    anchors: service.anchors.state(),
     publicRanking: service.publicRanking.state(),
     join: join.openState(),
     joinPausedUntil: join.pausedUntilNow(),

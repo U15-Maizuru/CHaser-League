@@ -94,7 +94,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     express.json({ limit: '256kb' }),
     requireJson,
     handle((req, res) => {
-      service.addAnchor(req.body);
+      service.anchors.add(req.body);
       res.status(201).json({ ok: true, ...buildLeagueSettings(service, join) });
     }),
   );
@@ -104,8 +104,16 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     express.json({ limit: '256kb' }),
     requireJson,
     handle((req, res) => {
-      service.updateAnchor(String(req.params.key), req.body);
+      service.anchors.update(String(req.params.key), req.body);
       res.json({ ok: true, ...buildLeagueSettings(service, join) });
+    }),
+  );
+
+  // 定義ファイル (*.anchor.json) の中身。登録するときと同じ形で、ソースも含む (管理アプリが手元に保存する)
+  router.get(
+    '/anchors/:key/definition',
+    handle((req, res) => {
+      res.json({ ok: true, definition: service.anchors.definition(String(req.params.key)) });
     }),
   );
 
@@ -114,7 +122,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     express.json({ limit: '256kb' }),
     requireJson,
     handle((req, res) => {
-      service.deleteAnchor(String(req.params.key));
+      service.anchors.remove(String(req.params.key));
       res.json({ ok: true, ...buildLeagueSettings(service, join) });
     }),
   );

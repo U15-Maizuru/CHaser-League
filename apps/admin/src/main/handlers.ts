@@ -367,6 +367,16 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     updateAnchor: (key, input) => wrap(async () => client().updateAnchor(str(key, 'ID'), anchorFields(input, false))),
 
+    saveAnchorDefinition: (key) =>
+      wrap(async () => {
+        const definition = await client().anchorDefinition(str(key, 'ID'));
+        return await deps.saveFile({
+          defaultName: `${definition.key}.anchor.json`,
+          content: JSON.stringify(definition, null, 2) + '\n',
+          filter: { name: '定義ファイル', extension: 'json' },
+        });
+      }),
+
     deleteAnchor: (key) => wrap(async () => client().deleteAnchor(str(key, 'ID'))),
 
     setPublicRanking: (hours) => wrap(async () => client().setLeagueSettings({ publicRankingHours: hoursOf(hours) })),

@@ -76,6 +76,19 @@ export class AnchorRegistry {
     return r ? { language: r.language, source: r.source, name: r.name } : null;
   }
 
+  /**
+   * 定義ファイル (*.anchor.json) の中身: 登録のときに送るものと同じ形 (最初のレーティングとソースを含む)。
+   * 管理アプリが、登録した AI を手元に保存するため (同梱の AI も、ひな形として書き出せる)。なければ 404
+   */
+  definition(key: string): AnchorInput {
+    const id = anchorEntryId(key);
+    const b = this.builtIns.get(id);
+    if (b) return { key: b.id, name: b.name, style: b.style, summary: b.summary, rating: b.rating, language: 'python', source: anchorSource(b.id) };
+    const r = this.registered.get(id);
+    if (!r) throw new UserError(`ID「${key}」の AI は、ありません`, 404);
+    return { key: r.id, name: r.name, style: r.style, summary: r.summary, rating: r.rating, language: r.language, source: r.source };
+  }
+
   /** 登録する。key が同梱の AI や、登録済みの AI と重なるときは断る (差し替えは update) */
   add(input: unknown, now: number): AnchorDef {
     const v = (input ?? {}) as Partial<Record<keyof AnchorInput, unknown>>;
