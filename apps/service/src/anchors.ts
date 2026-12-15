@@ -2,11 +2,11 @@
 // リーグの成績 (League の Entry) をつなぐ。
 //
 //   使う・使わない   管理アプリで決めた値 (settings.json)。なければ、環境変数の既定
-//   登録・差し替え・削除   管理アプリ。変えたら、リーグの参加者をすぐ合わせる
+//   登録・差し替え・削除・定義ファイル   管理アプリ。変えたら、リーグの参加者をすぐ合わせる
 //   段階 (Lv.)       強さ (レーティング − 2×RD) の低い順に、自動で付ける。管理アプリとランキングで同じ値
 
 import type { AnchorBot } from '@league/anchors';
-import type { AnchorsState } from '@league/invite';
+import type { AnchorInput, AnchorsState } from '@league/invite';
 import type { League, RankingResult } from '@league/league';
 import { AnchorRegistry, anchorLevels, type AnchorDef, type AnchorProgram } from './anchor-registry.js';
 import type { ServiceConfig } from './config.js';
@@ -106,6 +106,11 @@ export class Anchors {
     const a = this.registry.update(key, input, this.now());
     this.changed();
     console.log(`[league] 管理アプリで、組み込みの AI ${a.id} (${a.name}) を差し替えました`);
+  }
+
+  /** 定義ファイルの中身 (ソースを含む。管理アプリが手元に保存する) */
+  definition(key: string): AnchorInput {
+    return this.registry.definition(key);
   }
 
   /** 登録した AI を消す (管理アプリ)。対戦から外れ、成績は退役として残る */

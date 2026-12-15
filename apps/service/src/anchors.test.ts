@@ -138,6 +138,27 @@ describe('基準 Bot (組み込みの AI)', () => {
       expect(JSON.stringify((await admin.req('GET', '/api/admin/settings')).json)).not.toContain('# sample');
     });
 
+    it('定義ファイルの中身を、登録と同じ形 (ソースつき) で返す。そのまま登録し直せる。同梱の AI も返す。合言葉がなければ使えない', async () => {
+      await start({ anchors: [wallhug] });
+      const admin = new Client(url(), ADMIN);
+      await admin.req('POST', '/api/admin/anchors', input());
+      await admin.req('POST', `/api/admin/anchors/sample`, { ...input({ name: 'サンプル2', rating: 1700 }), source: undefined });
+      const r = await admin.req('GET', '/api/admin/anchors/sample/definition');
+      expect(r.status).toBe(200);
+      // 差し替えたあとの定義 (最初のレーティングも、差し替えた値。いまのレーティングではない)
+      expect(r.json.definition).toEqual(input({ name: 'サンプル2', rating: 1700 }));
+
+      // 消してから、書き出した定義で登録し直せる
+      await admin.req('POST', '/api/admin/anchors/sample/delete', {});
+      expect((await admin.req('POST', '/api/admin/anchors', r.json.definition)).status).toBe(201);
+
+      expect((await admin.req('GET', '/api/admin/anchors/wallhug/definition')).json.definition).toEqual({
+        key: 'wallhug', name: wallhug.name, style: wallhug.style, summary: wallhug.summary, rating: wallhug.rating, language: 'python', source: anchorSource('wallhug'),
+      });
+      expect((await admin.req('GET', '/api/admin/anchors/nothing/definition')).status).toBe(404);
+      expect((await new Client(url()).req('GET', '/api/admin/anchors/sample/definition')).status).toBe(401);
+    });
+
     it('再起動しても残る (サーバーのデータの anchors/ に置く)。バックアップにも入る', async () => {
       const config = await start({ anchors: [] });
       const admin = new Client(url(), ADMIN);

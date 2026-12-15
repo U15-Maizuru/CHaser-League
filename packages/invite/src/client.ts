@@ -321,6 +321,11 @@ export class AdminClient {
   }
 
   /** 登録した組み込みの AI を消す (対戦から外れる。成績は残り、同じ key で登録し直すと引き継ぐ) */
+  /** 組み込みの AI の定義ファイル (*.anchor.json) の中身。登録するときと同じ形で、ソースも含む */
+  async anchorDefinition(key: string): Promise<AnchorInput> {
+    return (await this.call<{ definition: AnchorInput }>('GET', `/anchors/${encodeURIComponent(key)}/definition`)).definition;
+  }
+
   async deleteAnchor(key: string): Promise<LeagueSettings> {
     const { ok: _ok, ...rest } = await this.call<LeagueSettings & { ok: boolean }>('POST', `/anchors/${encodeURIComponent(key)}/delete`, {});
     return rest;

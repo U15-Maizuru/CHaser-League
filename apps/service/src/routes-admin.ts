@@ -109,6 +109,14 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
+  // 定義ファイル (*.anchor.json) の中身。登録するときと同じ形で、ソースも含む (管理アプリが手元に保存する)
+  router.get(
+    '/anchors/:key/definition',
+    handle((req, res) => {
+      res.json({ ok: true, definition: service.anchors.definition(String(req.params.key)) });
+    }),
+  );
+
   router.post(
     '/anchors/:key/delete',
     express.json({ limit: '256kb' }),
