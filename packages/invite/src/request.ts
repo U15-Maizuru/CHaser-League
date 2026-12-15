@@ -6,6 +6,7 @@
 
 import { checkLabel, normalizeForMatch, WARNING_TEXT } from './label.ts';
 import { isLoginKeep, type LoginKeep } from './login-keep.ts';
+import { CANDIDATES_MAX, isCandidateCount } from './candidates.ts';
 import { checkGroupVisibility, type GroupVisibility } from './visibility.ts';
 
 /** ファイルの種類の印 */
@@ -42,6 +43,8 @@ export interface RequestGroup {
   noNickname?: true;
   /** 順位表と名前を見せる範囲の「はじめは」と「選べるのは」 */
   visibility?: GroupVisibility;
+  /** 1 人が持てる、代表の候補の数 (0〜CANDIDATES_MAX。候補は、組み込みの AI とだけ戦って、順位表にのらない) */
+  candidates?: number;
 }
 
 /** 発行の中身: 名前の一覧、または仮ID (頭文字 + 番号) */
@@ -134,6 +137,7 @@ export function checkRequest(input: IssueRequestInput): RequestCheck {
   if (groupName === '') errors.push('グループの名前を入れてください');
   else if ([...groupName].length > REQUEST_GROUP_NAME_MAX) errors.push(`グループの名前は ${REQUEST_GROUP_NAME_MAX} 文字までにしてください`);
   if (input.group.loginKeep !== undefined && !isLoginKeep(input.group.loginKeep)) errors.push('ログインを残す長さの指定が正しくありません');
+  if (input.group.candidates !== undefined && !isCandidateCount(input.group.candidates)) errors.push(`候補の数は 0〜${CANDIDATES_MAX} にしてください`);
   if (input.group.visibility !== undefined) {
     const problem = checkGroupVisibility(input.group.visibility);
     if (problem) errors.push(problem);
@@ -188,6 +192,7 @@ export function buildRequest(input: IssueRequestInput, now: Date = new Date()): 
   if (input.group.hideRanking) group.hideRanking = true;
   if (input.group.noNickname) group.noNickname = true;
   if (input.group.visibility && Object.keys(input.group.visibility).length > 0) group.visibility = { ...input.group.visibility };
+  if (input.group.candidates !== undefined) group.candidates = input.group.candidates;
   const people: RequestPeople =
     input.people.mode === 'names'
       ? { mode: 'names', labels: input.people.labels.map((s) => s.trim()).filter(Boolean) }
@@ -285,6 +290,10 @@ export function parseRequest(text: string): ParsedRequest {
   if (group.visibility !== undefined) {
     if (checkGroupVisibility(group.visibility) === null) request.group.visibility = group.visibility as GroupVisibility;
     else dropped.push('順位表と名前を見せる範囲');
+  }
+  if (group.candidates !== undefined) {
+    if (isCandidateCount(group.candidates)) request.group.candidates = group.candidates;
+    else dropped.push('候補の数');
   }
   return { ok: true, request, dropped };
 }

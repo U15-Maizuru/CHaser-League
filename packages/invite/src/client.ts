@@ -24,6 +24,7 @@ import type {
   NameRequestBulkResult,
   NameRequestView,
   DeviceView,
+  GroupChanges,
   PairCodeView,
   ParticipantView,
   RankingView,
@@ -37,6 +38,7 @@ import type { GroupVisibility } from './visibility.ts';
 export type * from './client-types.ts';
 export type { LoginKeep } from './login-keep.ts';
 export { LOGIN_KEEP_DAYS_MAX, isLoginKeep } from './login-keep.ts';
+export { CANDIDATES_DEFAULT, CANDIDATES_MAX, isCandidateCount } from './candidates.ts';
 export { csvField, entriesToCsv, expiryText, jstDate, jstDateTime, rankingToCsv, serialOfUserId, userIdOfSerial } from './client-format.ts';
 
 // ニックネームの検査の警告の文言 (label.ts は、Node の部品を使わないので、画面でも読み込める)
@@ -239,10 +241,10 @@ export class AdminClient {
   }
 
   /**
-   * グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定)・参加者にグループの中の順位を見せるか を変える
-   * (一般参加のグループは、変えられない)。ほかのグループと同じ名前は、断る (409)。一覧を返す
+   * グループの名前・有効日数・ログインを残す長さ (null: 決めない = サーバーの既定)・参加者にグループの中の順位を見せるか・候補の数 (null: 決めない) を変える
+   * (一般参加のグループは、候補の数だけ変えられる)。ほかのグループと同じ名前は、断る (409)。一覧を返す
    */
-  async updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): Promise<GroupView[]> {
+  async updateGroup(id: number, changes: GroupChanges): Promise<GroupView[]> {
     return (await this.call<{ groups: GroupView[] }>('POST', `/groups/${id}`, changes)).groups;
   }
 
@@ -259,6 +261,11 @@ export class AdminClient {
   /** 選んだ人だけの、ログインを残す長さを決める (null: 決めない = グループに従う)。次にログインしたときから効く。変えた数を返す */
   async setLoginKeep(serials: number[], loginKeep: LoginKeep | null): Promise<number> {
     return (await this.call<{ changed: number }>('POST', '/codes/login-keep', { serials, loginKeep })).changed;
+  }
+
+  /** 選んだ人だけの、代表の候補の数を決める (null: 決めない = グループに従う)。すぐに効く (減らすと、多いぶんの候補は試合をお休みする)。変えた数を返す */
+  async setCandidates(serials: number[], candidates: number | null): Promise<number> {
+    return (await this.call<{ changed: number }>('POST', '/codes/candidates', { serials, candidates })).changed;
   }
 
   /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま。その人は、コードでもう一度ログインする)。ログアウトさせた数を返す */

@@ -8,6 +8,7 @@ import { MAX_SERIAL, PUBLIC_APPLY_GROUP, PUBLIC_APPLY_GROUP_NAME } from './code.
 import { checkGroupVisibility, type GroupVisibility } from './visibility.ts';
 import type { LabelWarning } from './label.ts';
 import { isLoginKeep, type LoginKeep } from './login-keep.ts';
+import { isCandidateCount } from './candidates.ts';
 import { REVIEW_CAUSES, type ReviewCause } from './review.ts';
 
 /** 本人が出した、ニックネームの申請 (管理者が承認するまで、仮・いまの名前のまま)。1 人 1 件 */
@@ -48,6 +49,8 @@ export interface LedgerEntry {
   renameCount?: number;
   /** この人だけのログインを残す長さ (グループの設定より優先)。なければ、グループの設定に従う */
   loginKeep?: LoginKeep;
+  /** この人だけの、代表の候補の数 (グループの設定より優先。0〜CANDIDATES_MAX)。なければ、グループの設定に従う */
+  candidates?: number;
   /** この時刻 (ms) より前に作ったログインは、使えない (管理者が「ログアウトさせる」を押した時刻) */
   sessionsSince?: number;
   /** 本人が「参加する」で入った (一般参加)。1 日に入れる人数を数えるのと、管理アプリの表示に使う */
@@ -78,6 +81,8 @@ export interface GroupRecord {
   visibility?: GroupVisibility;
   /** このグループの人は、ニックネームを申し込めない (呼び名だけ)。一般参加のグループは、いつも申し込めないので、付けない */
   noNickname?: true;
+  /** このグループの人が持てる、代表の候補の数 (0〜CANDIDATES_MAX)。なければ、既定 (CANDIDATES_DEFAULT)。一般参加のグループにも付けられる */
+  candidates?: number;
 }
 
 export interface Ledger {
@@ -115,6 +120,7 @@ export function checkLedgerShape(value: unknown): string | null {
     if (!ok || ids.has(g.id)) return '台帳のグループの記録が正しくありません';
     if (g.loginKeep !== undefined && !isLoginKeep(g.loginKeep)) return '台帳のグループの、ログインを残す長さが正しくありません';
     if (g.hideRanking !== undefined && g.hideRanking !== true) return '台帳のグループの、順位を見せるかどうかの設定が正しくありません';
+    if (g.candidates !== undefined && !isCandidateCount(g.candidates)) return '台帳のグループの、候補の数が正しくありません';
     if (g.visibility !== undefined && checkGroupVisibility(g.visibility) !== null) return '台帳のグループの、順位表と名前を見せる範囲が正しくありません';
     ids.add(g.id);
   }
@@ -132,6 +138,7 @@ export function checkLedgerShape(value: unknown): string | null {
     return '台帳の項目の、ニックネームの申請が正しくありません';
   if (l.entries.some((e) => e.renameCount !== undefined && !Number.isInteger(e.renameCount))) return '台帳の項目の、申請の回数が正しくありません';
   if (l.entries.some((e) => e.loginKeep !== undefined && !isLoginKeep(e.loginKeep))) return '台帳の項目の、ログインを残す長さが正しくありません';
+  if (l.entries.some((e) => e.candidates !== undefined && !isCandidateCount(e.candidates))) return '台帳の項目の、候補の数が正しくありません';
   if (l.entries.some((e) => e.selfJoined !== undefined && e.selfJoined !== true)) return '台帳の項目の、一般参加の印が正しくありません';
   if (l.entries.some((e) => e.review !== undefined && !(typeof e.review.since === 'number' && REVIEW_CAUSES.includes(e.review.cause)))) return '台帳の項目の、許可待ちの記録が正しくありません';
   return null;

@@ -68,6 +68,20 @@ export interface GroupView {
   visibility?: GroupVisibility;
   /** このグループの人は、ニックネームを申し込めない (呼び名だけ)。一般参加のグループは、いつも付く */
   noNickname?: true;
+  /** このグループの人が持てる、代表の候補の数 (一人ずつの設定がなければ、これ)。ないときは、既定 (CANDIDATES_DEFAULT。候補なし)。一般参加のグループでも決められる */
+  candidates?: number;
+}
+
+/** グループの設定の変更 (管理 API の POST /groups/:id)。ないものは、変えない。null は「決めない」に戻す */
+export interface GroupChanges {
+  name?: string;
+  validityDays?: number | null;
+  loginKeep?: LoginKeep | null;
+  showRanking?: boolean;
+  visibility?: GroupVisibility;
+  allowNickname?: boolean;
+  /** 代表の候補の数 (0〜CANDIDATES_MAX)。一般参加のグループで変えられるのは、これだけ */
+  candidates?: number | null;
 }
 
 export type IssuedStatus = 'active' | 'revoked' | 'expired';
@@ -89,6 +103,8 @@ export interface IssuedView {
   hasProgram: boolean;
   /** この人だけのログインを残す長さ (グループの設定より優先)。ないときは、グループに従う */
   loginKeep?: LoginKeep;
+  /** この人だけの、代表の候補の数 (グループの設定より優先)。ないときは、グループに従う */
+  candidates?: number;
   /** 仮のニックネーム (仮ID) のまま。名前が決まるまで、どの画面にも出ず、呼び名で出る */
   provisional?: boolean;
 }

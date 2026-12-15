@@ -73,6 +73,22 @@ describe('台帳', () => {
     }
   });
 
+  it('候補の数は、なくてもよい (古い台帳もそのまま読める)。あるなら、0〜5 の整数', () => {
+    const fresh = emptyLedger();
+    const ok = structuredClone(fresh);
+    ok.groups[0]!.candidates = 0;
+    ok.entries.push({ serial: 1, label: 'x', group: PUBLIC_APPLY_GROUP, expiryDay: null, issuedAt: 1, candidates: 5 });
+    expect(checkLedgerShape(ok)).toBeNull();
+    for (const bad of [-1, 6, 1.5, '2']) {
+      const g = structuredClone(fresh);
+      (g.groups[0] as { candidates?: unknown }).candidates = bad;
+      expect(checkLedgerShape(g), `グループ ${String(bad)}`).toContain('候補の数');
+      const e = structuredClone(ok);
+      (e.entries[0] as { candidates?: unknown }).candidates = bad;
+      expect(checkLedgerShape(e), `項目 ${String(bad)}`).toContain('候補の数');
+    }
+  });
+
   it('グループの記録が正しくない台帳は、読まない', () => {
     const fresh = emptyLedger();
     expect(fresh.groups).toEqual([{ id: PUBLIC_APPLY_GROUP, name: PUBLIC_APPLY_GROUP_NAME, createdAt: 0, validityDays: null }]);
