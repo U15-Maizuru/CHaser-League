@@ -68,6 +68,10 @@ export function App() {
 
   // 承認・却下のあと、件数をすぐ更新する (次の定期確認を待たない)
   const refreshPending = useCallback(() => void bridge.checkNow(), []);
+  // 画面を移ったときも、件数を見に行く (左下の件数と、ホームの件数がずれたままにならないように)
+  useEffect(() => {
+    if (configured) refreshPending();
+  }, [page, configured, refreshPending]);
 
   if (settings === null) return null;
   // 接続の設定がまだのあいだは、「サーバー」(接続) だけが使える
