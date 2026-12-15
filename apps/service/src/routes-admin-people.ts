@@ -38,9 +38,9 @@ export function registerPeopleRoutes(router: Router, deps: AdminRouteDeps): void
     '/groups/:id',
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown; allowNickname?: unknown };
-      const { name, validityDays, loginKeep, showRanking, visibility, allowNickname } = body;
-      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name, validityDays, loginKeep, showRanking, visibility, allowNickname }) });
+      const body = (req.body ?? {}) as { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown; allowNickname?: unknown; candidates?: unknown };
+      const { name, validityDays, loginKeep, showRanking, visibility, allowNickname, candidates } = body;
+      res.json({ ok: true, groups: codes.updateGroup(groupId(String(req.params.id)), { name, validityDays, loginKeep, showRanking, visibility, allowNickname, candidates }) });
     }),
   );
   // このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに)
@@ -77,6 +77,16 @@ export function registerPeopleRoutes(router: Router, deps: AdminRouteDeps): void
     handle((req, res) => {
       const body = (req.body ?? {}) as { serials?: unknown; loginKeep?: unknown };
       res.json({ ok: true, changed: codes.setLoginKeep(body.serials, body.loginKeep) });
+    }),
+  );
+
+  // 選んだ人だけの、代表の候補の数 (0〜5。null は、グループに従う)。すぐに効く
+  router.post(
+    '/codes/candidates',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { serials?: unknown; candidates?: unknown };
+      res.json({ ok: true, changed: codes.setCandidates(body.serials, body.candidates) });
     }),
   );
 
@@ -206,7 +216,7 @@ export function registerPeopleRoutes(router: Router, deps: AdminRouteDeps): void
   router.get(
     '/reviews/:serial/source',
     handle((req, res) => {
-      res.json({ ok: true, program: reviews.source(req.params.serial) });
+      res.json({ ok: true, program: reviews.source(req.params.serial, req.query.entry) });
     }),
   );
 

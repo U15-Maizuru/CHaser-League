@@ -194,9 +194,10 @@ export class AdminClient {
     return (await this.call<{ reviews: ReviewView[] }>('GET', '/reviews')).reviews;
   }
 
-  /** 許可待ちの人の、いまのプログラムの中身 (まだエントリーしていなければ null) */
-  async reviewSource(serial: number): Promise<ReviewProgram | null> {
-    return (await this.call<{ program: ReviewProgram | null }>('GET', `/reviews/${serial}/source`)).program;
+  /** 許可待ちの人の、いまのプログラムの中身 (まだエントリーしていなければ null)。entryId を渡すと、その候補のプログラム */
+  async reviewSource(serial: number, entryId?: string): Promise<ReviewProgram | null> {
+    const query = entryId ? `?entry=${encodeURIComponent(entryId)}` : '';
+    return (await this.call<{ program: ReviewProgram | null }>('GET', `/reviews/${serial}/source${query}`)).program;
   }
 
   /** 対戦を許可する (ほかの参加者とも対戦し、順位表にのる) */

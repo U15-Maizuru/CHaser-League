@@ -8,6 +8,7 @@ import {
   nicknameChoices,
   nicknameCovers,
   rankingChoices,
+  CANDIDATES_DEFAULT,
   type GroupVisibility,
   type NicknameScope,
   type RankingScope,
@@ -42,6 +43,8 @@ export interface PeopleDirectory {
   isSelfJoinGroup(userId: string): boolean;
   /** 強い警告が出たので、試合を全部止める。止めたら true (もう止めていれば false) */
   stopForWarning(userId: string): boolean;
+  /** この人が持てる、代表の候補の数 (一人ずつの設定 → グループの設定 → 既定) */
+  candidateLimitOf(userId: string): number;
 }
 
 export const NO_LEDGER: PeopleDirectory = {
@@ -53,6 +56,7 @@ export const NO_LEDGER: PeopleDirectory = {
   isStopped: () => false,
   isSelfJoinGroup: () => false,
   stopForWarning: () => false,
+  candidateLimitOf: () => CANDIDATES_DEFAULT,
 };
 
 /** マイページに見せる、自分の設定 (呼び名と、順位表と名前を見せる範囲。範囲は、いま効いているものと、選べるもの) */

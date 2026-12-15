@@ -4,6 +4,7 @@
 // ログインのとき、入力されたコードを、ここで引いて確かめる (verifyCode)。
 
 import {
+  CANDIDATES_DEFAULT,
   LEGACY_PUBLIC_APPLY_GROUP_NAMES,
   PUBLIC_APPLY_GROUP,
   PUBLIC_APPLY_GROUP_NAME,
@@ -16,6 +17,7 @@ import {
   normalizeForMatch,
   revoke,
   userIdOf,
+  type GroupChanges,
   type GroupRecord,
   type GroupView,
   type GroupVisibility,
@@ -123,6 +125,16 @@ export class ServerLedger {
     const e = this.entries.get(serial);
     if (!e) return undefined;
     return e.loginKeep ?? this.groupById(e.group)?.loginKeep ?? (e.group === PUBLIC_APPLY_GROUP ? SELF_JOIN.loginDays : undefined);
+  }
+
+  /**
+   * この人が持てる、代表の候補の数 (一人ずつの設定 → グループの設定 → 既定)。既定は、一般参加のグループも、ほかのグループも 0 (候補なし)。
+   * 台帳にない人は 0
+   */
+  candidateLimitOf(serial: number): number {
+    const e = this.entries.get(serial);
+    if (!e) return 0;
+    return e.candidates ?? this.groupById(e.group)?.candidates ?? CANDIDATES_DEFAULT;
   }
 
   /** 一般参加のグループの人か (呼び名だけ・お休みまでの日数が短い、などの決まりは、入ったときではなく、いまのグループで決める) */
@@ -247,6 +259,7 @@ export class ServerLedger {
           ...(g.hideRanking && !fixed ? { hideRanking: true as const } : {}),
           ...(g.visibility && !fixed ? { visibility: { ...g.visibility } } : {}),
           ...(g.noNickname || fixed ? { noNickname: true as const } : {}),
+          ...(g.candidates !== undefined ? { candidates: g.candidates } : {}),
         };
       });
   }
@@ -283,13 +296,16 @@ export class ServerLedger {
   }
 
   /**
-   * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲を変える (検査は、呼び出し側)。
-   * 一般参加のグループは変えられない。ほかと同じ名前は断る。保存する
+   * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲・候補の数を変える (検査は、呼び出し側)。
+   * 一般参加のグループは、候補の数だけ変えられる (ほかを変えようとしたら、何も変えずに 'fixed')。ほかと同じ名前は断る。保存する
    */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): GroupChange {
+  updateGroup(id: number, changes: GroupChanges): GroupChange {
     const g = this.groupById(id);
     if (!g) return 'not-found';
-    if (id === PUBLIC_APPLY_GROUP) return 'fixed';
+    if (id === PUBLIC_APPLY_GROUP && Object.entries(changes).some(([k, v]) => k !== 'candidates' && v !== undefined)) return 'fixed';
+    // null は「決めない (既定に戻す)」
+    if (changes.candidates === null) delete g.candidates;
+    else if (changes.candidates !== undefined) g.candidates = changes.candidates;
     if (changes.name !== undefined) {
       const other = this.groupIdByName(changes.name);
       if (other !== undefined && other !== id) return 'taken';
@@ -500,6 +516,21 @@ export class ServerLedger {
     return changed;
   }
 
+  /** 選んだ人だけの、代表の候補の数を決める (null: 決めない = グループに従う)。呼び出し側が、通し番号と数を確かめてから呼ぶ。変えた数を返す。保存する */
+  setCandidates(serials: readonly number[], candidates: number | null): number {
+    let changed = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (!e) continue;
+      if (candidates === null ? e.candidates === undefined : e.candidates === candidates) continue;
+      if (candidates === null) delete e.candidates;
+      else e.candidates = candidates;
+      changed += 1;
+    }
+    if (changed > 0) this.store.saveInviteLedger(this.ledger);
+    return changed;
+  }
+
   /** 選んだ人を、いまの時刻でログアウトさせる (その人は、コードでもう一度ログインする。コードもプログラムも、そのまま)。保存する */
   cutSessions(serials: readonly number[]): number {
     const now = this.now();
@@ -601,6 +632,7 @@ export class ServerLedger {
         expiresAt: this.expiresAt(e),
         ...(e.revokedAt !== undefined ? { revokedAt: e.revokedAt } : {}),
         ...(e.loginKeep !== undefined ? { loginKeep: e.loginKeep } : {}),
+        ...(e.candidates !== undefined ? { candidates: e.candidates } : {}),
         ...(e.provisional ? { provisional: true } : {}),
         ...(this.provisionalExpiresAt(e) !== null ? { provisionalExpiresAt: this.provisionalExpiresAt(e)! } : {}),
         status: this.status(e),

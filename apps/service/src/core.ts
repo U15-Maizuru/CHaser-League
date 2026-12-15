@@ -44,7 +44,28 @@ export type PublicEntry = Pick<Entry, 'id' | 'name' | 'rating' | 'rd' | 'status'
   suspendedReason?: string;
   /** 管理者が、代わりに提出したもの */
   proxy?: true;
+  /** 代表の候補 (組み込みの AI とだけ戦い、順位表にのらない) */
+  candidate?: true;
+  /** 候補の数の上限を超えているので、試合をお休みしている候補 */
+  benched?: true;
 };
+
+/** 組み込みの AI 1 体との成績 (残っている試合の記録から。代表と候補を、同じ相手で比べるため) */
+export interface AnchorRecord {
+  id: string;
+  name: string;
+  wins: number;
+  draws: number;
+  losses: number;
+}
+
+/** 提出のときの指定 */
+export interface SubmitOptions {
+  /** 管理者が、本人の許可を得て、代わりに提出する */
+  proxy?: boolean;
+  /** 代表の候補として出す (代表は入れ替えない) */
+  candidate?: boolean;
+}
 
 /**
  * 画面に出す順位表。userId は出さない。グループで絞った表では、rank がグループの中の順位で、overallRank が全体の順位 (暫定の人と、全体の順位表にのせていない人は 0)。
@@ -235,6 +256,13 @@ export class LeagueService {
     this.league.setAnchorsOnly((userId) => people.isUnderReview(userId) && !people.isStopped(userId));
     this.league.setStopped((userId) => people.isStopped(userId));
     this.league.setActiveDaysOf((userId) => (people.isSelfJoinGroup(userId) ? SELF_JOIN.activeDays : undefined));
+    // 候補の数 (グループ・個人の設定)。減らすと、多いぶんの候補は、試合をお休みする
+    this.league.setCandidateLimit((userId) => people.candidateLimitOf(userId));
+  }
+
+  /** この人が持てる、代表の候補の数 */
+  candidateLimitOf(userId: string): number {
+    return this.people.candidateLimitOf(userId);
   }
 
   /** 許可待ちか (組み込みの AI とだけ対戦し、順位表にのらない) */
@@ -243,14 +271,15 @@ export class LeagueService {
   }
 
   entriesOf(userId: string): PublicEntry[] {
+    const benched = this.league.benchedCandidates();
     return this.league
       .allEntries()
       .filter((e) => e.userId === userId)
-      .map((e) => this.publicEntry(e))
+      .map((e) => this.publicEntry(e, benched))
       .sort((x, y) => y.createdAt - x.createdAt);
   }
 
-  private publicEntry(e: Readonly<Entry>): PublicEntry {
+  private publicEntry(e: Readonly<Entry>, benched: ReadonlySet<string> = this.league.benchedCandidates()): PublicEntry {
     const sub = this.store.submission(e.id);
     return {
       id: e.id,
@@ -267,6 +296,8 @@ export class LeagueService {
       // 参加者に見せる文にする (管理アプリは、リーグに残した理由を見る)
       ...(e.suspendedReason ? { suspendedReason: participantReason(e.suspendedReason, this.profiles.excludedMessageOf(e.userId)) } : {}),
       ...(sub?.proxy ? { proxy: true as const } : {}),
+      ...(e.candidate ? { candidate: true as const } : {}),
+      ...(benched.has(e.id) ? { benched: true as const } : {}),
     };
   }
 
@@ -279,9 +310,11 @@ export class LeagueService {
   /**
    * 提出する。nickname: 招待コードの発行のときに決まったニックネーム。これが表示名になる。
    * 参加者は名前を付けないので、input に name が入っていても使わない。
-   * proxy: 管理者が、本人の許可を得て、代わりに提出する (検査・頻度の制限は、本人の提出と同じ。本人のマイページに印が出る)
+   * proxy: 管理者が、本人の許可を得て、代わりに提出する (検査・頻度の制限は、本人の提出と同じ。本人のマイページに印が出る)。
+   * candidate: 代表の候補として出す。代表は入れ替えず、組み込みの AI とだけ戦う。持てる数 (candidateLimitOf) まで。先に代表が要る
    */
-  submit(userId: string, input: { language?: unknown; source?: unknown }, nickname: string, proxy = false): PublicEntry {
+  submit(userId: string, input: { language?: unknown; source?: unknown }, nickname: string, options: SubmitOptions = {}): PublicEntry {
+    const { proxy = false, candidate = false } = options;
     const now = this.now();
     if (typeof input.language !== 'string' || !this.config.languages.includes(input.language as BotLanguage)) {
       throw new UserError(`この言語は、いまは受け付けていません (受け付けている言語: ${this.config.languages.join(', ')})`);
@@ -291,24 +324,108 @@ export class LeagueService {
     if (typeof input.source !== 'string') throw new UserError('プログラムがありません');
     const problem = checkBotSource({ language, source: input.source });
     if (problem) throw new UserError(problem);
+    if (candidate) this.checkCandidateRoom(userId);
     const recent = this.recentSubmits(userId, now);
 
     const entryId = this.nextEntryId(userId);
     // 先にプログラムを保存する (League に登録してから保存に失敗すると、プログラムのない参加者が残るため)
     this.store.saveSubmission({ entryId, userId, name: nickname, language, source: input.source, createdAt: now, ...(proxy ? { proxy: true as const } : {}) });
-    const entry = this.league.submit({ id: entryId, userId, name: nickname, now });
+    const entry = this.league.submit({ id: entryId, userId, name: nickname, now, ...(candidate ? { candidate: true } : {}) });
     this.save();
-    // 入れ替わったあとの古いプログラムは、戻す操作がないので、ソースを消す (成績・一覧・試合の記録は残る)。
+    // 入れ替わったあとの古い代表のプログラムは、戻す操作がないので、ソースを消す (成績・一覧・試合の記録は残る)。候補のときは、何も入れ替わらない。
     // 登録を保存してから消す (途中で止まっても、プログラムのない参加者が残らない)。
     // 渡しかけの試合は、ソースを試合に含めて渡しているので、影響しない
-    for (const e of this.league.allEntries()) {
-      if (e.userId === userId && !e.fixed && e.id !== entryId) this.store.deleteSubmission(e.id);
-    }
+    if (!candidate) this.deleteOldRepresentatives(userId, entryId);
     recent.push(now);
     this.submits.set(userId, recent);
     // ソースを確かめて、印を付ける (強い警告なら、試合を止める)。エントリーそのものは受け付ける
     this.flag(userId, entryId, undefined, scanSource(language, input.source));
     return this.publicEntry(entry);
+  }
+
+  /** 候補を足せるか (持てる数・先に代表がいるか)。足せなければ UserError */
+  private checkCandidateRoom(userId: string): void {
+    const limit = this.people.candidateLimitOf(userId);
+    if (limit <= 0) throw new UserError('候補は、エントリーできません', 403);
+    const rep = this.league.latestRepresentative(userId);
+    if (!rep || rep.status === 'retired') throw new UserError('先に、代表のプログラムをエントリーしてください');
+    if (this.league.activeCandidatesOf(userId).length >= limit) throw new UserError(`候補は ${limit} つまでです。どれかの候補をやめてから、エントリーしてください`, 409);
+  }
+
+  /** いまの代表 (keepId) より前の代表の、プログラムのソースを消す (候補のソースは残す) */
+  private deleteOldRepresentatives(userId: string, keepId: string): void {
+    for (const e of this.league.allEntries()) {
+      if (e.userId === userId && !e.fixed && !e.candidate && e.id !== keepId) this.store.deleteSubmission(e.id);
+    }
+  }
+
+  /** この人の、やめていない候補。なければ UserError (404) */
+  private ownCandidate(userId: string, candidateId: unknown): Readonly<Entry> {
+    const e = typeof candidateId === 'string' ? this.league.entry(candidateId) : undefined;
+    if (!e || e.userId !== userId || !e.candidate || e.status === 'retired') throw new UserError('その候補は見つかりません', 404);
+    return e;
+  }
+
+  /**
+   * 候補を代表にする: 候補のプログラムを、代表の新しい版として登録し直す。レーティングは、ふつうの入れ替えと同じく、いまの代表から引き継ぐ。
+   * 候補は退役して、ソースを消す。前の代表のソースも、ふつうの入れ替えと同じく消す。
+   * ソースの確かめは、候補をエントリーしたときに済んでいるので、しない (同じ印が二重に付かないように)。エントリーの回数にも数えない
+   */
+  promoteCandidate(userId: string, candidateId: unknown, nickname: string): PublicEntry {
+    const cand = this.ownCandidate(userId, candidateId);
+    if (this.profiles.isExcluded(userId)) throw new UserError('運営の人が、対戦とランキングから外しています。くわしくは、運営の人に聞いてください', 403);
+    const sub = this.store.submission(cand.id);
+    if (!sub) throw new UserError('候補のプログラムが見つかりません', 404);
+    const now = this.now();
+    const entryId = this.nextEntryId(userId);
+    this.store.saveSubmission({ entryId, userId, name: nickname, language: sub.language, source: sub.source, createdAt: now, ...(sub.proxy ? { proxy: true as const } : {}) });
+    const entry = this.league.promoteCandidate(cand.id, { id: entryId, name: nickname, now });
+    this.save();
+    this.deleteOldRepresentatives(userId, entryId);
+    this.store.deleteSubmission(cand.id);
+    return this.publicEntry(entry);
+  }
+
+  /** 候補をやめる: 退役させて、ソースを消す (成績と試合の記録は残る) */
+  withdrawCandidate(userId: string, candidateId: unknown): void {
+    const cand = this.ownCandidate(userId, candidateId);
+    this.league.retire(cand.id);
+    this.save();
+    this.store.deleteSubmission(cand.id);
+  }
+
+  /**
+   * 自分の代表と候補 (やめていないもの) の、組み込みの AI ごとの成績。残っている試合の記録 (retentionDays) から数える。
+   * 候補は AI とだけ戦うので、レーティングだけでは代表と比べにくい。同じ相手での勝ち負けを並べて見せるため
+   */
+  anchorRecordsOf(userId: string): Record<string, AnchorRecord[]> {
+    const mine = new Set(
+      this.league
+        .allEntries()
+        .filter((e) => e.userId === userId && e.status !== 'retired')
+        .map((e) => e.id),
+    );
+    const out = new Map<string, Map<string, AnchorRecord>>();
+    for (const p of this.league.allPairs()) {
+      for (const [self, other] of [
+        [p.a, p.b],
+        [p.b, p.a],
+      ] as const) {
+        if (!mine.has(self)) continue;
+        const opponent = this.league.entry(other);
+        if (!opponent?.fixed) continue;
+        const records = out.get(self) ?? new Map<string, AnchorRecord>();
+        const r = records.get(other) ?? { id: other, name: opponent.name, wins: 0, draws: 0, losses: 0 };
+        for (const g of p.games) {
+          if (g.winner === 'draw') r.draws += 1;
+          else if ((g.winner === 'cool' ? g.cool : g.hot) === self) r.wins += 1;
+          else r.losses += 1;
+        }
+        records.set(other, r);
+        out.set(self, records);
+      }
+    }
+    return Object.fromEntries([...out].map(([id, records]) => [id, [...records.values()].sort((x, y) => x.name.localeCompare(y.name, 'ja'))]));
   }
 
   /** 次の提出の Entry の ID (`userId.版`)。版の番号は、いちばん大きい番号 + 1 (古い版を消しても、番号がぶつからない) */
@@ -535,6 +652,7 @@ export class LeagueService {
     return this.league
       .allPairs()
       .filter((p) => !ids || ids.has(p.a) || ids.has(p.b))
+      .filter((p) => this.canSeePair(p, viewer))
       .slice(-limit)
       .reverse()
       .map((p) => ({
@@ -547,10 +665,20 @@ export class LeagueService {
       }));
   }
 
+  /** この試合を見てよいか。候補の試合は、その候補の本人と管理者だけ (順位表にのらない、試しの試合なので) */
+  private canSeePair(p: { a: string; b: string }, viewer: Viewer): boolean {
+    if (viewer.kind === 'admin') return true;
+    for (const id of [p.a, p.b]) {
+      const e = this.league.entry(id);
+      if (e?.candidate && !(viewer.kind === 'participant' && viewer.userId === e.userId)) return false;
+    }
+    return true;
+  }
+
   /** ペアの記録 (棋譜)。ログは、見ている人の参加者のぶんだけ入れる */
   pairDetail(id: string, viewerUserId: string) {
     const p = this.store.pair(id);
-    if (!p) return null;
+    if (!p || !this.canSeePair(p, { kind: 'participant', userId: viewerUserId })) return null;
     const own = Object.fromEntries(Object.entries(p.logs).filter(([entryId]) => this.league.entry(entryId)?.userId === viewerUserId));
     // 名前は、見る人に合わせる (ニックネームか呼び名か。仮ID のままの人は、呼び名)
     const viewer = this.names.viewerOf(viewerUserId);

@@ -27,7 +27,11 @@ export class ReviewAdmin {
   list(): ReviewView[] {
     return this.ledger.reviewEntries().map((e) => {
       const userId = userIdOf(e.serial);
-      const current = this.service.entriesOf(userId).find((x) => x.status !== 'retired') ?? this.service.entriesOf(userId)[0];
+      const all = this.service.entriesOf(userId);
+      // いまのプログラムは、代表 (候補は、別に添える)
+      const reps = all.filter((x) => !x.candidate);
+      const current = reps.find((x) => x.status !== 'retired') ?? reps[0];
+      const candidates = all.filter((x) => x.candidate && x.status !== 'retired');
       return {
         serial: e.serial,
         userId,
@@ -39,6 +43,7 @@ export class ReviewAdmin {
         selfJoined: e.selfJoined === true,
         entry: current ? { id: current.id, language: current.language, createdAt: current.createdAt, rating: current.rating, games: current.games, wins: current.wins, draws: current.draws, losses: current.losses } : null,
         flags: this.service.flags.of(userId).slice(0, FLAGS_IN_LIST),
+        candidates: candidates.map((c) => ({ id: c.id, language: c.language, createdAt: c.createdAt, games: c.games, wins: c.wins, draws: c.draws, losses: c.losses })),
       };
     });
   }
@@ -49,10 +54,13 @@ export class ReviewAdmin {
     return serial;
   }
 
-  /** いまのプログラムの中身 (対戦を許可する前に、運営の人が読む)。まだエントリーしていなければ null */
-  source(raw: unknown): { entryId: string; language: string; source: string } | null {
+  /**
+   * いまのプログラムの中身 (対戦を許可する前に、運営の人が読む)。まだエントリーしていなければ null。
+   * entryId を渡すと、その人のそのプログラム (候補を読むとき)。渡さなければ、いちばん新しい代表
+   */
+  source(raw: unknown, entryId?: unknown): { entryId: string; language: string; source: string } | null {
     const userId = userIdOf(this.serialOf(raw));
-    const current = this.service.entriesOf(userId)[0];
+    const current = typeof entryId === 'string' && entryId !== '' ? { id: entryId } : this.service.entriesOf(userId).find((x) => !x.candidate);
     const s = current ? this.service.sourceOf(userId, current.id) : null;
     return s ? { entryId: s.entryId, language: s.language, source: s.source } : null;
   }
@@ -75,7 +83,7 @@ export class ReviewAdmin {
       if (e.review!.cause !== 'join' || now - e.review!.since < SELF_JOIN.autoOkAfterHours * HOUR_MS) continue;
       const userId = userIdOf(e.serial);
       if (this.service.profiles.isExcluded(userId)) continue;
-      const current = this.service.entriesOf(userId).find((x) => x.status === 'active');
+      const current = this.service.entriesOf(userId).find((x) => x.status === 'active' && !x.candidate);
       if (!current || current.games < SELF_JOIN.autoOkGames) continue;
       if (this.ledger.setReview(e.serial, null, now)) {
         approved += 1;

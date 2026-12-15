@@ -4,6 +4,8 @@
 // 検査 (文字・連絡先らしいもの・NG ワード・重複) を通ったものだけが、台帳に入って表示名になる。参加者は変えられない。
 
 import {
+  CANDIDATES_MAX,
+  isCandidateCount,
   PUBLIC_APPLY_GROUP,
   PUBLIC_APPLY_GROUP_NAME,
   WARNING_TEXT,
@@ -14,6 +16,7 @@ import {
   normalizeForMatch,
   userIdOf,
   type CodeView,
+  type GroupChanges,
   type GroupView,
   type GroupVisibility,
   type IssueResult,
@@ -218,6 +221,13 @@ export class CodeAdmin {
     return v;
   }
 
+  /** 候補の数の指定を確かめる。null は「決めない」(グループに従う / 既定)。許さない形は、UserError */
+  private vetCandidates(v: unknown): number | null {
+    if (v === null) return null;
+    if (!isCandidateCount(v)) throw new UserError(`候補の数は、0〜${CANDIDATES_MAX} の整数か、決めない (null) にしてください`);
+    return v;
+  }
+
   private groupIdOf(id: unknown): number {
     if (typeof id !== 'number' || !Number.isInteger(id)) throw new UserError('グループを指定してください');
     return id;
@@ -234,15 +244,17 @@ export class CodeAdmin {
   }
 
   /**
-   * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲 (visibility。まるごと置き換える。{} で決まりなし) を変える。
-   * 一般参加のグループは変えられない (409)。ほかのグループと同じ名前は断る (409)
+   * グループの名前・有効日数・ログインを残す長さ・順位を見せるか・順位表と名前を見せる範囲 (visibility。まるごと置き換える。{} で決まりなし)・候補の数 を変える。
+   * 一般参加のグループは、候補の数だけ変えられる (ほかは 409)。ほかのグループと同じ名前は断る (409)。
+   * 候補の数を減らすと、多いぶんの候補は、すぐに試合をお休みする (消さない)
    */
-  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown; allowNickname?: unknown }): GroupView[] {
+  updateGroup(id: unknown, changes: { name?: unknown; validityDays?: unknown; loginKeep?: unknown; showRanking?: unknown; visibility?: unknown; allowNickname?: unknown; candidates?: unknown }): GroupView[] {
     const gid = this.groupIdOf(id);
     if (Object.values(changes).every((v) => v === undefined)) {
-      throw new UserError('変えるもの (名前・有効日数・ログインを残す長さ・グループの中の順位を見せるか・順位表と名前を見せる範囲・ニックネームを使うか) を指定してください');
+      throw new UserError('変えるもの (名前・有効日数・ログインを残す長さ・グループの中の順位を見せるか・順位表と名前を見せる範囲・ニックネームを使うか・候補の数) を指定してください');
     }
-    const patch: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean } = {};
+    const patch: GroupChanges = {};
+    if (changes.candidates !== undefined) patch.candidates = this.vetCandidates(changes.candidates);
     if (changes.allowNickname !== undefined) {
       if (typeof changes.allowNickname !== 'boolean') throw new UserError('ニックネームを使うかは、true か false にしてください');
       patch.allowNickname = changes.allowNickname;
@@ -261,7 +273,7 @@ export class CodeAdmin {
     if (changes.validityDays !== undefined) patch.validityDays = this.vetValidityDays(changes.validityDays);
     const r = this.ledger.updateGroup(gid, patch);
     if (r === 'not-found') throw new UserError('そのグループはありません', 404);
-    if (r === 'fixed') throw new UserError('一般参加のグループは、変えられません', 409);
+    if (r === 'fixed') throw new UserError('一般参加のグループで変えられるのは、候補の数だけです', 409);
     if (r === 'taken') throw new UserError('その名前のグループは、もうあります。別の名前にしてください', 409);
     console.log(`[league] 管理 API で、グループ ${gid} を変えました`);
     return this.groups();
@@ -299,6 +311,19 @@ export class CodeAdmin {
     if (list.some((s) => !this.ledger.isIssued(s))) throw new UserError('発行したコードではない番号が入っています', 404);
     const changed = this.ledger.setLoginKeep(list, keep);
     console.log(`[league] 管理 API で、${changed} 人のログインを残す長さを変えました (選んだ ${list.length} 人)`);
+    return changed;
+  }
+
+  /**
+   * 選んだ人だけの、代表の候補の数を決める (null: 決めない = グループに従う)。すぐに効く
+   * (減らすと、多いぶんの候補は試合をお休みする。消さない)。変えた数を返す
+   */
+  setCandidates(serials: unknown, candidates: unknown): number {
+    const list = this.serialList(serials);
+    const n = this.vetCandidates(candidates === undefined ? Number.NaN : candidates);
+    if (list.some((s) => !this.ledger.isIssued(s))) throw new UserError('発行したコードではない番号が入っています', 404);
+    const changed = this.ledger.setCandidates(list, n);
+    console.log(`[league] 管理 API で、${changed} 人の候補の数を変えました (選んだ ${list.length} 人)`);
     return changed;
   }
 
