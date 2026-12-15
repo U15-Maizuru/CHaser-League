@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { userIdOfSerial } from '@league/invite/client';
+import { entryLanguageText as languageText, userIdOfSerial } from '@league/invite/client';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner, Card } from '../components/Card';
 import { bridge, unwrap } from '../bridge';
 import { useAction, useRemote } from '../hooks';
 import { ACCEPT, ConvertError, fileToProgram } from '../convert';
 import { buildCandidates, candidateGroups, filterCandidates, guessLanguage, parseSerial, previewOf, sourceStats, type Candidate } from './proxyLogic';
-
-const LANGUAGE_TEXT: Record<string, string> = { python: 'Python', javascript: 'Blockly (JavaScript)' };
-const languageText = (l: string): string => LANGUAGE_TEXT[l] ?? l;
 
 /** 手順の見出し (番号つき。済んだら緑のチェック) */
 function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: ReactNode }) {
