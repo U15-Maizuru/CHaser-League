@@ -312,7 +312,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     submitForParticipant: (userId, language, source) =>
       wrap(async () => {
         if (typeof source !== 'string' || source.trim() === '') throw new Error('プログラムが空です');
-        if (typeof userId !== 'string' || userId === '') throw new Error('だれの提出かを選んでください');
+        if (typeof userId !== 'string' || userId === '') throw new Error('だれのエントリーかを選んでください');
         return await client().submitForParticipant(userId, { language: str(language, '言語'), source });
       }),
 

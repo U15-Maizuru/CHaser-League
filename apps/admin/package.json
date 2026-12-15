@@ -3,7 +3,7 @@
   "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "リーグの管理アプリ (Electron)。本サーバーの管理 API につないで、招待コードの発行・申請の承認・参加者の対応をし、確認待ちを通知する",
+  "description": "リーグの管理アプリ (Electron)。本サーバーの管理 API につないで、参加コードの発行・申請の承認・参加者の対応をし、確認待ちを通知する",
   "author": "CHaser League",
   "main": "dist/main.cjs",
   "scripts": {

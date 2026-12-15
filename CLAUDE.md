@@ -18,7 +18,7 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `packages/driver` — 提出された Bot を書き換えずに動かし、審判とつないで 1 試合を進める
 - `packages/league` — 対戦スケジュール (負荷の制御) と Glicko のランキング。保存先にも実行環境にも依存しない
 - `packages/anchors` — 同梱の組み込みの AI (基準 Bot)。Python のソース (`bots/`)・最初のレーティングの一覧・校正の道具。ほかの AI は、管理アプリから登録する
-- `packages/invite` — 招待コード (秘密鍵と通し番号から作る 10 文字) と、発行の台帳・CLI
+- `packages/invite` — 参加コード (秘密鍵と通し番号から作る 10 文字) と、発行の台帳・CLI
 - `packages/runner-protocol` — Web サービスと試合の実行プログラムのあいだの約束 (試合の受け渡しと結果の形)
 - `packages/ops` — 運営の決まり (バックアップ・自動復元・停止や期限の知らせ)。管理アプリと、常設の PC の保守プログラムから使う。Electron に依存しない
 - `apps/service` — Web サービス。Blockly CHaser を同じ http サーバーに取り付け、リーグの API (`/api/league`)・実行プログラムへの試合の受け渡し (`/api/runner`)・管理 API (`/api/admin`) を足す

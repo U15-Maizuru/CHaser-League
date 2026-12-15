@@ -9,6 +9,16 @@
 export type ReviewCause = 'join' | 'warning' | 'manual';
 export const REVIEW_CAUSES: readonly ReviewCause[] = ['join', 'warning', 'manual'];
 
+/** 運営の人が見る許可待ちか (一般参加で入って、自動の許可を待っている人は、見なくてよい) */
+export function needsAdminLook(cause: ReviewCause): boolean {
+  return cause !== 'join';
+}
+
+/** 許可待ちを、運営の人が見る人 (attention) と、自動の許可を待つ人 (waiting) に分ける。並びはそのまま */
+export function splitReviews<T extends { cause: ReviewCause }>(list: readonly T[]): { attention: T[]; waiting: T[] } {
+  return { attention: list.filter((r) => needsAdminLook(r.cause)), waiting: list.filter((r) => !needsAdminLook(r.cause)) };
+}
+
 /**
  * 一般参加の人の決まり (サーバーが使い、管理アプリの説明にも出す。数を変えるときは、ここだけ直す)。
  *   aiGamesPerDay    許可待ちのあいだ、組み込みの AI と 1 日に対戦する数の上限 (まだ信用していないプログラムを動かす回数を少なくする)

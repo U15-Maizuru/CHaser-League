@@ -53,7 +53,7 @@ describe('Web サービス', () => {
     expect((await c.req('GET', '/api/league/ranking')).status).toBe(401);
   });
 
-  it('招待コードが違うとログインできない。正しいとセッションのクッキーが渡る', async () => {
+  it('参加コードが違うとログインできない。正しいとセッションのクッキーが渡る', async () => {
     const c = client();
     const bad = await c.req('POST', '/api/league/login', { code: 'AAAAA-BBBBB' });
     expect(bad.status).toBe(401);
@@ -233,7 +233,7 @@ describe('リーグの画面の配信', () => {
   });
 });
 
-describe('招待コードの失効とログインの回数制限', () => {
+describe('参加コードの失効とログインの回数制限', () => {
   let s: RunningService | null = null;
   afterEach(async () => {
     await s?.close();

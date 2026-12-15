@@ -25,7 +25,7 @@ export function SelectionBar({
 }: {
   /** 選んだ人の数 */
   count: number;
-  /** 招待カードに出せる人 (いま使えるコード) の数 */
+  /** 参加カードに出せる人 (いま使えるコード) の数 */
   printable: number;
   /** 期限を延ばせる・ログインを変えられる人 (失効していないコード) の数 */
   extendable: number;
@@ -67,7 +67,7 @@ export function SelectionBar({
         </button>
         <span className="toolbar__end" />
         <button type="button" className="btn" disabled={printable === 0} onClick={onPrint} title="いま使えるコード (有効) だけが、カードになります">
-          招待カードを印刷 ({printable} 人)
+          参加カードを印刷 ({printable} 人)
         </button>
         <ActionMenu label="期限" placement="up" align="end" disabled={extendable === 0}>
           {(close) => (

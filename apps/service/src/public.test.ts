@@ -133,7 +133,7 @@ describe('期限つきの切り替えと、公開ランキングでの名前', (
 
   it('入口のにぎわい (参加者の数と今日の試合の数) は、ログインなしで見られる。参加者が少ないうちは見せない', async () => {
     await start();
-    // テストの招待コードは 4 人ぶんなので、見せはじめる人数は、直接呼んで確かめる
+    // テストの参加コードは 4 人ぶんなので、見せはじめる人数は、直接呼んで確かめる
     for (const serial of SERIALS) await submitAs(serial);
     expect(SERIALS.length).toBeLessThan(ACTIVITY_MIN_PLAYERS);
     expect((await anon().req('GET', '/api/league/info')).json.activity).toBeNull();

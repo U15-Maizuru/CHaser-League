@@ -57,7 +57,7 @@ export interface LeagueEntry {
 
 export interface LeagueMe {
   userId: string;
-  /** 招待コードの発行のときに、管理者が決めたニックネーム。ランキングに出る名前 */
+  /** 参加コードの発行のときに、管理者が決めたニックネーム。ランキングに出る名前 */
   nickname: string;
   /** リーグが受け付けている言語 */
   languages: string[];
@@ -101,7 +101,7 @@ export const league = {
     }
   },
 
-  /** 招待コードでログインする。失敗は LeagueError (メッセージは、そのまま見せてよい文) */
+  /** 参加コードでログインする。失敗は LeagueError (メッセージは、そのまま見せてよい文) */
   async login(code: string): Promise<void> {
     await call('POST', '/login', { code });
   },

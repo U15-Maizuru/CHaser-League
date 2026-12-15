@@ -1,7 +1,7 @@
 import { userIdOfSerial } from '@league/invite/client';
 import { describe, expect, it } from 'vitest';
 import type { IssuedView, ParticipantView } from '../../shared/ipc';
-import { buildCandidates, filterCandidates, guessLanguage, parseSerial, previewOf, sourceStats } from './proxyLogic';
+import { buildCandidates, candidateGroups, filterCandidates, guessLanguage, parseSerial, previewOf, sourceStats } from './proxyLogic';
 
 const issued = (serial: number, nickname: string, status: IssuedView['status'] = 'active'): IssuedView => ({ serial, nickname, group: 1, groupName: '講習会', issuedAt: 0, expiresAt: null, status, hasProgram: false });
 const person = (serial: number, nickname: string, over: Partial<ParticipantView> = {}): ParticipantView => ({
@@ -21,12 +21,12 @@ const person = (serial: number, nickname: string, over: Partial<ParticipantView>
 });
 
 describe('候補', () => {
-  it('発行済みのコード (まだ提出していない人) と、提出のある参加者を、1 人 1 行にまとめる', () => {
+  it('発行済みのコード (まだエントリーしていない人) と、エントリーのある参加者を、1 人 1 行にまとめる', () => {
     const list = buildCandidates([issued(1, 'たろう'), issued(2, 'はなこ')], [person(1, 'たろう'), person(99, 'CLI の人')]);
     expect(list.map((c) => [c.nickname, c.serial, c.participant !== null])).toEqual([
-      ['CLI の人', null, true], // 発行済み一覧にない人も、提出があれば出る
+      ['CLI の人', null, true], // 発行済み一覧にない人も、エントリーがあれば出る
       ['たろう', 1, true],
-      ['はなこ', 2, false], // まだ提出していない人
+      ['はなこ', 2, false], // まだエントリーしていない人
     ]);
   });
 
@@ -37,7 +37,7 @@ describe('候補', () => {
     expect(list.find((c) => c.serial === 3)!.blocked).toContain('外しています');
     expect(list.find((c) => c.serial === 4)).toMatchObject({ blocked: null, note: expect.stringContaining('期限は切れています') });
     const blocked = list.map((c) => c.blocked !== null);
-    expect(blocked).toEqual([...blocked].sort((a, b) => Number(a) - Number(b))); // 提出できる人が先
+    expect(blocked).toEqual([...blocked].sort((a, b) => Number(a) - Number(b))); // エントリーできる人が先
   });
 
   it('絞り込み: 名前の一部・通し番号 (12・#12・No.12)', () => {
@@ -54,6 +54,19 @@ describe('候補', () => {
     ).toEqual([12, 120]);
     expect(filterCandidates(list, ' No.3 ').map((c) => c.serial)).toEqual([3]);
     expect(filterCandidates(list, '')).toHaveLength(3);
+  });
+
+  it('グループで絞る: 発行済みのコードのグループ。名前の検索は、グループ名にも当たる。一覧にない人 (エントリーだけの人) は「すべて」にだけ出る', () => {
+    const inGroup = (serial: number, nickname: string, group: number, groupName: string): IssuedView => ({ ...issued(serial, nickname), group, groupName });
+    const list = buildCandidates([inGroup(1, 'たろう', 1, '冬の講習会'), inGroup(2, 'はなこ', 2, '一般参加'), inGroup(3, 'じろう', 1, '冬の講習会')], [person(99, 'CLI の人')]);
+    expect(candidateGroups(list)).toEqual([
+      { id: 2, name: '一般参加', count: 1 },
+      { id: 1, name: '冬の講習会', count: 2 },
+    ]);
+    expect(filterCandidates(list, '', 1).map((c) => c.nickname).sort()).toEqual(['じろう', 'たろう']);
+    expect(filterCandidates(list, 'ろう', 2)).toEqual([]);
+    expect(filterCandidates(list, '冬').map((c) => c.serial).sort()).toEqual([1, 3]);
+    expect(filterCandidates(list, '')).toHaveLength(4);
   });
 
   it('parseSerial', () => {

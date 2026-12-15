@@ -55,7 +55,7 @@ export class DeviceRegistry {
     inviteSecret: string,
     private readonly now: () => number,
   ) {
-    // 鍵は招待コードの秘密鍵から、用途を分けて作る (同じ鍵をそのまま、ほかの用途に使わない)
+    // 鍵は参加コードの秘密鍵から、用途を分けて作る (同じ鍵をそのまま、ほかの用途に使わない)
     this.key = createHmac('sha256', Buffer.from(inviteSecret, 'base64')).update('league-mobile-v1').digest();
   }
 

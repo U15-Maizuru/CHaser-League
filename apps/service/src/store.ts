@@ -3,7 +3,7 @@
 //   league.json            League の状態 (参加者・レーティング・対戦の集計)
 //   submissions/<id>.json  提出されたプログラム
 //   pairs/<id>.json        1ペア (2試合) の記録とログ。League の保存期間を過ぎたら消す
-//   invite-ledger.json     招待コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
+//   invite-ledger.json     参加コードの台帳 (コードは持たない。鍵と台帳から作り直せる)
 //   applications/<id>.json 前の公開申請の記録 (もう使わない。前のバックアップと形をそろえるため、フォルダだけ残す)
 //   profiles.json          参加者ごとの設定 (呼び名・順位表と名前を見せる範囲・管理者の非表示と除外)
 //   flags.json             プログラムに付いた印 (エラー・警告。管理アプリで見る)
@@ -386,7 +386,7 @@ export class FileStore {
     }
   }
 
-  /** 招待コードの台帳 (なければ、通し番号がランダムな位置から始まる空の台帳) */
+  /** 参加コードの台帳 (なければ、通し番号がランダムな位置から始まる空の台帳) */
   loadInviteLedger(): Ledger {
     return loadLedger(path.join(this.dir, 'invite-ledger.json'));
   }

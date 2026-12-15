@@ -13,7 +13,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      // 代理提出で、ブロックのファイル (.blch) を JavaScript にする変換 (リーグの画面と同じ。apps/web には手を入れず、読み込んで使う)
+      // 代理エントリーで、ブロックのファイル (.blch) を JavaScript にする変換 (リーグの画面と同じ。apps/web には手を入れず、読み込んで使う)
       '@blockly-chaser-web': path.join(blocklyChaserWeb, 'src'),
       // Blockly CHaser の画面の部品が使う別名 (apps/league-web/vite.config.ts と同じ)
       '@data': path.resolve(here, '../../data'),

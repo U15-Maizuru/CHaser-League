@@ -1,5 +1,5 @@
 // 管理 API (/api/admin/*)。合言葉 (Authorization: Bearer ...) が要る。管理アプリと、管理者の PC の CLI (`invite remote`) から使う。
-// ここには、合言葉の確かめと、大きな本文を受けるもの (バックアップと復元・代理提出・組み込みの AI の登録) を置く。ほかは:
+// ここには、合言葉の確かめと、大きな本文を受けるもの (バックアップと復元・代理エントリー・組み込みの AI の登録) を置く。ほかは:
 //   routes-admin-operations.ts  運営: 状況・リーグの設定・保守プログラム・順位表・お知らせと連絡先・管理に使うスマホ
 //   routes-admin-people.ts      人: 一括発行・グループ・コード・参加者・ニックネームの申請・許可待ち
 
@@ -48,7 +48,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
   const router = express.Router();
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、招待コードが入る
+    res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、参加コードが入る
     next();
   });
   // 完全バックアップ (戻せる形式)。ニックネーム・プログラムが入る。pairs=1 で棋譜も入れる
@@ -75,7 +75,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     }),
   );
 
-  // 代理提出: 本人の許可を得て預かったプログラムを、その人の提出として登録する。
+  // 代理エントリー: 本人の許可を得て預かったプログラムを、その人の提出として登録する。
   // プログラムは最大 100KB なので、ほかより大きな本文を受ける (リーグの画面からの提出と同じ上限)
   router.post(
     '/participants/:userId/submission',
@@ -88,7 +88,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
   );
 
   // 組み込みの AI の登録・差し替え・削除。返事は、リーグの設定 (AI の一覧を含む。ソースは含まない)。
-  // プログラムが入るので、代理提出と同じ大きさの本文を受ける
+  // プログラムが入るので、代理エントリーと同じ大きさの本文を受ける
   router.post(
     '/anchors',
     express.json({ limit: '256kb' }),
