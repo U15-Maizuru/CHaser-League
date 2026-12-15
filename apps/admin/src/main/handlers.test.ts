@@ -411,6 +411,16 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(3);
   });
 
+  it('組み込みの AI の定義ファイル: サーバーから取って、<ID>.anchor.json に、読み直せる JSON で保存する', async () => {
+    const definition = { key: 'sample', name: 'サンプル', style: '見本', summary: '説明', rating: 1600, language: 'python', source: 'print(1)\n' };
+    const t = setup({ respond: () => ({ json: { ok: true, definition } }) });
+    expect(await t.handlers.saveAnchorDefinition('sample')).toEqual({ ok: true, value: { path: 'C:\\out\\sample.anchor.json' } });
+    expect(t.calls[0]).toMatchObject({ method: 'GET', url: 'https://league.example/api/admin/anchors/sample/definition' });
+    expect(JSON.parse(t.saved[0]!.content)).toEqual(definition);
+    expect(await t.handlers.saveAnchorDefinition(5 as never)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(1);
+  });
+
   it('組み込みの AI: 使う・使わないの真偽の値だけを送る', async () => {
     const t = setup({ respond: () => ({ json: { ok: true } }) });
     await t.handlers.setAnchorsEnabled(false);

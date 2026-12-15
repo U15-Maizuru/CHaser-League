@@ -45,7 +45,7 @@ export function registerOperationRoutes(router: Router, deps: AdminRouteDeps): v
       if (joinHours !== undefined) TimedSwitch.checkHours(joinHours, '参加を受け付ける');
       if (days !== undefined) service.setActiveWithinDays(days);
       if (paused !== undefined) service.operations.setPaused(paused);
-      if (anchorsEnabled !== undefined) service.setAnchorsEnabled(anchorsEnabled);
+      if (anchorsEnabled !== undefined) service.anchors.setEnabled(anchorsEnabled);
       if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
       if (joinHours !== undefined) join.setOpenHours(joinHours);
       if (resumeJoin === true) join.resumeAfterWarning();

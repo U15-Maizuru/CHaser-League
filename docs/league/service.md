@@ -54,6 +54,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 |---|---|
 | `core.ts` | `LeagueService`: リーグの状態 (League) と保存先を持つ窓口。提出の受け付け・順位表・対戦の記録と状況 |
 | `names.ts` | `Names`: 見る人に見せる名前 (ニックネームか、呼び名か)・いま効いている見せる範囲・マイページの設定 |
+| `anchors.ts` / `anchor-registry.ts` | `Anchors`: 組み込みの AI の使う・使わない・登録・差し替え・削除・定義ファイル・段階 (Lv.)。`AnchorRegistry`: 同梱の AI と、登録した AI の定義とソース |
 | `runner-queue.ts` | 試合の実行プログラムとのやりとり: 試合を渡す・結果を再生し直して確かめて反映する・期限切れを捨てる |
 | `server-ledger.ts` | 発行したコードの台帳: ログインのときのコードの確認・発行・失効・一覧 |
 | `nicknames.ts` | `NicknameRules`: ニックネームの検査 (形式・NG ワード・重複)。一括発行と本人の申請で共通 |
@@ -159,6 +160,8 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/participants/:userId/submission` `{language, source}` | 代理エントリー (いつも代表として出す。本人の許可を得て預かったプログラムを、その人の提出として登録する)。表示名・検査・頻度の制限は本人の提出と同じ。失効したコードの人は 409。本人のマイページに「(運営の人が代わりにエントリー)」と出る (`proxy`) |
 | `POST /api/admin/participants/:userId/hidden` `{hidden}` | 公開ランキングで、ニックネームを出さない (本人の許可より優先)・出せるようにする |
 | `GET /api/admin/settings` / `POST /api/admin/settings` `{activeWithinDays?, paused?, anchorsEnabled?, publicRankingHours?, joinHours?}` | 対戦から外すまでの日数 (環境変数より優先)・試合の一時停止 (実行プログラムに新しい試合を渡さない)・組み込みの AI を使うか (環境変数より優先。設定の `anchors` に定義と成績)・ランキングの公開と一般参加の受付 (時間を決めて始める。1〜720 時間。0 ですぐにやめる。時間が来ると自動で戻る)。どれかが正しくなければ、何も変えない。`settings.json` に残る |
+| `POST /api/admin/anchors` `{key, name, style, summary, rating, language, source}` ・ `POST .../anchors/:key` (ソースは省ける) ・ `POST .../anchors/:key/delete` | 組み込みの AI の登録・差し替え・削除 ([anchors.md](anchors.md))。返事はリーグの設定 (ソースは含まない) |
+| `GET /api/admin/anchors/:key/definition` | 組み込みの AI の定義ファイル (`*.anchor.json`) の中身。登録と同じ形で、ソースも含む (同梱の AI も)。なければ 404 |
 | `GET /api/admin/ranking` `?group=ID&posting=1` | 順位表 (全員とニックネーム。行に、本人が選んだ順位表にのせる範囲 `visibility`)。大会の結果の書き出し・印刷に使う。`posting=1` は**掲示用**: 参加者が見るのと同じ (のせていない人を除いて順位を付け直し、名前も、その表を見る参加者に見せるもの)。`group` を付けると、そのグループの中の順位 (見せない設定のグループ・一般参加のグループも見られる。ないグループは 404) |
 | `POST /api/admin/notice` `{text, hours?}` | リーグの画面の上に出すお知らせ (200 文字まで。空で消す。`hours` を省くと、消すまで出す) |
 | `POST /api/admin/contact` `{operator?, email?, formUrl?}` | 「保護者・先生の方へ」に出す、運営者の名前 (60 文字まで)・メールアドレス・問い合わせフォームの URL (https だけ)。まるごと置き換え、空の項目は落とし、全部空なら消す。形が正しくなければ、何も変えない |
