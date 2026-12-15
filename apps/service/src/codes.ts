@@ -1,4 +1,4 @@
-// 管理者による、招待コードの一括発行・失効・一覧。HTTP には依存しない (routes-admin.ts が HTTP とつなぐ)。
+// 管理者による、参加コードの一括発行・失効・一覧。HTTP には依存しない (routes-admin.ts が HTTP とつなぐ)。
 //
 // ニックネームは、参加者が自由に決められる文字列を、ランキングに出さないための仕組み。管理者が一覧で渡し、
 // 検査 (文字・連絡先らしいもの・NG ワード・重複) を通ったものだけが、台帳に入って表示名になる。参加者は変えられない。
@@ -124,7 +124,7 @@ export class CodeAdmin {
     const provisionalExpiryDay = provisional && provisionalDays !== null ? expiryDayOf(now) + provisionalDays - 1 : null;
     // 新しいグループは、この発行の有効日数を、グループの既定にして、発行と同じ保存で作る
     const created = this.ledger.allocate(labels, group === undefined ? { newGroup: { name: groupName!, validityDays: days }, expiryDay, now, provisional, provisionalExpiryDay } : { group, expiryDay, now, provisional, provisionalExpiryDay });
-    console.log(`[league] 管理 API で、招待コードを ${created.length} 件発行しました (グループ「${groupName ?? PUBLIC_APPLY_GROUP_NAME}」)`);
+    console.log(`[league] 管理 API で、参加コードを ${created.length} 件発行しました (グループ「${groupName ?? PUBLIC_APPLY_GROUP_NAME}」)`);
     return {
       entries: created.map((e) => ({ serial: e.serial, nickname: e.label, code: this.ledger.code(e), expiresAt: this.ledger.effectiveExpiresAt(e), ...(e.provisional ? { provisional: true } : {}) })),
       warnings,

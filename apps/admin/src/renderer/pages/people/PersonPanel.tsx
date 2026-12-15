@@ -1,6 +1,6 @@
 // 参加者の一覧で、行を開いた中 (1 人の対応)。目的ごとに 3 つに分け、それぞれ「いまの状態 → できること」の順に並べる。
 //   名前: ニックネームの付け直しと、公開ランキングでの名前
-//   招待コード: 状態・期限と、コードの再表示
+//   参加コード: 状態・期限と、コードの再表示
 //   プログラムと対戦: 対戦の状態と、代理の提出・許可待ち・対戦から外す
 
 import { CODE_STATUS_TEXT, NICKNAME_SCOPE_TEXT, RANKING_SCOPE_TEXT } from '@league/invite/client';
@@ -92,8 +92,8 @@ export function PersonPanel({
         )}
       </section>
 
-      <section className="person__part" aria-label="招待コード">
-        <h4>招待コード</h4>
+      <section className="person__part" aria-label="参加コード">
+        <h4>参加コード</h4>
         {c ? (
           <>
             <dl className="facts">

@@ -119,7 +119,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
       `(() => { const tr = [...document.querySelectorAll('tr.row--openable')].find((x) => x.textContent.includes(${JSON.stringify(text)})); const b = tr && tr.querySelector('.row__open'); if (!b) return false; b.click(); return true; })()`,
     ) as Promise<boolean>;
 
-  // 行を開いて、「コードを見る」(開いた中の「招待コード」に、コードが出る)
+  // 行を開いて、「コードを見る」(開いた中の「参加コード」に、コードが出る)
   await openPeople();
   if ((await openRow('')) && (await wait(300), await click('.row--detail .btn', 'コードを見る'))) {
     let found = false;
@@ -133,7 +133,7 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
     await wait(200);
   }
 
-  // 選んだ状態・失効の確認の画面・招待カード (表示中をすべて選ぶ → 失効させる → やめる → 招待カードを印刷)
+  // 選んだ状態・失効の確認の画面・参加カード (表示中をすべて選ぶ → 失効させる → やめる → 参加カードを印刷)
   await openPeople();
   if (await selectAll()) {
     await shot('91-参加者-選んだ状態');
@@ -143,9 +143,9 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
       await click('.dialog .btn', 'やめる');
       await wait(200);
     }
-    if (await click('.btn', '招待カードを印刷')) {
+    if (await click('.btn', '参加カードを印刷')) {
       await wait(900);
-      await shot('93-参加者-招待カード');
+      await shot('93-参加者-参加カード');
       await click('.btn', '一覧にもどる');
     }
   }

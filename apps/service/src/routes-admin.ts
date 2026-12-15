@@ -48,7 +48,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
   const router = express.Router();
   router.use(bearer(deps.token));
   router.use((_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、招待コードが入る
+    res.setHeader('Cache-Control', 'no-store'); // 一括発行の応答には、参加コードが入る
     next();
   });
   // 完全バックアップ (戻せる形式)。ニックネーム・プログラムが入る。pairs=1 で棋譜も入れる

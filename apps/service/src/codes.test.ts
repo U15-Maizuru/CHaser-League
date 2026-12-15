@@ -1,4 +1,4 @@
-// 管理 API による、招待コードの一括発行・失効・一覧の統合テスト
+// 管理 API による、参加コードの一括発行・失効・一覧の統合テスト
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +10,7 @@ import { startService, type RunningService } from './app.js';
 import type { ServiceConfig } from './config.js';
 import { ADMIN, Client, DAY_MS, fixture, makeConfig, now, tmpDirs } from './test-harness.js';
 
-describe('招待コードの一括発行', () => {
+describe('参加コードの一括発行', () => {
   let s: RunningService | null = null;
   afterEach(async () => {
     await s?.close();

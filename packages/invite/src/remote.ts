@@ -1,6 +1,6 @@
-// 招待コードの発行・失効・一覧と、対戦の許可 (サーバーの管理 API /api/admin を使う)。管理者の PC から実行する。
+// 参加コードの発行・失効・一覧と、対戦の許可 (サーバーの管理 API /api/admin を使う)。管理者の PC から実行する。
 //
-//   invite remote issue --labels FILE [--group 名前] ...  招待コードを一括して発行する
+//   invite remote issue --labels FILE [--group 名前] ...  参加コードを一括して発行する
 //   invite remote list                                 発行したコードの一覧
 //   invite remote revoke --serial N                    発行したコードを失効させる
 //   invite remote reviews                              許可待ちの人 (組み込みの AI とだけ対戦している人)
@@ -20,13 +20,13 @@ export interface RemoteContext extends CliContext {
   fetch?: typeof fetch;
 }
 
-export const REMOTE_USAGE = `招待コードの発行・失効・一覧と、対戦の許可 (サーバーの管理 API を使う)
+export const REMOTE_USAGE = `参加コードの発行・失効・一覧と、対戦の許可 (サーバーの管理 API を使う)
 
 使い方: pnpm --filter @league/invite invite remote <コマンド> [オプション]
 
 コマンド:
   issue --labels FILE [--group 名前] [--days N | --no-expiry] [--out FILE]
-                                招待コードを一括して発行する (講習会で配る、など)。
+                                参加コードを一括して発行する (講習会で配る、など)。
                                 FILE は 1行1人のニックネーム (本名は入れないこと)。ニックネームは、その場でサーバーに登録され、
                                 ランキングに出る名前になる (参加者は名前を付けない)。
                                 1つでも検査に通らなければ、1つも発行しない。--out に、コードの一覧を CSV で保存する (Excel 用の BOM つき)。

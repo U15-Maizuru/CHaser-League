@@ -1,4 +1,4 @@
-// 招待コードのコマンド。入出力は引数で受け取る (テストしやすいように)。
+// 参加コードのコマンド。入出力は引数で受け取る (テストしやすいように)。
 // コードの発行・失効・確認は、サーバーが台帳を持って行う (remote コマンド)。ここにあるのは、秘密鍵を作るコマンドだけ。
 
 import { randomBytes } from 'node:crypto';
@@ -11,7 +11,7 @@ export interface CliContext {
   now: number;
 }
 
-export const USAGE = `招待コード (ユーザーごとに別のコードを発行する)
+export const USAGE = `参加コード (ユーザーごとに別のコードを発行する)
 
 使い方: pnpm --filter @league/invite invite <コマンド> [オプション]
 

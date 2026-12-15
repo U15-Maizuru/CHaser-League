@@ -111,7 +111,7 @@ export class ParticipantAdmin {
    */
   submitFor(userId: string, input: { language?: unknown; source?: unknown }): PublicEntry {
     const serial = this.serialOf(userId);
-    if (this.ledger.isRevoked(serial)) throw new UserError('その人の招待コードは、失効しています', 409);
+    if (this.ledger.isRevoked(serial)) throw new UserError('その人の参加コードは、失効しています', 409);
     const entry = this.service.submit(userId, input, this.ledger.labelOf(serial)!, { proxy: true });
     console.log(`[league] 管理 API で、${userId} のプログラムを、代わりに提出しました`);
     return entry;

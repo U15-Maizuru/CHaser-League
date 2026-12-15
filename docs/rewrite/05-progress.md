@@ -10,7 +10,7 @@
 |---|---|---|
 | `packages/referee`・`driver` | 1 試合の審判と、Bot (Python / Blockly の JavaScript) の Docker での隔離実行 | [rules.md](../league/rules.md) |
 | `packages/league` | 負荷を抑えた対戦スケジュールと Glicko のランキング | [scheduling.md](../league/scheduling.md) |
-| `packages/invite` | 招待コード (1 人 1 コード) と発行の台帳・CLI | [invite.md](../league/invite.md) |
+| `packages/invite` | 参加コード (1 人 1 コード) と発行の台帳・CLI | [invite.md](../league/invite.md) |
 | `apps/service`・`runner`・`runner-protocol` | Web サービス・試合の実行プログラム・その約束 | [service.md](../league/service.md)・[runner.md](../league/runner.md) |
 | `apps/league-web` | 入口 (「作る」への案内と参加コード)・ログイン・エントリー・ランキング・対戦の再生 | [service.md](../league/service.md) |
 | `apps/admin`・`packages/ops` | 管理アプリ (コード発行・参加者・グループ・ランキング・公開と受付・一時停止) | [admin.md](../league/admin.md) |

@@ -169,7 +169,7 @@ export interface AdminBridge {
   issued(): Promise<Result<IssuedView[]>>;
   /** 発行済みのコードを、もう一度見る */
   code(serial: number): Promise<Result<CodeView>>;
-  /** 選んだコードを、まとめて見る (招待カードの印刷用)。一度に 500 件まで */
+  /** 選んだコードを、まとめて見る (参加カードの印刷用)。一度に 500 件まで */
   codes(serials: number[]): Promise<Result<CodeView[]>>;
   /**
    * 選んだコードを、まとめて失効させて、その人たちのプログラムを消す (対戦とランキングからも外れる。元に戻せない)。
