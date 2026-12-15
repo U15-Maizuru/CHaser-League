@@ -5,7 +5,7 @@ import { Banner, Card } from '../components/Card';
 import { bridge, unwrap } from '../bridge';
 import { useAction, useRemote } from '../hooks';
 import { ACCEPT, ConvertError, fileToProgram } from '../convert';
-import { buildCandidates, filterCandidates, guessLanguage, parseSerial, previewOf, sourceStats, type Candidate } from './proxyLogic';
+import { buildCandidates, candidateGroups, filterCandidates, guessLanguage, parseSerial, previewOf, sourceStats, type Candidate } from './proxyLogic';
 
 const LANGUAGE_TEXT: Record<string, string> = { python: 'Python', javascript: 'Blockly (JavaScript)' };
 const languageText = (l: string): string => LANGUAGE_TEXT[l] ?? l;
@@ -58,13 +58,16 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
 
   const languages = status.value?.languages ?? [];
   const candidates = useMemo(() => buildCandidates(issued.value ?? [], people.value ?? []), [issued.value, people.value]);
-  const shown = useMemo(() => filterCandidates(candidates, query), [candidates, query]);
+  const groups = useMemo(() => candidateGroups(candidates), [candidates]);
+  /** グループの絞り込み ('' はすべて) */
+  const [groupFilter, setGroupFilter] = useState('');
+  const shown = useMemo(() => filterCandidates(candidates, query, groupFilter === '' ? null : Number(groupFilter)), [candidates, query, groupFilter]);
 
   // 一覧にない人を、通し番号で指定したとき (CLI で発行したコードの人など)。サーバーが、その人がいるか確かめる
   const manualSerial = parseSerial(serialText);
   const manual: Candidate | null =
     manualSerial !== null && !candidates.some((c) => c.serial === manualSerial)
-      ? { userId: userIdOfSerial(manualSerial), nickname: `通し番号 ${manualSerial} の人`, serial: manualSerial, participant: null, blocked: null, note: '一覧にありません。サーバーが、その人がいるかを確かめます' }
+      ? { userId: userIdOfSerial(manualSerial), nickname: `通し番号 ${manualSerial} の人`, serial: manualSerial, group: null, participant: null, blocked: null, note: '一覧にありません。サーバーが、その人がいるかを確かめます' }
       : null;
   const target = (manualSerial !== null && manual === null ? candidates.find((c) => c.serial === manualSerial) : undefined) ?? manual ?? candidates.find((c) => c.userId === picked) ?? null;
   const usable = target !== null && target.blocked === null;
@@ -155,7 +158,18 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
 
       <Step n={1} title="だれのエントリーですか" done={usable}>
         <div className="inline">
-          <input className="input input--search" placeholder="名前、または通し番号で探す" value={query} onChange={(e) => setQuery(e.target.value)} disabled={busy} aria-label="名前、または通し番号で探す" />
+          <input className="input input--search" placeholder="名前・グループ・通し番号で探す" value={query} onChange={(e) => setQuery(e.target.value)} disabled={busy} aria-label="名前・グループ・通し番号で探す" />
+          <label>
+            グループ{' '}
+            <select className="input" value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)} disabled={busy}>
+              <option value="">すべて</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name} ({g.count})
+                </option>
+              ))}
+            </select>
+          </label>
           <span className="muted small">
             {shown.length} / {candidates.length} 人
           </span>
@@ -163,7 +177,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
         {candidates.length === 0 ? (
           <p className="muted">{issued.value === null ? '読み込んでいます…' : '参加コードを発行した人も、エントリーのある参加者も、まだいません。'}</p>
         ) : shown.length === 0 ? (
-          <p className="muted">「{query}」に当てはまる人は、いません。</p>
+          <p className="muted">{query.trim() === '' ? 'このグループには、いません。' : `「${query}」に当てはまる人は、いません。`}</p>
         ) : (
           <div className="pick" role="radiogroup" aria-label="だれのエントリーか">
             {shown.map((c) => (
@@ -181,6 +195,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
               >
                 <span className="pick__main">
                   {c.nickname}
+                  {c.group ? <span className="muted small"> {c.group.name}</span> : null}
                   {c.serial !== null ? <span className="muted small"> 通し番号 {c.serial}</span> : null}
                 </span>
                 <span className="pick__meta muted small">
