@@ -544,3 +544,169 @@ describe('お休み (しばらくログインもエントリーもない人)', (
     expect(league.isResting('short', day15)).toBe(false);
   });
 });
+
+describe('代表の候補 (改良した版を、代表に触れずに試す)', () => {
+  /** 代表 rep (u-me)、ほかの参加者 p1・p2、組み込みの AI 2 体 */
+  function withCandidate(config = {}): League {
+    const league = new League({ ...config }, () => 0.5);
+    league.submit({ id: 'rep', userId: 'u-me', name: 'me', now: NOW });
+    league.submit({ id: 'p1', userId: 'u-p1', name: 'p1', now: NOW });
+    league.submit({ id: 'p2', userId: 'u-p2', name: 'p2', now: NOW });
+    league.addAnchor({ id: 'anchor1', name: 'A', rating: 1400, now: NOW });
+    league.addAnchor({ id: 'anchor2', name: 'B', rating: 1600, now: NOW });
+    const rep = league.entry('rep') as Entry;
+    rep.rating = 1700;
+    rep.rd = 60;
+    return league;
+  }
+
+  /** 試合を n ペアまで進める (相手は、いつも a の勝ち)。組まれた plan を返す */
+  function run(league: League, n: number, from = NOW): PairPlan[] {
+    const plans: PairPlan[] = [];
+    let now = from;
+    for (let i = 0; i < n; i++) {
+      const r = league.plan(now);
+      if (r.kind !== 'pair') break;
+      plans.push(r.plan);
+      league.applyPairResult(r.plan, games(r.plan, 'a'), now);
+      now += 10 * MIN;
+    }
+    return plans;
+  }
+
+  it('候補を足しても、代表もほかの候補も入れ替わらない。レーティングは代表から始める (RD は大きめ)', () => {
+    const league = withCandidate();
+    const c1 = league.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW, candidate: true });
+    const c2 = league.submit({ id: 'c2', userId: 'u-me', name: 'me', now: NOW + MIN, candidate: true });
+    expect(league.entry('rep')?.status).toBe('active');
+    expect(league.entry('c1')?.status).toBe('active');
+    expect(c1.candidate).toBe(true);
+    expect(c1.rating).toBe(1700);
+    expect(c1.rd).toBe(200);
+    expect(c2.rating).toBe(1700);
+  });
+
+  it('代表を入れ替えても、候補はそのまま。引き継ぐのは、候補ではなく前の代表のレーティング', () => {
+    const league = withCandidate();
+    const c1 = league.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW, candidate: true }) as Entry;
+    c1.rating = 1200;
+    const rep2 = league.submit({ id: 'rep2', userId: 'u-me', name: 'me', now: NOW + MIN });
+    expect(league.entry('rep')?.status).toBe('retired');
+    expect(league.entry('c1')?.status).toBe('active');
+    expect(rep2.rating).toBe(1700);
+  });
+
+  it('代表がいなければ、候補は初期値から始める', () => {
+    const league = new League({}, () => 0.5);
+    const c = league.submit({ id: 'c', userId: 'u-x', name: 'x', now: NOW, candidate: true });
+    expect(c.rating).toBe(1500);
+    expect(c.rd).toBe(350);
+  });
+
+  it('候補は組み込みの AI とだけ組まれ、候補の側だけレーティングと成績が動く (AI は動かない)', () => {
+    const league = withCandidate();
+    league.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW, candidate: true });
+    const before = { ...(league.entry('anchor1') as Entry) };
+    const before2 = { ...(league.entry('anchor2') as Entry) };
+    const plans = run(league, 60);
+    const withCand = plans.filter((p) => p.a === 'c1' || p.b === 'c1');
+    expect(withCand.length).toBeGreaterThan(0);
+    for (const p of withCand) expect([p.a, p.b].some((id) => id.startsWith('anchor'))).toBe(true);
+    const c1 = league.entry('c1') as Entry;
+    expect(c1.games).toBe(withCand.length * 2);
+    // AI の成績・レーティングは、候補の試合のぶんは動かない (ほかの参加者との試合のぶんだけ動く)
+    // (AI どうしの試合は、両方の AI に数が入る)
+    const others = plans.filter((p) => !(p.a === 'c1' || p.b === 'c1'));
+    const anchorGames = others.reduce((n, p) => n + [p.a, p.b].filter((id) => id.startsWith('anchor')).length * 2, 0);
+    const a1 = league.entry('anchor1') as Entry;
+    const a2 = league.entry('anchor2') as Entry;
+    expect(a1.games - before.games + (a2.games - before2.games)).toBe(anchorGames);
+  });
+
+  it('候補は順位表にのらず、参加者の数 (activeEntries) にも数えない', () => {
+    const league = withCandidate();
+    const c1 = league.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW, candidate: true }) as Entry;
+    c1.games = 20;
+    const rep = league.entry('rep') as Entry;
+    rep.games = 20;
+    const r = league.ranking(NOW);
+    const ids = [...r.ranked, ...r.provisional].map((x) => x.id);
+    expect(ids).toContain('rep');
+    expect(ids).not.toContain('c1');
+    expect(league.loadStatus(NOW).activeEntries).toBe(3);
+  });
+
+  it('候補の試合は、1 つあたり・1 人あたり・全体の、1 日の上限まで (許可待ちの人の上限とは別に数える)', () => {
+    const league = withCandidate({ maxCandidateGamesPerEntryPerDay: 4, maxCandidateGamesPerUserPerDay: 6, maxAnchorsOnlyGamesPerDay: 2 });
+    league.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW, candidate: true });
+    league.submit({ id: 'c2', userId: 'u-me', name: 'me', now: NOW, candidate: true });
+    const plans = run(league, 100);
+    const count = (id: string): number => plans.filter((p) => p.a === id || p.b === id).length * 2;
+    expect(count('c1')).toBeLessThanOrEqual(4);
+    expect(count('c2')).toBeLessThanOrEqual(4);
+    expect(count('c1') + count('c2')).toBe(6);
+    // 全体の上限
+    const all = withCandidate({ maxCandidateGamesPerDay: 4 });
+    all.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW, candidate: true });
+    all.submit({ id: 'd1', userId: 'u-p1', name: 'p1', now: NOW, candidate: true });
+    const plans2 = run(all, 100);
+    expect(plans2.filter((p) => [p.a, p.b].some((id) => id === 'c1' || id === 'd1')).length * 2).toBe(4);
+  });
+
+  it('数の上限より多い候補は、新しいものから上限の数だけ試合をし、残りはお休み。上限が戻ると、また試合をする', () => {
+    const league = withCandidate();
+    league.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW, candidate: true });
+    league.submit({ id: 'c2', userId: 'u-me', name: 'me', now: NOW + MIN, candidate: true });
+    league.setCandidateLimit(() => 1);
+    expect([...league.benchedCandidates()]).toEqual(['c1']);
+    const plans = run(league, 60, NOW + 2 * MIN);
+    expect(plans.some((p) => p.a === 'c1' || p.b === 'c1')).toBe(false);
+    expect(plans.some((p) => p.a === 'c2' || p.b === 'c2')).toBe(true);
+    league.setCandidateLimit(() => 0);
+    expect(league.benchedCandidates().size).toBe(2);
+    league.setCandidateLimit(() => 2);
+    expect(league.benchedCandidates().size).toBe(0);
+    // 本人が候補をやめれば (退役)、数に入らない
+    league.setCandidateLimit(() => 1);
+    league.retire('c2');
+    expect(league.benchedCandidates().size).toBe(0);
+  });
+
+  it('promoteCandidate: 候補を代表の新しい版にする。前の代表と候補は退役し、レーティングは前の代表から引き継ぐ', () => {
+    const league = withCandidate();
+    const c1 = league.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW, candidate: true }) as Entry;
+    c1.rating = 1900;
+    const rep2 = league.promoteCandidate('c1', { id: 'rep2', name: 'me', now: NOW + MIN });
+    expect(rep2.candidate).toBeUndefined();
+    expect(rep2.rating).toBe(1700);
+    expect(rep2.rd).toBe(200);
+    expect(league.entry('rep')?.status).toBe('retired');
+    expect(league.entry('c1')?.status).toBe('retired');
+    expect(() => league.promoteCandidate('c1', { id: 'rep3', name: 'me', now: NOW })).toThrow();
+    expect(() => league.promoteCandidate('rep2', { id: 'rep3', name: 'me', now: NOW })).toThrow();
+  });
+
+  it('pruneOldVersions: 代表と候補は別々に数える (候補を何度も入れ替えても、代表の古い版は残る)', () => {
+    const league = new League({}, () => 0.5);
+    league.submit({ id: 'r1', userId: 'u', name: 'u', now: NOW });
+    league.submit({ id: 'r2', userId: 'u', name: 'u', now: NOW + 1 });
+    for (let i = 0; i < 5; i++) {
+      league.submit({ id: `c${i}`, userId: 'u', name: 'u', now: NOW + 10 + i, candidate: true });
+      league.retire(`c${i}`);
+    }
+    const removed = league.pruneOldVersions(1);
+    expect(removed.sort()).toEqual(['c0', 'c1', 'c2']);
+    expect(league.entry('r1')).toBeDefined();
+  });
+
+  it('前の版の保存 (candidate も、候補の試合数もない) から復元できる', () => {
+    const league = withCandidate();
+    run(league, 4);
+    const json = JSON.parse(JSON.stringify(league.toJSON())) as ReturnType<League['toJSON']>;
+    delete json.daily.candidates;
+    delete json.daily.candidatesByUser;
+    const restored = League.fromJSON(json, {}, () => 0.5);
+    restored.submit({ id: 'c1', userId: 'u-me', name: 'me', now: NOW + DAY_MS, candidate: true });
+    expect(run(restored, 30, NOW + DAY_MS).some((p) => p.a === 'c1' || p.b === 'c1')).toBe(true);
+  });
+});

@@ -18,6 +18,14 @@ export interface LeagueConfig {
   maxAnchorsOnlyGamesPerPlayerPerDay: number;
   /** 組み込みの AI とだけ対戦する人の試合の、選ばれやすさ (0〜1)。ほかの参加者の試合より後回しにする */
   anchorsOnlyPriority: number;
+  /** 代表の候補 (Entry.candidate。組み込みの AI とだけ対戦して、順位表にはのらない) の試合の、1日の合計の上限 (全体) */
+  maxCandidateGamesPerDay: number;
+  /** 候補 1 つが、1日に出られる試合数の上限 */
+  maxCandidateGamesPerEntryPerDay: number;
+  /** 1人の候補を全部合わせて、1日に出られる試合数の上限 (候補を何本も出す人が、全体の上限を使い切らないように) */
+  maxCandidateGamesPerUserPerDay: number;
+  /** 候補の試合の、選ばれやすさ (0〜1)。参加者どうしの試合より後回しにする */
+  candidatePriority: number;
   /** 同じ2人が1日に対戦できるペア数の上限 */
   maxPairsPerPairPerDay: number;
   /** 試合時間の見積もりの初期値 (秒)。実際の試合が増えると、実測の移動平均に置き換わる */
@@ -73,6 +81,10 @@ export const DEFAULT_CONFIG: LeagueConfig = {
   maxAnchorsOnlyGamesPerDay: 200,
   maxAnchorsOnlyGamesPerPlayerPerDay: 10,
   anchorsOnlyPriority: 0.3,
+  maxCandidateGamesPerDay: 200,
+  maxCandidateGamesPerEntryPerDay: 10,
+  maxCandidateGamesPerUserPerDay: 20,
+  candidatePriority: 0.3,
   initialGameSeconds: 10,
 
   placementGames: 10,
