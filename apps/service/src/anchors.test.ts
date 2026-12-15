@@ -144,7 +144,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       expect((await admin.req('POST', '/api/admin/anchors', input())).status).toBe(201);
       await s!.close();
       s = await startService(config, { now });
-      expect(s!.service.anchorsState().list.map((a) => a.key)).toEqual(['sample']);
+      expect(s!.service.anchors.state().list.map((a) => a.key)).toEqual(['sample']);
       expect(s!.service.league.entry(sampleId)?.status).toBe('active');
       const backup = (await new Client(url(), ADMIN).req('GET', '/api/admin/backup')).json.backup;
       expect(backup.files['anchors/sample.json']).toMatchObject({ id: 'sample', source: input().source });
@@ -154,7 +154,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       await start();
       const admin = new Client(url(), ADMIN);
       await admin.req('POST', '/api/admin/anchors', input());
-      expect(s!.service.anchorsState().list.map((a) => [a.key, a.builtIn])).toEqual([
+      expect(s!.service.anchors.state().list.map((a) => [a.key, a.builtIn])).toEqual([
         ['wallhug', true],
         ['sample', false],
       ]);
@@ -170,7 +170,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       if (ai) expect(ai.source).toBe(input().source);
       // ソースを渡すと、差し替わる
       expect((await admin.req('POST', '/api/admin/anchors/sample', { ...input({ name: 'サンプル改', source: '# v2\n' + anchorSource('wallhug') }), key: undefined })).status).toBe(200);
-      expect(s!.service.anchorsState().list[1]).toMatchObject({ name: 'サンプル改' });
+      expect(s!.service.anchors.state().list[1]).toMatchObject({ name: 'サンプル改' });
     });
 
     it('消すと、対戦から外れて成績が残る。同じ ID で登録し直すと、前のレーティングから続ける (定義から消えた AI を登録するときも同じ)', async () => {
@@ -202,7 +202,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       const levels = async (): Promise<string[]> => {
         await admin.req('POST', '/api/admin/settings', { publicRankingHours: 1 });
         const ranking = (await new Client(url()).req('GET', '/api/league/ranking')).json.anchors as { id: string; level: number }[];
-        const state = s!.service.anchorsState().list;
+        const state = s!.service.anchors.state().list;
         // ランキングと管理アプリの段階は、同じ
         for (const row of ranking) expect(state.find((a) => a.id === row.id)?.level).toBe(row.level);
         return [...ranking].sort((a, b) => a.level - b.level).map((row) => row.id.replace('anchor.', ''));
@@ -211,7 +211,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       // 試合でレーティングが動いて、順が入れ替わると、段階も入れ替わる
       (s!.service.league.entry(anchorEntryId('mini')) as { rating: number }).rating = 1300;
       expect(await levels()).toEqual(['wallhug', 'mini', 'looker', 'trap_escape']);
-      expect(s!.service.anchorsState().list.map((a) => a.level)).toEqual([1, 2, 3, 4]);
+      expect(s!.service.anchors.state().list.map((a) => a.level)).toEqual([1, 2, 3, 4]);
     });
 
     it('組み込みの AI を使わない設定のときは、登録しても対戦に入らない', async () => {

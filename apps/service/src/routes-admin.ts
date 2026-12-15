@@ -94,7 +94,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     express.json({ limit: '256kb' }),
     requireJson,
     handle((req, res) => {
-      service.addAnchor(req.body);
+      service.anchors.add(req.body);
       res.status(201).json({ ok: true, ...buildLeagueSettings(service, join) });
     }),
   );
@@ -104,7 +104,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     express.json({ limit: '256kb' }),
     requireJson,
     handle((req, res) => {
-      service.updateAnchor(String(req.params.key), req.body);
+      service.anchors.update(String(req.params.key), req.body);
       res.json({ ok: true, ...buildLeagueSettings(service, join) });
     }),
   );
@@ -114,7 +114,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
     express.json({ limit: '256kb' }),
     requireJson,
     handle((req, res) => {
-      service.deleteAnchor(String(req.params.key));
+      service.anchors.remove(String(req.params.key));
       res.json({ ok: true, ...buildLeagueSettings(service, join) });
     }),
   );
