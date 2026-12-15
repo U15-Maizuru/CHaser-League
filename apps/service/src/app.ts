@@ -88,6 +88,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     isStopped: (userId) => bySerial(userId, (s) => ledger.isStopped(s), false),
     isSelfJoinGroup: (userId) => bySerial(userId, (s) => ledger.isSelfJoinGroup(s), false),
     stopForWarning: (userId) => bySerial(userId, (s) => ledger.stopForWarning(s, now()), false),
+    candidateLimitOf: (userId) => bySerial(userId, (s) => ledger.candidateLimitOf(s), 0),
   });
   const signer = new SessionSigner(config.inviteSecret);
   const nicknames = new NicknameRules(ledger);

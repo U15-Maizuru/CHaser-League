@@ -49,6 +49,8 @@ describe('参加者の操作', () => {
         rating: 1500,
         games: 0,
         status: 'active',
+        candidates: [],
+        candidateLimit: 0,
       },
     ]);
   });

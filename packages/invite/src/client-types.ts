@@ -165,8 +165,26 @@ export interface ParticipantView {
   underReview: boolean;
   rating: number;
   games: number;
-  /** いちばん新しい提出の状態 (active / suspended / retired) */
+  /** いちばん新しい代表の状態 (active / suspended / retired) */
   status: 'active' | 'suspended' | 'retired';
+  /** 控え (やめていないもの。新しい順)。前の版のサーバーには、ない */
+  candidates?: CandidateView[];
+  /** この人が持てる控えの数 (一人ずつの設定 → グループの設定 → 既定)。前の版のサーバーには、ない */
+  candidateLimit?: number;
+}
+
+/** 控え (組み込みの AI とだけ戦い、順位表にのらない版) */
+export interface CandidateView {
+  id: string;
+  rating: number;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  status: 'active' | 'suspended' | 'retired';
+  /** 控えの数の上限を超えているので、試合をお休みしている */
+  benched?: true;
+  createdAt: number;
 }
 
 /** 発行済みのコードを、もう一度見るとき (配ったコードをなくした人向け) */
@@ -470,6 +488,8 @@ export interface ReviewView {
   entry: { id: string; language: string | null; createdAt: number; rating: number; games: number; wins: number; draws: number; losses: number } | null;
   /** 最近の印 (新しい順) */
   flags: FlagView[];
+  /** 控え (やめていないもの。新しい順)。控えも組み込みの AI と戦うので、読めるようにする。前の版のサーバーには、ない */
+  candidates?: { id: string; language: string | null; createdAt: number; games: number; wins: number; draws: number; losses: number }[];
 }
 
 /** 許可待ちの人の、いまのプログラム (対戦を許可する前に読む) */
