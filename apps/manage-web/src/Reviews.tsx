@@ -72,6 +72,7 @@ function ReviewCard({ review: r, now, onRead, onApprove }: { review: ReviewView;
       </div>
       <p className="small" style={{ margin: '6px 0' }}>
         {r.entry ? `${languageText(r.entry.language)}・AI と ${r.entry.games} 試合 (${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分)` : 'まだエントリーしていません'}
+        {r.candidates && r.candidates.length > 0 ? `・ほかに、代表の候補 ${r.candidates.length} つ` : ''}
       </p>
       {r.flags.slice(0, 3).map((f, i) => (
         <p key={i} className={f.level === 'warning' ? 'warn' : 'muted small'}>
@@ -91,17 +92,40 @@ function ReviewCard({ review: r, now, onRead, onApprove }: { review: ReviewView;
 }
 
 function SourceSheet({ review, onClose }: { review: ReviewView; onClose: () => void }): ReactNode {
-  const source = useLoad(() => api.reviewSource(review.serial));
+  // 読むプログラム (undefined は代表。候補も組み込みの AI と戦うので、読めるようにする)
+  const [entryId, setEntryId] = useState<string | undefined>(undefined);
+  const candidates = review.candidates ?? [];
   return (
     <Sheet title={`${review.nickname ?? review.codename} のプログラム`} onClose={onClose}>
-      <ErrorBox message={source.error} />
-      {!source.data ? source.error ? null : <Loading /> : <pre className="source">{source.data.program?.source ?? 'まだエントリーしていません'}</pre>}
+      {candidates.length > 0 ? (
+        <div className="row">
+          <button type="button" className={entryId === undefined ? 'btn primary' : 'btn'} onClick={() => setEntryId(undefined)}>
+            代表
+          </button>
+          {candidates.map((c, i) => (
+            <button key={c.id} type="button" className={entryId === c.id ? 'btn primary' : 'btn'} onClick={() => setEntryId(c.id)}>
+              候補 {candidates.length - i}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <SourceBody key={entryId ?? ''} serial={review.serial} entryId={entryId} />
       <div className="row">
         <button type="button" className="btn" onClick={onClose}>
           閉じる
         </button>
       </div>
     </Sheet>
+  );
+}
+
+function SourceBody({ serial, entryId }: { serial: number; entryId: string | undefined }): ReactNode {
+  const source = useLoad(() => api.reviewSource(serial, entryId));
+  return (
+    <>
+      <ErrorBox message={source.error} />
+      {!source.data ? source.error ? null : <Loading /> : <pre className="source">{source.data.program?.source ?? (entryId ? 'この候補のプログラムは、もうありません' : 'まだエントリーしていません')}</pre>}
+    </>
   );
 }
 

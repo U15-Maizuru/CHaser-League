@@ -60,7 +60,8 @@ export const api = {
   setPaused: (paused: boolean) => call<StatusBody>('POST', '/pause', { paused }),
   setNotice: (text: string, hours?: number) => call<StatusBody>('POST', '/notice', { text, ...(hours !== undefined ? { hours } : {}) }),
   reviews: () => call<{ reviews: ReviewView[] }>('GET', '/reviews'),
-  reviewSource: (serial: number) => call<{ program: ReviewProgram | null }>('GET', `/reviews/${serial}/source`),
+  /** 許可待ちの人の、いまのプログラム (entryId を渡すと、その候補のプログラム) */
+  reviewSource: (serial: number, entryId?: string) => call<{ program: ReviewProgram | null }>('GET', `/reviews/${serial}/source${entryId ? `?entry=${encodeURIComponent(entryId)}` : ''}`),
   approveReview: (serial: number) => call<unknown>('POST', `/reviews/${serial}/ok`, {}),
   holdReview: (serial: number) => call<unknown>('POST', `/reviews/${serial}/hold`, {}),
   nameRequests: () => call<{ requests: NameRequestView[] }>('GET', '/name-requests'),
