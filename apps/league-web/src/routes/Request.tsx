@@ -91,7 +91,7 @@ export function RequestPage() {
     meta.name = 'robots';
     meta.content = 'noindex, nofollow';
     document.head.appendChild(meta);
-    document.title = 'CHaser リーグ - 招待コードの発行の依頼';
+    document.title = 'CHaser リーグ - 参加コードの発行の依頼';
     return () => meta.remove();
   }, []);
 
@@ -161,15 +161,15 @@ export function RequestPage() {
   return (
     <div className="page">
       <header className="page__head">
-        <h1 className="page-title">招待コードの発行の依頼</h1>
+        <h1 className="page-title">参加コードの発行の依頼</h1>
       </header>
       <form className="page__scroll league-stack" onSubmit={submit} noValidate>
         <section className="card league-card">
           <p>
-            講習会で配る招待コードの発行を、運営の人に頼むための<strong>依頼ファイル</strong>を作ります。
+            講習会で配る参加コードの発行を、運営の人に頼むための<strong>依頼ファイル</strong>を作ります。
             ここで入れたものは、<strong>どこにも送られません</strong>。最後に保存したファイルを、運営の人にメールなどで送ってください。
           </p>
-          <p className="league-sub">運営の人が確かめて発行し、招待カード (印刷用) かコードの一覧を、下の連絡先に返します。このページの URL は、ほかの人に広めないでください。</p>
+          <p className="league-sub">運営の人が確かめて発行し、参加カード (印刷用) かコードの一覧を、下の連絡先に返します。このページの URL は、ほかの人に広めないでください。</p>
         </section>
 
         <section className="card league-card league-form">

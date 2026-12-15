@@ -6,14 +6,14 @@ import { ProxySubmit } from './ProxySubmit';
 
 const TABS = [
   { id: 'list', label: '一覧' },
-  { id: 'proxy', label: '代理提出' },
+  { id: 'proxy', label: '代理エントリー' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
-/** 参加者: 一覧 (コードを発行した人と、プログラムを出した人を、1 人 1 行で。探して、その場で操作する)・代理提出。承認は、「申請」で行う */
+/** 参加者: 一覧 (コードを発行した人と、プログラムを出した人を、1 人 1 行で。探して、その場で操作する)・代理エントリー。承認は、「申請」で行う */
 export function PeoplePage({ serverUrl, jumpGroup, onJumpHandled }: { serverUrl: string; jumpGroup: number | null; onJumpHandled: () => void }) {
   const [tab, setTab] = useState<Tab>('list');
-  /** 一覧の「代理で提出」から来たとき、最初から選んでおく人 */
+  /** 一覧の「代理でエントリー」から来たとき、最初から選んでおく人 */
   const [proxyFor, setProxyFor] = useState<string | undefined>(undefined);
   return (
     <section>

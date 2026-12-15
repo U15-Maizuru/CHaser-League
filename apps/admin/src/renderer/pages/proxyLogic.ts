@@ -1,6 +1,6 @@
-// 代理提出の画面の計算部分 (画面から切り離して、テストできるようにしてある)。
+// 代理エントリーの画面の計算部分 (画面から切り離して、テストできるようにしてある)。
 //
-// 候補 = 発行済みのコード (まだ提出していない人も、ここで見つかる) + 提出のある参加者 (CLI で発行したコードの人など、
+// 候補 = 発行済みのコード (まだエントリーしていない人も、ここで見つかる) + エントリーのある参加者 (CLI で発行したコードの人など、
 // サーバーの発行済み一覧にない人も、ここで見つかる)。同じ人は、通し番号から決まる識別子 (userIdOfSerial) で 1 つにまとめる。
 
 import { userIdOfSerial } from '@league/invite/client';
@@ -9,11 +9,13 @@ import type { IssuedView, ParticipantView } from '../../shared/ipc';
 export interface Candidate {
   userId: string;
   nickname: string;
-  /** 招待コードの通し番号。発行済み一覧にない人 (提出だけが分かっている人) は null */
+  /** 参加コードの通し番号。発行済み一覧にない人 (エントリーだけが分かっている人) は null */
   serial: number | null;
-  /** 提出のある参加者としての情報。まだ提出していなければ null */
+  /** グループ (発行済みのコードから分かる)。発行済み一覧にない人は null */
+  group: { id: number; name: string } | null;
+  /** エントリーのある参加者としての情報。まだエントリーしていなければ null */
   participant: ParticipantView | null;
-  /** 代理提出できない理由 (できるなら null) */
+  /** 代理エントリーできない理由 (できるなら null) */
   blocked: string | null;
   /** 補足 (できるが、知っておいてほしいこと) */
   note: string | null;
@@ -25,8 +27,8 @@ export function buildCandidates(issued: readonly IssuedView[], participants: rea
   const out: Candidate[] = [];
 
   const blockedReason = (revoked: boolean, p: ParticipantView | null): string | null => {
-    if (revoked) return '招待コードが失効しています';
-    if (p?.excluded) return '対戦から外しています (戻すと、提出できます)';
+    if (revoked) return '参加コードが失効しています';
+    if (p?.excluded) return '対戦から外しています (戻すと、エントリーできます)';
     return null;
   };
 
@@ -37,29 +39,45 @@ export function buildCandidates(issued: readonly IssuedView[], participants: rea
     const p = byUser.get(userId) ?? null;
     out.push({
       userId,
-      // 管理者が付け直したニックネームがあれば、それ (提出のある人)。なければ、発行のときのもの
+      // 管理者が付け直したニックネームがあれば、それ (エントリーのある人)。なければ、発行のときのもの
       nickname: p?.nickname ?? i.nickname,
       serial: i.serial,
+      group: { id: i.group, name: i.groupName },
       participant: p,
       blocked: blockedReason(i.status === 'revoked', p),
-      note: i.status === 'expired' ? 'コードの期限は切れています (代理提出はできます)' : null,
+      note: i.status === 'expired' ? 'コードの期限は切れています (代理エントリーはできます)' : null,
     });
   }
   for (const p of participants) {
     if (seen.has(p.userId)) continue;
     seen.add(p.userId);
-    out.push({ userId: p.userId, nickname: p.nickname, serial: null, participant: p, blocked: blockedReason(false, p), note: null });
+    out.push({ userId: p.userId, nickname: p.nickname, serial: null, group: null, participant: p, blocked: blockedReason(false, p), note: null });
   }
-  // 提出できる人を先に。同じなかでは、ニックネーム順
+  // エントリーできる人を先に。同じなかでは、ニックネーム順
   return out.sort((a, b) => Number(a.blocked !== null) - Number(b.blocked !== null) || a.nickname.localeCompare(b.nickname, 'ja'));
 }
 
-/** 名前の一部、または通し番号 (12・#12・No.12) で絞る */
-export function filterCandidates(list: readonly Candidate[], query: string): Candidate[] {
+/** 候補にいるグループ (絞り込みの選択肢)。名前の順 */
+export function candidateGroups(list: readonly Candidate[]): { id: number; name: string; count: number }[] {
+  const byId = new Map<number, { id: number; name: string; count: number }>();
+  for (const c of list) {
+    if (!c.group) continue;
+    const g = byId.get(c.group.id) ?? { ...c.group, count: 0 };
+    g.count += 1;
+    byId.set(g.id, g);
+  }
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+}
+
+/** グループ (null はすべて) と、名前・グループ名の一部、または通し番号 (12・#12・No.12) で絞る */
+export function filterCandidates(list: readonly Candidate[], query: string, group: number | null = null): Candidate[] {
+  const inGroup = group === null ? list : list.filter((c) => c.group?.id === group);
   const q = query.trim().toLowerCase();
-  if (q === '') return [...list];
+  if (q === '') return [...inGroup];
   const digits = /^(?:#|no\.?)?\s*(\d+)$/i.exec(q)?.[1];
-  return list.filter((c) => c.nickname.toLowerCase().includes(q) || (digits !== undefined && c.serial !== null && String(c.serial).includes(digits)));
+  return inGroup.filter(
+    (c) => c.nickname.toLowerCase().includes(q) || (c.group?.name.toLowerCase().includes(q) ?? false) || (digits !== undefined && c.serial !== null && String(c.serial).includes(digits)),
+  );
 }
 
 /** 通し番号の入力 (12・#12) を、整数にする。正しくなければ null */

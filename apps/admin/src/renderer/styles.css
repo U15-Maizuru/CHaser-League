@@ -125,6 +125,11 @@ body {
   padding: 18px 24px 32px;
 }
 
+/* 画面の中身の幅: カードも表も、同じ幅にそろえる (広い窓でも、横に伸びすぎない) */
+.main > * {
+  max-width: 1160px;
+}
+
 .page-head {
   display: flex;
   align-items: center;
@@ -152,7 +157,6 @@ h3 {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 880px;
 }
 
 .card > p,
@@ -954,7 +958,7 @@ h3 {
   }
 }
 
-/* ---- 代理提出 (3 つの手順) ---- */
+/* ---- 代理エントリー (3 つの手順) ---- */
 .step__head {
   display: flex;
   align-items: center;

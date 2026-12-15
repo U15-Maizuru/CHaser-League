@@ -30,6 +30,24 @@ export function runnerState(status: AdminStatus): { tone: 'ok' | 'stale' | 'none
   return status.now - last >= RUNNER_STALE_MINUTES * 60_000 ? { tone: 'stale', text: `通信が途絶えています (最後の通信は ${since})`, since } : { tone: 'ok', text: `通信があります (最後の通信は ${since})`, since };
 }
 
+type Card = { label: string; value: string; sub: string; tone: 'ok' | 'warn' | 'dim' };
+
+/** ホームのカード: 試合をする PC (実行プログラム)。試合が進むかどうかに関わる */
+export function runnerCard(status: AdminStatus, r: ReturnType<typeof runnerState>): Card {
+  const label = '試合をする PC';
+  if (r.tone === 'none') return { label, value: 'まだつながっていません', sub: '実行プログラムを動かすと、試合が始まります', tone: 'dim' };
+  if (r.tone === 'stale') return { label, value: '止まっています', sub: `最後の通信: ${r.since}。試合が進みません`, tone: 'warn' };
+  return { label, value: status.runner.busy ? '試合中' : '待機中', sub: `最後の通信: ${r.since}`, tone: 'ok' };
+}
+
+/** ホームのカード: 常設の PC (保守プログラム)。バックアップと自動復元をする。使わなくても、この PC の管理アプリでバックアップを取れる */
+export function agentCard(a: ReturnType<typeof agentState>): Card {
+  const label = '常設の PC (バックアップ)';
+  if (a.tone === 'none') return { label, value: '使っていません', sub: 'この PC の管理アプリでも、バックアップを取れます', tone: 'dim' };
+  if (a.tone === 'stale') return { label, value: '止まっています', sub: `最後の報告: ${a.since}。バックアップが止まっているかもしれません`, tone: 'warn' };
+  return { label, value: '動いています', sub: `最後の報告: ${a.since}`, tone: 'ok' };
+}
+
 function Stat({ label, value, sub, tone, onOpen }: { label: string; value: string; sub?: string; tone?: 'ok' | 'warn' | 'dim'; onOpen?: () => void }) {
   const body = (
     <>
@@ -65,7 +83,7 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
       {status.paused ? <Banner tone="warn">試合を一時停止しています。実行プログラムには、新しい試合を渡していません（「サーバー」→「試合」で再開）。</Banner> : null}
       {settings?.publicRanking.active ? (
         <Banner tone="warn">
-          ランキングを、招待コードなしで公開中です（{settings.publicRanking.until === null ? '' : `${dateTime(settings.publicRanking.until)} まで`}）{soon(status.expires.publicRanking)}
+          ランキングを、参加コードなしで公開中です（{settings.publicRanking.until === null ? '' : `${dateTime(settings.publicRanking.until)} まで`}）{soon(status.expires.publicRanking)}
         </Banner>
       ) : null}
       {settings?.join.active ? (
@@ -119,18 +137,13 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
           </div>
           <div className="stats">
             {/* 値は短く (数字のカードと並ぶので)。くわしいことは、下の小さい文字に出す */}
-            {/* 実行プログラムと保守 (常設の PC) は、1 枚に。くわしいことは、上のバナーと「サーバー」で見る */}
-            <Stat
-              label="裏方の状態"
-              value={runner!.tone === 'stale' || agent!.tone === 'stale' ? '要確認' : runner!.tone === 'ok' && agent!.tone === 'ok' ? '正常' : '未接続あり'}
-              sub={`実行プログラム: ${runner!.tone === 'none' ? '未接続' : runner!.tone === 'ok' ? (s.runner.busy ? '試合中' : '通信あり') : '途絶え'} / 保守: ${agent!.tone === 'none' ? '未接続' : agent!.tone === 'ok' ? '報告あり' : '途絶え'}`}
-              tone={runner!.tone === 'stale' || agent!.tone === 'stale' ? 'warn' : runner!.tone === 'ok' && agent!.tone === 'ok' ? 'ok' : 'dim'}
-              onOpen={() => go('server')}
-            />
+            {/* 試合をする PC (実行プログラム) と、常設の PC (保守プログラム) は、別のカードに。止まっているときは、上のバナーにも出る */}
+            <Stat {...runnerCard(s, runner!)} onOpen={() => go('server')} />
+            <Stat {...agentCard(agent!)} onOpen={() => go('server')} />
             <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
             <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" onOpen={() => go('people')} />
             <Stat label="発行済みのコード" value={`${s.issuedCount} 件`} onOpen={() => go('people')} />
-            <Stat label="データの使用量" value={bytesText(s.diskBytes)} sub="提出・棋譜・申請・台帳の合計" onOpen={() => go('server')} />
+            <Stat label="データの使用量" value={bytesText(s.diskBytes)} sub="エントリー・棋譜・申請・台帳の合計" onOpen={() => go('server')} />
           </div>
           <p className="muted small">確認: {new Date().toLocaleTimeString('ja-JP')}（30 秒ごとに自動で読み直します）</p>
         </>

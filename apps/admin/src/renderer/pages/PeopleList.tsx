@@ -19,10 +19,10 @@ import { battleText, filterPeople, hasProgramOf, joinPeople, type CodeFilter, ty
  * 参加者の一覧: コードを発行した人と、プログラムを出した人を、1 人 1 行で見る (日ごろの対応は、ここで探して、その場で操作する)。
  * 目的で、置き場所を分ける。
  * - 表: 見て、探して、選ぶだけ (行にボタンを並べない)。
- * - 1 人の対応 (日ごろの問い合わせ): 行を押して開いた中で。名前・招待コード・プログラムと対戦の 3 つに分け、状態とできることを並べる。
+ * - 1 人の対応 (日ごろの問い合わせ): 行を押して開いた中で。名前・参加コード・プログラムと対戦の 3 つに分け、状態とできることを並べる。
  * - 何人かにまとめて (講習会の前後): 行にチェックを入れて、画面の下に固定した帯から。常に見えるのは印刷と 5 つのメニュー (期限・グループ・ログイン・候補・その他)。入力は、メニューの中。
  * 押せない操作は、出さない。
- * 選んだ人への操作は、行にチェックを入れて、下の帯から (招待カードの印刷・期限の延長・グループを移す・ログイン・候補の数・失効)。
+ * 選んだ人への操作は、行にチェックを入れて、下の帯から (参加カードの印刷・期限の延長・グループを移す・ログイン・候補の数・失効)。
  * 失効は、その人のプログラムも消す (対戦とランキングからも外れる。元に戻せない)。確認の画面で、起きることを見せてから行う
  */
 export function PeopleList({
@@ -36,7 +36,7 @@ export function PeopleList({
   jumpGroup?: number | null;
   /** jumpGroup を使ったことを知らせる (次に、ふつうに開いたとき、絞り込んだままにならないように) */
   onJumpHandled?: () => void;
-  /** 「代理で提出」を押したとき (その人を選んだ状態で、代理提出を開く) */
+  /** 「代理でエントリー」を押したとき (その人を選んだ状態で、代理エントリーを開く) */
   onProxy: (userId: string) => void;
 }) {
   const confirm = useConfirm();
@@ -60,7 +60,7 @@ export function PeopleList({
   const toggleOpen = (userId: string) => setOpenId((id) => (id === userId ? null : userId));
   /** 操作中の行 (ユーザー ID) */
   const [busy, setBusy] = useState<string | null>(null);
-  // 印刷用の招待カード (出しているあいだは、ほかの画面を隠す)
+  // 印刷用の参加カード (出しているあいだは、ほかの画面を隠す)
   const [cards, setCards] = useState<CodeView[] | null>(null);
   // 失効の確認の画面 (対象の通し番号)。null なら出さない
   const [revokeDialog, setRevokeDialog] = useState<number[] | null>(null);
@@ -108,7 +108,7 @@ export function PeopleList({
   const revokeTargets = selectedCodes.filter((c) => c.status !== 'revoked' || c.hasProgram);
   /** 期限を延ばせるのは、失効していないもの */
   const extendable = selectedCodes.filter((c) => c.status !== 'revoked');
-  /** 招待カードに出せるのは、いま使えるコード (期限切れ・失効済みは、渡しても使えない) */
+  /** 参加カードに出せるのは、いま使えるコード (期限切れ・失効済みは、渡しても使えない) */
   const printable = selectedCodes.filter((c) => c.status === 'active');
 
   // 見出しのチェック: 表示中がすべて選ばれているか・一部か
@@ -272,7 +272,7 @@ export function PeopleList({
       return moved === 0 ? `選んだ人は、すでにグループ「${target.name}」にいます` : `${moved} 件を、グループ「${target.name}」へ移しました`;
     });
 
-  /** 選んだ人の招待カードを、印刷用に出す (コードは、サーバーから 1 件ずつ取る) */
+  /** 選んだ人の参加カードを、印刷用に出す (コードは、サーバーから 1 件ずつ取る) */
   const openCards = () =>
     run(async () => {
       const got = await unwrap(bridge.codes(printable.map((c) => c.serial)));
@@ -340,13 +340,13 @@ export function PeopleList({
     );
   };
 
-  // ---- 招待カードを出しているあいだは、カードだけ (印刷では、カードしか出ない)
+  // ---- 参加カードを出しているあいだは、カードだけ (印刷では、カードしか出ない)
   if (cards) {
     return (
       <>
         <div className="card no-print">
           <p>
-            <strong>{cards.length} 枚</strong>の招待カードです。コードは本人にだけ渡してください (知っている人は、そのユーザーとして参加できます)。
+            <strong>{cards.length} 枚</strong>の参加カードです。コードは本人にだけ渡してください (知っている人は、そのユーザーとして参加できます)。
           </p>
           <div className="inline">
             <button type="button" className="btn btn--primary" onClick={() => window.print()}>
@@ -449,7 +449,7 @@ export function PeopleList({
               {visible.length} / {people.length} 人。まとめての操作は、行にチェックを入れます。1 人ずつの対応は、行を押して開きます。
             </span>
           </div>
-          {/* 表は、見て選ぶだけ (行にボタンを並べない)。1 人の対応は、行を開いた中で、名前・招待コード・プログラムと対戦に分けて行う */}
+          {/* 表は、見て選ぶだけ (行にボタンを並べない)。1 人の対応は、行を開いた中で、名前・参加コード・プログラムと対戦に分けて行う */}
           <div className="table-wrap no-print">
             <table className="table">
               <thead>
@@ -459,7 +459,7 @@ export function PeopleList({
                   </th>
                   <th>ニックネーム</th>
                   <th>グループ</th>
-                  <th>招待コード</th>
+                  <th>参加コード</th>
                   <th>プログラムと対戦</th>
                   <th className="col-open" aria-label="開く" />
                 </tr>

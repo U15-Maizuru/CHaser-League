@@ -3,21 +3,17 @@
 // プログラムを読んで、よければ対戦を許可する (ほかの参加者とも対戦し、順位表にのる)。「エラー」「警告」は、管理の画面の中だけの言葉。
 
 import { useState, type ReactNode } from 'react';
-import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN } from '@league/invite/client';
+import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, splitReviews } from '@league/invite/client';
 import { api, type ReviewView } from './api';
 import { agoText } from './format';
 import { Confirm, ErrorBox, Loading, Sheet, useAction, useLoad } from './ui';
-
-const languageText = (l: string | null): string => (l === 'python' ? 'Python' : l === 'javascript' ? 'Blockly' : '—');
 
 export function Reviews({ onChanged }: { onChanged: () => void }): ReactNode {
   const list = useLoad(() => api.reviews(), 30_000);
   const [approving, setApproving] = useState<ReviewView | null>(null);
   const [reading, setReading] = useState<ReviewView | null>(null);
   const now = Date.now();
-  const all = list.data?.reviews ?? [];
-  const items = all.filter((r) => r.cause !== 'join');
-  const waiting = all.filter((r) => r.cause === 'join');
+  const { attention: items, waiting } = splitReviews(list.data?.reviews ?? []);
   const card = (r: ReviewView): ReactNode => <ReviewCard key={r.serial} review={r} now={now} onRead={() => setReading(r)} onApprove={() => setApproving(r)} />;
 
   return (

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN } from '@league/invite/client';
+import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, splitReviews } from '@league/invite/client';
 import type { FlagView, ReviewView } from '../../shared/ipc';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner } from '../components/Card';
@@ -7,8 +7,6 @@ import { useConfirm } from '../components/ConfirmProvider';
 import { bridge, errorText, unwrap } from '../bridge';
 import { dateTime } from '../format';
 import { useAction, useRemote } from '../hooks';
-
-const languageText = (l: string | null): string => (l === 'python' ? 'Python' : l === 'javascript' ? 'Blockly' : '—');
 
 /** 一覧に出す印の数 (残りは「ほか n 件」) */
 const FLAGS_SHOWN = 3;
@@ -164,8 +162,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
   );
 
   // 運営の人が見る人 (強い警告で止めた人・運営の人が許可を取り消した人) と、一般参加で入って自動の許可を待っている人 (見なくてよい) に分ける
-  const attention = list?.filter((r) => r.cause !== 'join') ?? [];
-  const waiting = list?.filter((r) => r.cause === 'join') ?? [];
+  const { attention, waiting } = splitReviews(list ?? []);
 
   return (
     <>

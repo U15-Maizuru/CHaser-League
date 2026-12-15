@@ -9,11 +9,11 @@ export interface ServiceConfig {
   port: number;
   /** リーグのデータ (提出・レーティング・棋譜・台帳) の保存先。Render では永続ディスクの場所にする */
   dataDir: string;
-  /** 招待コードの秘密鍵 (base64)。`pnpm --filter @league/invite invite secret` で作ったもの */
+  /** 参加コードの秘密鍵 (base64)。`pnpm --filter @league/invite invite secret` で作ったもの */
   inviteSecret: string;
   /** 実行プログラムの合言葉。なければ、実行プログラムの API を開かない */
   runnerToken: string | null;
-  /** 管理 API (/api/admin) の合言葉。招待コードの一括発行・失効・一覧に使う。なければ管理 API を開かない */
+  /** 管理 API (/api/admin) の合言葉。参加コードの一括発行・失効・一覧に使う。なければ管理 API を開かない */
   adminToken: string | null;
   /** 新しいグループと一般参加のグループに発行するコードの、既定の有効日数 */
   codeDays: number;
@@ -69,7 +69,7 @@ function parseLanguages(text: string | undefined): BotLanguage[] {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig {
   const inviteSecret = env.LEAGUE_INVITE_SECRET;
-  if (!inviteSecret) throw new ConfigError('LEAGUE_INVITE_SECRET (招待コードの秘密鍵) を設定してください');
+  if (!inviteSecret) throw new ConfigError('LEAGUE_INVITE_SECRET (参加コードの秘密鍵) を設定してください');
   if (Buffer.from(inviteSecret, 'base64').length < 32) throw new ConfigError('LEAGUE_INVITE_SECRET が短すぎます (32バイト以上の base64)');
   const runnerToken = env.LEAGUE_RUNNER_TOKEN || null;
   if (runnerToken !== null && runnerToken.length < 32) throw new ConfigError('LEAGUE_RUNNER_TOKEN は 32 文字以上にしてください');
