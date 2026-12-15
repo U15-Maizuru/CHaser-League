@@ -1,7 +1,6 @@
 // 管理 API (/api/admin) の、CLI・サーバーで共有する型。実行時の処理は持たない。
 
 import type { ReviewCause } from './review.ts';
-import type { LabelWarning } from './label.ts';
 import type { Ledger } from './ledger.ts';
 import type { LoginKeep } from './login-keep.ts';
 import type { GroupVisibility, NicknameScope, RankingScope } from './visibility.ts';
@@ -68,6 +67,20 @@ export interface GroupView {
   visibility?: GroupVisibility;
   /** このグループの人は、ニックネームを申し込めない (呼び名だけ)。一般参加のグループは、いつも付く */
   noNickname?: true;
+  /** このグループの人が持てる、控えの数 (一人ずつの設定がなければ、これ)。ないときは、既定 (CANDIDATES_DEFAULT。控えなし)。一般参加のグループでも決められる */
+  candidates?: number;
+}
+
+/** グループの設定の変更 (管理 API の POST /groups/:id)。ないものは、変えない。null は「決めない」に戻す */
+export interface GroupChanges {
+  name?: string;
+  validityDays?: number | null;
+  loginKeep?: LoginKeep | null;
+  showRanking?: boolean;
+  visibility?: GroupVisibility;
+  allowNickname?: boolean;
+  /** 控えの数 (0〜CANDIDATES_MAX)。一般参加のグループで変えられるのは、これだけ */
+  candidates?: number | null;
 }
 
 export type IssuedStatus = 'active' | 'revoked' | 'expired';
@@ -89,6 +102,8 @@ export interface IssuedView {
   hasProgram: boolean;
   /** この人だけのログインを残す長さ (グループの設定より優先)。ないときは、グループに従う */
   loginKeep?: LoginKeep;
+  /** この人だけの、控えの数 (グループの設定より優先)。ないときは、グループに従う */
+  candidates?: number;
   /** 仮のニックネーム (仮ID) のまま。名前が決まるまで、どの画面にも出ず、呼び名で出る */
   provisional?: boolean;
 }
