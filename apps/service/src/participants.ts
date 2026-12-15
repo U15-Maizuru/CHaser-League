@@ -2,7 +2,7 @@
 //
 // ニックネームは、台帳のラベル (発行のときに決まったもの)。付け直すと、台帳・リーグの表示名・提出・棋譜の名前を、まとめて新しい名前にする。
 
-import { serialOfUserId, type ParticipantView } from '@league/invite';
+import { serialOfUserId, type CandidateView, type ParticipantView } from '@league/invite';
 import type { Entry } from '@league/league';
 import type { LeagueService, PublicEntry } from './core.js';
 import { UserError } from './errors.js';
@@ -32,15 +32,29 @@ export class ParticipantAdmin {
     return serial;
   }
 
-  /** 参加者の一覧: ユーザーごとに、いちばん新しい提出 (新しい順) */
+  /** 参加者の一覧: ユーザーごとに、いちばん新しい代表 (新しい順) と、やめていない候補 */
   list(): ParticipantView[] {
     const profiles = this.service.profiles;
+    const league = this.service.league;
     const latest = new Map<string, Readonly<Entry>>();
-    for (const e of this.service.league.allEntries()) {
-      if (e.fixed) continue; // 組み込みの AI は、参加者ではない
+    for (const e of league.allEntries()) {
+      if (e.fixed || e.candidate) continue; // 組み込みの AI は、参加者ではない。候補は、代表の行に添える
       const cur = latest.get(e.userId);
       if (!cur || e.createdAt > cur.createdAt) latest.set(e.userId, e);
     }
+    const benched = league.benchedCandidates();
+    const candidateViews = (userId: string): CandidateView[] =>
+      league.activeCandidatesOf(userId).map((c) => ({
+        id: c.id,
+        rating: Math.round(c.rating),
+        games: c.games,
+        wins: c.wins,
+        draws: c.draws,
+        losses: c.losses,
+        status: c.status,
+        createdAt: c.createdAt,
+        ...(benched.has(c.id) ? { benched: true as const } : {}),
+      }));
     return [...latest.values()]
       .sort((a, b) => b.createdAt - a.createdAt)
       .map((e) => {
@@ -61,6 +75,8 @@ export class ParticipantAdmin {
           rating: Math.round(e.rating),
           games: e.games,
           status: e.status,
+          candidates: candidateViews(e.userId),
+          candidateLimit: this.service.candidateLimitOf(e.userId),
         };
       });
   }
@@ -96,7 +112,7 @@ export class ParticipantAdmin {
   submitFor(userId: string, input: { language?: unknown; source?: unknown }): PublicEntry {
     const serial = this.serialOf(userId);
     if (this.ledger.isRevoked(serial)) throw new UserError('その人の招待コードは、失効しています', 409);
-    const entry = this.service.submit(userId, input, this.ledger.labelOf(serial)!, true);
+    const entry = this.service.submit(userId, input, this.ledger.labelOf(serial)!, { proxy: true });
     console.log(`[league] 管理 API で、${userId} のプログラムを、代わりに提出しました`);
     return entry;
   }

@@ -1,10 +1,10 @@
 // 参加者の一覧で、選んだ人への操作 (画面の下に固定した帯)。
-// 常に見えるのは印刷と 4 つのメニュー (期限・グループ・ログイン・その他) だけ。入力のある操作は、メニューの中。押せない操作は、出さない
+// 常に見えるのは印刷と 5 つのメニュー (期限・グループ・ログイン・候補・その他) だけ。入力のある操作は、メニューの中。押せない操作は、出さない
 
 import { useState } from 'react';
 import type { GroupView } from '../../../shared/ipc';
 import { ActionMenu, MenuItem, MenuSeparator } from '../../components/ActionMenu';
-import { LOGIN_KEEP_OPTIONS } from '../../format';
+import { CANDIDATE_OPTIONS, LOGIN_KEEP_OPTIONS } from '../../format';
 
 export function SelectionBar({
   count,
@@ -19,6 +19,7 @@ export function SelectionBar({
   onExtend,
   onMove,
   onKeep,
+  onCandidates,
   onCut,
   onRevoke,
 }: {
@@ -42,6 +43,8 @@ export function SelectionBar({
   onMove: (groupId: number) => void;
   /** ログインを残す長さ (LOGIN_KEEP_OPTIONS の値。'' はグループに従う) */
   onKeep: (value: string) => void;
+  /** 代表の候補の数 (CANDIDATE_OPTIONS の値。'' はグループに従う) */
+  onCandidates: (value: string) => void;
   onCut: () => void;
   onRevoke: () => void;
 }) {
@@ -50,6 +53,8 @@ export function SelectionBar({
   const [extendNoExpiry, setExtendNoExpiry] = useState(false);
   // 選んだ人のログインを残す長さ ('' は「決めない」= グループに従う)
   const [keepTo, setKeepTo] = useState('');
+  // 選んだ人の、代表の候補の数 ('' は「決めない」= グループに従う)
+  const [candidatesTo, setCandidatesTo] = useState('');
   // 選んだ人を移す先のグループ (ID。'' は、まだ選んでいない)
   const [moveTo, setMoveTo] = useState('');
 
@@ -161,6 +166,33 @@ export function SelectionBar({
                 ログアウトさせる… ({extendable} 人)
               </MenuItem>
             </>
+          )}
+        </ActionMenu>
+        <ActionMenu label="候補" placement="up" align="end" disabled={extendable === 0}>
+          {(close) => (
+            <div className="menu__form">
+              <label>
+                代表の候補の数{' '}
+                <select className="input" value={candidatesTo} onChange={(e) => setCandidatesTo(e.target.value)} aria-label="選んだ人の、代表の候補の数">
+                  {CANDIDATE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.value === '' ? 'グループに従う' : o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="menu__note">候補は、組み込みの AI とだけ戦い、順位表にのらないプログラムです。グループの設定より、この人だけの数が優先されます。すぐに効きます。減らすと、多いぶんの候補 (古いもの) は試合をお休みします (消えません)。</p>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => {
+                  close();
+                  onCandidates(candidatesTo);
+                }}
+              >
+                この数にする ({extendable} 人)
+              </button>
+            </div>
           )}
         </ActionMenu>
         <ActionMenu label="その他" placement="up" align="end" disabled={revokable === 0}>

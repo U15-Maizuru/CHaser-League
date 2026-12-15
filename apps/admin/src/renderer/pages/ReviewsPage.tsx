@@ -38,17 +38,19 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
   const { value: list, setValue: setList, error, reload } = useRemote<ReviewView[]>(() => bridge.reviews(), [refreshKey]);
   const { error: actionError, message, run } = useAction();
   const confirm = useConfirm();
-  /** 中身を開いている人 (通し番号) と、そのプログラム */
-  const [open, setOpen] = useState<{ serial: number; source: string | null; error: string | null } | null>(null);
+  /** 中身を開いている人 (通し番号) と、そのプログラム。entryId は、候補を開いているとき (代表なら undefined) */
+  const [open, setOpen] = useState<{ serial: number; entryId?: string; source: string | null; error: string | null } | null>(null);
 
-  const showSource = async (r: ReviewView) => {
-    if (open?.serial === r.serial) return setOpen(null);
-    setOpen({ serial: r.serial, source: null, error: null });
+  /** プログラムを開く・閉じる。entryId を渡すと、その候補 (候補も組み込みの AI と戦うので、読めるようにする) */
+  const showSource = async (r: ReviewView, entryId?: string, toggle = true) => {
+    if (toggle && open?.serial === r.serial) return setOpen(null);
+    const which = entryId ? { entryId } : {};
+    setOpen({ serial: r.serial, ...which, source: null, error: null });
     try {
-      const p = await unwrap(bridge.reviewSource(r.serial));
-      setOpen({ serial: r.serial, source: p?.source ?? '', error: p ? null : 'まだエントリーしていません' });
+      const p = await unwrap(bridge.reviewSource(r.serial, entryId));
+      setOpen({ serial: r.serial, ...which, source: p?.source ?? '', error: p ? null : entryId ? 'この候補のプログラムは、もうありません' : 'まだエントリーしていません' });
     } catch (e) {
-      setOpen({ serial: r.serial, source: null, error: errorText(e) });
+      setOpen({ serial: r.serial, ...which, source: null, error: errorText(e) });
     }
   };
 
@@ -106,6 +108,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
                     <>
                       {languageText(r.entry.language)}
                       <div className="muted small">{dateTime(r.entry.createdAt)}</div>
+                      {r.candidates && r.candidates.length > 0 ? <div className="muted small">ほかに、代表の候補 {r.candidates.length} つ</div> : null}
                     </>
                   ) : (
                     <span className="muted">まだエントリーしていません</span>
@@ -129,6 +132,18 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
               opened ? (
                 <tr key={`${r.serial}-source`} className="row--detail">
                   <td colSpan={6}>
+                    {r.candidates && r.candidates.length > 0 ? (
+                      <div className="inline" role="group" aria-label="読むプログラム">
+                        <button type="button" className={open.entryId === undefined ? 'btn btn--primary' : 'btn'} onClick={() => void showSource(r, undefined, false)}>
+                          代表
+                        </button>
+                        {r.candidates.map((c, i) => (
+                          <button key={c.id} type="button" className={open.entryId === c.id ? 'btn btn--primary' : 'btn'} title={`${languageText(c.language)} ・ ${dateTime(c.createdAt)} ・ ${c.wins} 勝 ${c.losses} 敗 ${c.draws} 分`} onClick={() => void showSource(r, c.id, false)}>
+                            候補 {r.candidates!.length - i}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                     {open.error ? (
                       <p className="muted">{open.error}</p>
                     ) : open.source === null ? (

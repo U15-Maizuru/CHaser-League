@@ -2,6 +2,7 @@ export * from './client.ts';
 export * from './code.ts';
 export * from './ledger.ts';
 export * from './login-keep.ts';
+export * from './candidates.ts';
 export * from './label.ts';
 export * from './ngwords.ts';
 export * from './visibility.ts';

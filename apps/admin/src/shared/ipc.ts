@@ -16,6 +16,8 @@ import type {
   DevicesView,
   DeviceView,
   FlagView,
+  CandidateView,
+  GroupChanges,
   GroupView,
   GroupVisibility,
   IssueResult,
@@ -52,6 +54,8 @@ export type {
   DevicesView,
   DeviceView,
   FlagView,
+  CandidateView,
+  GroupChanges,
   GroupView,
   GroupVisibility,
   IssueResult,
@@ -136,7 +140,8 @@ export interface AdminBridge {
   /** 許可待ちの人 (組み込みの AI とだけ対戦している人。古い順) */
   reviews(): Promise<Result<ReviewView[]>>;
   /** 許可待ちの人の、いまのプログラムの中身 (まだエントリーしていなければ null) */
-  reviewSource(serial: number): Promise<Result<ReviewProgram | null>>;
+  /** 許可待ちの人の、いまのプログラム (entryId を渡すと、その候補のプログラム) */
+  reviewSource(serial: number, entryId?: string): Promise<Result<ReviewProgram | null>>;
   /** 対戦を許可する (ほかの参加者とも対戦し、順位表にのる)。残りの一覧を返す */
   approveReview(serial: number): Promise<Result<ReviewView[]>>;
   /** 対戦の許可を取り消す (組み込みの AI とだけ対戦する)。一覧を返す */
@@ -146,8 +151,8 @@ export interface AdminBridge {
   groups(): Promise<Result<GroupView[]>>;
   /** グループを作る。validityDays: 既定のコードの期限 (日数。null: 期限なし。省略: サーバーの既定)。一覧を返す */
   createGroup(name: string, validityDays?: number | null, loginKeep?: LoginKeep): Promise<Result<GroupView[]>>;
-  /** グループの名前・コードの期限・ログインを残す長さ (null: 決めない)・参加者にグループの中の順位を見せるか を変える (一般参加のグループは、変えられない)。一覧を返す */
-  updateGroup(id: number, changes: { name?: string; validityDays?: number | null; loginKeep?: LoginKeep | null; showRanking?: boolean; visibility?: GroupVisibility; allowNickname?: boolean }): Promise<Result<GroupView[]>>;
+  /** グループの名前・コードの期限・ログインを残す長さ (null: 決めない)・参加者にグループの中の順位を見せるか・候補の数 (null: 決めない) を変える (一般参加のグループは、候補の数だけ)。一覧を返す */
+  updateGroup(id: number, changes: GroupChanges): Promise<Result<GroupView[]>>;
   /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
   cutGroupSessions(id: number): Promise<Result<null>>;
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
@@ -156,6 +161,8 @@ export interface AdminBridge {
   moveCodes(serials: number[], group: number): Promise<Result<number>>;
   /** 選んだ人だけの、ログインを残す長さを決める (null: 決めない = グループに従う)。次にログインしたときから効く。変えた数を返す */
   setLoginKeep(serials: number[], loginKeep: LoginKeep | null): Promise<Result<number>>;
+  /** 選んだ人だけの、代表の候補の数を決める (null: 決めない = グループに従う)。すぐに効く。変えた数を返す */
+  setCandidates(serials: number[], candidates: number | null): Promise<Result<number>>;
   /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま)。ログアウトさせた数を返す */
   cutSessions(serials: number[]): Promise<Result<number>>;
   /** 発行済みのコードの一覧 (新しい順。コードそのものは入らない) */
@@ -288,6 +295,7 @@ export const METHODS = [
   'deleteGroup',
   'moveCodes',
   'setLoginKeep',
+  'setCandidates',
   'cutSessions',
   'issued',
   'code',

@@ -23,6 +23,19 @@ export interface MyEntry {
   rank?: number;
   /** 自分のグループの中の順位 (順位がつき、グループの中の順位を見られるときだけ) */
   groupRank?: number;
+  /** 代表の候補 (組み込みの AI とだけ戦い、順位表にのらない) */
+  candidate?: boolean;
+  /** 候補の数が、運営の人の決めた数より多いので、試合をお休みしている候補 */
+  benched?: boolean;
+}
+
+/** 組み込みの AI 1 体との成績 (代表と候補を、同じ相手でくらべる) */
+export interface AnchorRecord {
+  id: string;
+  name: string;
+  wins: number;
+  draws: number;
+  losses: number;
 }
 
 export interface Me {
@@ -45,6 +58,10 @@ export interface Me {
   nicknameAllowed: boolean;
   /** 呼び名と、順位表と名前を見せる範囲 */
   profile: Profile;
+  /** 持てる代表の候補の数 (0 なら、候補は出せない。運営の人が決める) */
+  candidateLimit: number;
+  /** 代表と候補 (やめていないもの) の、組み込みの AI ごとの成績 (entryId → 成績) */
+  anchorRecords: Record<string, AnchorRecord[]>;
 }
 
 export type NameRequest = { nickname: string; state: 'pending' } | { nickname: string; state: 'rejected'; reason: string | null };
@@ -173,7 +190,11 @@ export const api = {
   me: () => call<Me>('GET', '/api/league/me'),
   source: (entryId: string) => call<{ source: string; language: Language; name: string }>('GET', `/api/league/me/entries/${encodeURIComponent(entryId)}/source`),
   /** 表示名は、サーバーが、ニックネームから決める。名前は送らない */
-  submit: (input: { language: Language; source: string }) => call<{ entry: MyEntry }>('POST', '/api/league/submissions', input),
+  submit: (input: { language: Language; source: string; candidate?: boolean }) => call<{ entry: MyEntry }>('POST', '/api/league/submissions', input),
+  /** 候補を代表にする (候補のプログラムが、代表の新しい版になる) */
+  promoteCandidate: (entryId: string) => call<{ entry: MyEntry }>('POST', `/api/league/me/candidates/${encodeURIComponent(entryId)}/promote`, {}),
+  /** 候補をやめる (プログラムは消える。成績と試合の記録は残る) */
+  withdrawCandidate: (entryId: string) => call('POST', `/api/league/me/candidates/${encodeURIComponent(entryId)}/withdraw`, {}),
   /** scope 'group': 自分のグループの中の順位 (ログインしていて、me.groupRanking のときだけ) */
   ranking: (scope: 'all' | 'group' = 'all') => call<Ranking>('GET', scope === 'group' ? '/api/league/ranking?scope=group' : '/api/league/ranking'),
   myPairs: () => call<{ pairs: PairSummary[] }>('GET', '/api/league/pairs?mine=1&limit=30'),

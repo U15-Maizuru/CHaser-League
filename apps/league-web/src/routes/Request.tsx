@@ -9,6 +9,7 @@ import {
   serializeRequest,
   REQUEST_GROUP_NAME_MAX,
   REQUEST_MAX_PEOPLE,
+  CANDIDATES_MAX,
   type IssueRequestInput,
 } from '@league/invite/request';
 import {
@@ -114,6 +115,8 @@ export function RequestPage() {
   const [showRanking, setShowRanking] = useState(true);
   const [allowNickname, setAllowNickname] = useState(true);
   const [visibility, setVisibility] = useState<GroupVisibility>({});
+  /** 代表の候補の数 ('' は決めない = 候補なし) */
+  const [candidates, setCandidates] = useState('');
   /** 一度でも保存を押したか (押すまでは、入れていない欄の問題を出さない) */
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -128,6 +131,7 @@ export function RequestPage() {
         ...(showRanking ? {} : { hideRanking: true as const }),
         ...(allowNickname ? {} : { noNickname: true as const }),
         ...(Object.keys(visibility).length > 0 ? { visibility } : {}),
+        ...(candidates === '' ? {} : { candidates: Number(candidates) }),
       },
       people:
         mode === 'temp'
@@ -135,7 +139,7 @@ export function RequestPage() {
           : { mode: 'names', labels: parseLabels(text) },
       codeDays: codeNoExpiry ? null : toInt(codeDays),
     }),
-    [requester, contact, title, date, note, groupName, loginKeep, showRanking, allowNickname, visibility, mode, prefix, count, start, tempNoExpiry, tempDays, text, codeNoExpiry, codeDays],
+    [requester, contact, title, date, note, groupName, loginKeep, showRanking, allowNickname, visibility, candidates, mode, prefix, count, start, tempNoExpiry, tempDays, text, codeNoExpiry, codeDays],
   );
   const check = useMemo(() => checkRequest(input), [input]);
   const labels = requestLabels(input.people);
@@ -287,6 +291,16 @@ export function RequestPage() {
             <label className="league-check">
               <input type="checkbox" checked={allowNickname} onChange={(e) => setAllowNickname(e.target.checked)} /> 参加者が、ニックネームを申し込める (外すと、自動でつく呼び名だけ)
             </label>
+            <Field label="代表の候補の数" hint="候補は、順位表にのせずに、組み込みの AI とだけ戦わせて試せるプログラムです (代表とは別に持てる数)">
+              <select className="input" value={candidates} onChange={(e) => setCandidates(e.target.value)}>
+                <option value="">使わない (候補なし)</option>
+                {Array.from({ length: CANDIDATES_MAX }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n} つまで
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field label="順位表にのせる範囲 (はじめは)" hint="参加者は、マイページで変えられます">
               <select className="input" value={visibility.rankingDefault ?? ''} onChange={(e) => setVisibility(setScope(visibility, 'rankingDefault', e.target.value))}>
                 {RANKING_SCOPES.map((s) => (

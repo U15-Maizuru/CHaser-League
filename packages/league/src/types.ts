@@ -13,6 +13,11 @@ export interface Entry {
   ratedAt: number;
   /** 組み込みの Bot (AI) か。レーティングは、参加者と同じように試合で動く。違いは、名前の付け直し・停止・対戦から外れることがない点だけ */
   fixed: boolean;
+  /**
+   * 代表の候補か。候補は、組み込みの AI とだけ対戦して、順位表にのらない (改良した版を、代表のレーティングに触れずに試す)。
+   * 候補の試合では、相手の組み込みの AI のレーティング・成績は動かさない。ないときは代表 (前の版の保存には、ない)
+   */
+  candidate?: true;
   status: EntryStatus;
   suspendedReason?: string;
   createdAt: number;

@@ -8,7 +8,7 @@
 //   POST /api/league/join         一般参加: その場で参加して、クッキーが付く。参加コードが返る
 //   GET  /api/league/me           ログイン必要 (未ログインは 401)
 //   POST /api/league/login        { code } → クッキーが付く
-//   POST /api/league/submissions  { language, source }
+//   POST /api/league/submissions  { language, source, candidate? }
 
 import { t } from '../i18n';
 
@@ -49,6 +49,10 @@ export interface LeagueEntry {
   rating: number;
   games: number;
   createdAt: number;
+  /** 状態 (古いサーバーのテストなどでは、ないことがある) */
+  status?: 'active' | 'suspended' | 'retired';
+  /** 代表の候補 (組み込みの AI とだけ戦い、順位表にのらない) */
+  candidate?: boolean;
 }
 
 export interface LeagueMe {
@@ -58,6 +62,8 @@ export interface LeagueMe {
   /** リーグが受け付けている言語 */
   languages: string[];
   entries: LeagueEntry[];
+  /** 持てる代表の候補の数 (古いサーバーは返さない。そのときは 0 とみなす) */
+  candidateLimit?: number;
 }
 
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
@@ -110,9 +116,12 @@ export const league = {
     return await call<{ code: string }>('POST', '/join', {});
   },
 
-  /** プログラムを出す (ブロックは、JavaScript にしたもの)。新しく出すと、前の提出と入れ替わる (レーティングは引き継がれる) */
-  async submit(source: string, language: LeagueLanguage = 'javascript'): Promise<{ entry: LeagueEntry }> {
-    return await call<{ entry: LeagueEntry }>('POST', '/submissions', { language, source });
+  /**
+   * プログラムを出す (ブロックは、JavaScript にしたもの)。新しく出すと、前の代表と入れ替わる (レーティングは引き継がれる)。
+   * candidate: 代表の候補として出す (代表はそのまま。組み込みの AI とだけ戦う)
+   */
+  async submit(source: string, language: LeagueLanguage = 'javascript', candidate = false): Promise<{ entry: LeagueEntry }> {
+    return await call<{ entry: LeagueEntry }>('POST', '/submissions', { language, source, ...(candidate ? { candidate: true } : {}) });
   },
 };
 
@@ -130,7 +139,15 @@ export function emptyText(language: LeagueLanguage): string {
   return language === 'python' ? t('プログラムがありません。ひな形から作ってみよう。') : t('ブロックがありません。「CHaser に参加する」ブロックから作ってみよう。');
 }
 
-/** いちばん新しい提出 (まだなければ null) */
+/** いちばん新しい代表 (まだなければ null)。代表の候補は、見ない */
 export function latestEntry(me: LeagueMe): LeagueEntry | null {
-  return me.entries.reduce<LeagueEntry | null>((best, e) => (best === null || e.createdAt > best.createdAt ? e : best), null);
+  return me.entries.filter((e) => !e.candidate).reduce<LeagueEntry | null>((best, e) => (best === null || e.createdAt > best.createdAt ? e : best), null);
+}
+
+/** 代表の候補を、いま足せるか (持てる数があり、まだいっぱいでなく、先に代表がいる) */
+export function candidateRoom(me: LeagueMe): boolean {
+  const limit = me.candidateLimit ?? 0;
+  const latest = latestEntry(me);
+  if (limit <= 0 || !latest || latest.status === 'retired') return false;
+  return me.entries.filter((e) => e.candidate && e.status !== 'retired').length < limit;
 }

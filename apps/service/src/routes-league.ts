@@ -175,6 +175,10 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
       languages: config.languages,
       // 順位のついた参加者には、全体の順位 (rank) と、グループの中の順位 (groupRank。見られる人だけ) が付く。順位表にのせていなくても、のせていたら何位か
       entries: service.entriesOf(s.userId).map((e) => ({ ...e, ...ranks.get(e.id) })),
+      // 持てる代表の候補の数 (0 なら、候補は出せない。グループ・個人の設定)
+      candidateLimit: service.candidateLimitOf(s.userId),
+      // 代表と候補 (やめていないもの) の、組み込みの AI ごとの成績 (entryId → 成績。同じ相手で比べるため)
+      anchorRecords: service.anchorRecordsOf(s.userId),
       groupRanking: group !== null,
       // 許可待ち (運営の人が確かめるまで、組み込みの AI とだけ対戦する)。理由は本人に見せない
       underReview: ledger.isUnderReview(s.serial),
@@ -248,9 +252,31 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
     auth,
     requireJson,
     handle((req, res) => {
-      const body = (req.body ?? {}) as { language?: unknown; source?: unknown };
-      const entry = service.submit(me(res).userId, body, nicknameOf(me(res)));
+      const body = (req.body ?? {}) as { language?: unknown; source?: unknown; candidate?: unknown };
+      const entry = service.submit(me(res).userId, body, nicknameOf(me(res)), { candidate: body.candidate === true });
       res.status(201).json({ ok: true, entry });
+    }),
+  );
+
+  // 代表の候補を、代表にする (候補のプログラムが、代表の新しい版になる)
+  router.post(
+    '/me/candidates/:id/promote',
+    auth,
+    requireJson,
+    handle((req, res) => {
+      const entry = service.promoteCandidate(me(res).userId, String(req.params.id), nicknameOf(me(res)));
+      res.json({ ok: true, entry });
+    }),
+  );
+
+  // 代表の候補をやめる (プログラムは消える。成績と試合の記録は残る)
+  router.post(
+    '/me/candidates/:id/withdraw',
+    auth,
+    requireJson,
+    handle((req, res) => {
+      service.withdrawCandidate(me(res).userId, String(req.params.id));
+      res.json({ ok: true });
     }),
   );
 

@@ -7,7 +7,7 @@ import { Banner } from '../components/Card';
 import { useConfirm } from '../components/ConfirmProvider';
 import { InviteCards } from '../components/InviteCards';
 import { bridge, errorText, unwrap } from '../bridge';
-import { expiryText, loginKeepOfValue } from '../format';
+import { candidatesOfValue, expiryText, loginKeepOfValue } from '../format';
 import { useAction } from '../hooks';
 import { ExcludeDialog, RevokeDialog } from './people/PeopleDialogs';
 import { PersonPanel } from './people/PersonPanel';
@@ -20,9 +20,9 @@ import { battleText, filterPeople, hasProgramOf, joinPeople, type CodeFilter, ty
  * 目的で、置き場所を分ける。
  * - 表: 見て、探して、選ぶだけ (行にボタンを並べない)。
  * - 1 人の対応 (日ごろの問い合わせ): 行を押して開いた中で。名前・招待コード・プログラムと対戦の 3 つに分け、状態とできることを並べる。
- * - 何人かにまとめて (講習会の前後): 行にチェックを入れて、画面の下に固定した帯から。常に見えるのは印刷と 4 つのメニュー (期限・グループ・ログイン・その他)。入力は、メニューの中。
+ * - 何人かにまとめて (講習会の前後): 行にチェックを入れて、画面の下に固定した帯から。常に見えるのは印刷と 5 つのメニュー (期限・グループ・ログイン・候補・その他)。入力は、メニューの中。
  * 押せない操作は、出さない。
- * 選んだ人への操作は、行にチェックを入れて、下の帯から (招待カードの印刷・期限の延長・グループを移す・ログイン・失効)。
+ * 選んだ人への操作は、行にチェックを入れて、下の帯から (招待カードの印刷・期限の延長・グループを移す・ログイン・候補の数・失効)。
  * 失効は、その人のプログラムも消す (対戦とランキングからも外れる。元に戻せない)。確認の画面で、起きることを見せてから行う
  */
 export function PeopleList({
@@ -217,6 +217,22 @@ export function PeopleList({
       setSelected(new Set());
       await load();
       return changed === 0 ? '選んだ人は、すでにその設定です' : `${changed} 人のログインを残す長さを変えました (次にログインしたときから)`;
+    });
+
+  /** 選んだ人だけの、代表の候補の数を決める (グループの設定より優先。すぐに効く) */
+  const setCandidates = (value: string) =>
+    run(async () => {
+      const targets = selectedCodes.filter((c) => c.status !== 'revoked');
+      if (targets.length === 0) return '失効していないコードのある人を選んでください';
+      const changed = await unwrap(
+        bridge.setCandidates(
+          targets.map((c) => c.serial),
+          candidatesOfValue(value),
+        ),
+      );
+      setSelected(new Set());
+      await load();
+      return changed === 0 ? '選んだ人は、すでにその設定です' : `${changed} 人の、代表の候補の数を変えました`;
     });
 
   /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま) */
@@ -546,6 +562,7 @@ export function PeopleList({
               onExtend={(how) => void extend(how)}
               onMove={(groupId) => void moveSelected(groupId)}
               onKeep={(value) => void setKeep(value)}
+              onCandidates={(value) => void setCandidates(value)}
               onCut={() => void cutSelected()}
               onRevoke={() => setRevokeDialog(revokeTargets.map((c) => c.serial))}
             />

@@ -62,6 +62,7 @@ describe('依頼の検査', () => {
     expect(checkRequest({ ...names(['a']), codeDays: 0 }).errors).toContain('コードの期限は 1〜3000 日にしてください');
     expect(checkRequest({ ...names(['a']), group: { name: 'g', visibility: { rankingDefault: 'public', rankingMax: 'group' } } }).errors).toHaveLength(1);
     expect(checkRequest({ ...names(['a']), group: { name: 'g', loginKeep: 99 } }).errors).toContain('ログインを残す長さの指定が正しくありません');
+    expect(checkRequest({ ...names(['a']), group: { name: 'g', candidates: 6 } }).errors).toContain('候補の数は 0〜5 にしてください');
   });
 });
 
@@ -69,7 +70,7 @@ describe('依頼ファイル', () => {
   it('作って、読むと、元に戻る', () => {
     const input: IssueRequestInput = {
       ...names([' はやぶさ ', '', 'つばめ']),
-      group: { name: ' 〇〇小  12/20 ', loginKeep: 'browser', hideRanking: true, noNickname: true, visibility: { rankingMax: 'group' } },
+      group: { name: ' 〇〇小  12/20 ', loginKeep: 'browser', hideRanking: true, noNickname: true, visibility: { rankingMax: 'group' }, candidates: 2 },
     };
     const request = buildRequest(input, new Date('2026-12-05T01:00:00Z'));
     expect(request.kind).toBe(REQUEST_KIND);
@@ -106,10 +107,10 @@ describe('依頼ファイル', () => {
 
   it('正しくないグループの設定は、読み飛ばして知らせる', () => {
     const request = buildRequest(names(['a']));
-    const text = JSON.stringify({ ...request, group: { name: 'g', loginKeep: 99, visibility: { rankingMax: 'everyone' } } });
+    const text = JSON.stringify({ ...request, group: { name: 'g', loginKeep: 99, visibility: { rankingMax: 'everyone' }, candidates: 9 } });
     const parsed = parseRequest(text);
     expect(parsed.ok && parsed.request.group).toEqual({ name: 'g' });
-    expect(parsed.ok && parsed.dropped).toEqual(['ログインを残す長さ', '順位表と名前を見せる範囲']);
+    expect(parsed.ok && parsed.dropped).toEqual(['ログインを残す長さ', '順位表と名前を見せる範囲', '候補の数']);
   });
 
   it('ファイル名: グループ名と実施日。使えない文字は _', () => {

@@ -5,7 +5,7 @@ import { ActionMessages } from '../components/ActionMessages';
 import { Banner, Card } from '../components/Card';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { bridge, unwrap } from '../bridge';
-import { LOGIN_KEEP_OPTIONS, dateTime, loginKeepOfValue, loginKeepText, loginKeepValue } from '../format';
+import { CANDIDATE_OPTIONS, LOGIN_KEEP_OPTIONS, candidatesOfValue, candidatesText, candidatesValue, dateTime, loginKeepOfValue, loginKeepText, loginKeepValue } from '../format';
 import { useAction, useRemote } from '../hooks';
 import { GroupVisibilityFields, visibilityProblem, visibilitySummary } from './GroupVisibilityFields';
 
@@ -16,17 +16,18 @@ function summaryOf(g: GroupView): string {
   const days = g.fixed ? `${daysText(g.validityDays)} (サーバーの設定)` : daysText(g.validityDays);
   const keep = g.loginKeep === undefined ? '' : ` ・ ログイン: ${loginKeepText(g.loginKeep)}`;
   const rank = g.hideRanking ? ' ・ グループの順位: 見せない' : '';
-  return `${days}${keep}${rank}${visibilitySummary(g.visibility)}`;
+  const cand = g.candidates === undefined || g.candidates === 0 ? '' : ` ・ ${candidatesText(g.candidates)}`;
+  return `${days}${keep}${rank}${cand}${visibilitySummary(g.visibility)}`;
 }
 
 /**
  * グループ (講習会・大会などの単位) の管理: 作る・設定を直す・ログアウトさせる・消す。
  * 設定は、コードの期限 (日数。一括発行と期限の延長の既定) と、ログインを残す長さ (共用のパソコンの講習会は「ブラウザを閉じるまで」) と、
  * 参加者にグループの中の順位を見せるか (既定は見せる。一般参加のグループは、いつも見せない) と、
- * 順位表と名前を見せる範囲 (参加者が選ぶ前の最初の値と、上限)。
+ * 順位表と名前を見せる範囲 (参加者が選ぶ前の最初の値と、上限) と、代表の候補の数 (既定は候補なし)。
  * 行に常に見えるのは「一覧で見る」と「操作」だけ。設定を直す・ログアウトさせる・消すは、「操作」の中 (消すのは、赤)。
  * メンバー (失効したコードも含む) がいるグループは、消せない (先に、別のグループへ移す)。
- * 一般参加のグループは、固定 (設定の変更と、削除はできない。コードの期限は、サーバーの設定)
+ * 一般参加のグループは、固定 (変えられるのは候補の数だけ。削除はできない。コードの期限は、サーバーの設定)
  */
 export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMembers?: (id: number) => void; onIssue?: (id: number) => void; onShowRanking?: (id: number) => void }) {
   const { value: groups, setValue: setGroups, error, reload } = useRemote<GroupView[]>(() => bridge.groups());
@@ -38,7 +39,9 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
   const [newNoExpiry, setNewNoExpiry] = useState(false);
   const [newKeep, setNewKeep] = useState('');
   // 設定を直している (1 枚のダイアログ)
-  const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean; keep: string; showRanking: boolean; allowNickname: boolean; visibility: GroupVisibility } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean; keep: string; showRanking: boolean; allowNickname: boolean; visibility: GroupVisibility; candidates: string } | null>(null);
+  // 一般参加のグループの、候補の数を直している (変えられるのは、これだけ)
+  const [editingFixed, setEditingFixed] = useState<{ id: number; name: string; candidates: string } | null>(null);
   // ログアウトさせる・消す の確認
   const [cutting, setCutting] = useState<GroupView | null>(null);
   const [deleting, setDeleting] = useState<GroupView | null>(null);
@@ -67,12 +70,29 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
       await run(async () => {
         const name = e.name.trim();
         const validityDays = e.noExpiry ? null : Number(e.days);
-        setGroups(await unwrap(bridge.updateGroup(e.id, { name, validityDays, loginKeep: loginKeepOfValue(e.keep) ?? null, showRanking: e.showRanking, allowNickname: e.allowNickname, visibility: e.visibility })));
+        setGroups(
+          await unwrap(bridge.updateGroup(e.id, { name, validityDays, loginKeep: loginKeepOfValue(e.keep) ?? null, showRanking: e.showRanking, allowNickname: e.allowNickname, visibility: e.visibility, candidates: candidatesOfValue(e.candidates) })),
+        );
         return `グループ「${name}」の設定を直しました`;
       });
     } finally {
       setBusy(false);
       setEditing(null);
+    }
+  };
+
+  const saveFixed = async () => {
+    if (!editingFixed) return;
+    const e = editingFixed;
+    setBusy(true);
+    try {
+      await run(async () => {
+        setGroups(await unwrap(bridge.updateGroup(e.id, { candidates: candidatesOfValue(e.candidates) })));
+        return `「${e.name}」の候補の数を直しました`;
+      });
+    } finally {
+      setBusy(false);
+      setEditingFixed(null);
     }
   };
 
@@ -197,7 +217,21 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                           一覧で見る
                         </button>
                       ) : null}
-                      {g.fixed ? null : (
+                      {g.fixed ? (
+                        <ActionMenu label="操作" align="end">
+                          {(close) => (
+                            <MenuItem
+                              title="一般参加のグループで変えられるのは、候補の数だけです"
+                              onClick={() => {
+                                close();
+                                setEditingFixed({ id: g.id, name: g.name, candidates: candidatesValue(g.candidates) });
+                              }}
+                            >
+                              候補の数を直す…
+                            </MenuItem>
+                          )}
+                        </ActionMenu>
+                      ) : (
                         <ActionMenu label="操作" align="end">
                           {(close) => (
                             <>
@@ -223,6 +257,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                                     showRanking: g.hideRanking !== true,
                                     allowNickname: g.noNickname !== true,
                                     visibility: { ...g.visibility },
+                                    candidates: candidatesValue(g.candidates),
                                   });
                                 }}
                               >
@@ -319,6 +354,15 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
             <p className="menu__note">コードの期限は、一括発行と期限の延長の既定です。ログインの設定は、次にログインしたときから効きます (いまのログインは、そのまま)。</p>
             <p className="menu__note">グループの中の順位は、リーグの画面のランキングに「自分のグループ」として出ます (グループの名前は出ません)。比べさせたくない授業などでは、外します。</p>
             <GroupVisibilityFields value={editing.visibility} onChange={(visibility) => setEditing({ ...editing, visibility })} />
+            <CandidatesField value={editing.candidates} onChange={(candidates) => setEditing({ ...editing, candidates })} />
+          </div>
+        </ConfirmDialog>
+      ) : null}
+
+      {editingFixed ? (
+        <ConfirmDialog title={`「${editingFixed.name}」の候補の数`} confirmLabel="保存" busy={busy} onConfirm={() => void saveFixed()} onCancel={() => setEditingFixed(null)}>
+          <div className="menu__form">
+            <CandidatesField value={editingFixed.candidates} onChange={(candidates) => setEditingFixed({ ...editingFixed, candidates })} />
           </div>
         </ConfirmDialog>
       ) : null}
@@ -335,6 +379,27 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
           <p>メンバーのいないグループです。消しても、コードやプログラムには影響しません。</p>
         </ConfirmDialog>
       ) : null}
+    </>
+  );
+}
+
+/** 代表の候補の数 (グループの設定)。候補は、組み込みの AI とだけ戦い、順位表にのらない版 */
+function CandidatesField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <>
+      <label>
+        代表の候補の数{' '}
+        <select className="input" value={value} onChange={(ev) => onChange(ev.target.value)} aria-label="代表の候補の数">
+          {CANDIDATE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="menu__note">
+        候補は、代表とは別にエントリーできるプログラムです。組み込みの AI とだけ戦い、順位表にはのりません (改良した版を、代表のレーティングに触れずに試せます)。参加者の一覧で、一人ずつの数も決められます (そちらが優先)。減らすと、多いぶんの候補 (古いもの) は、すぐに試合をお休みします (消えません)。
+      </p>
     </>
   );
 }

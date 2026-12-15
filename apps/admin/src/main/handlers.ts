@@ -1,7 +1,7 @@
 // 画面から頼まれる操作の中身。Electron に依存しない (ファイルの保存・タイマーは、受け取った部品を使う) ので、テストできる。
 // 本サーバーとの通信は、@league/invite の AdminClient (CLI の `invite remote` と同じもの) を使う。
 
-import { AdminClient, AdminError, checkGroupVisibility, entriesToCsv, isLoginKeep, rankingToCsv, type AdminStatus } from '@league/invite/client';
+import { AdminClient, AdminError, checkGroupVisibility, entriesToCsv, isCandidateCount, isLoginKeep, rankingToCsv, type AdminStatus } from '@league/invite/client';
 import { fetchBackupUnlessEmpty, hasContent, type BackupManager } from '@league/ops';
 import type { BackupStatus, Handlers, Result, SavedFile } from '../shared/ipc.js';
 import { SettingsStore, normalizeServerUrl } from './settings.js';
@@ -144,7 +144,11 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
     reviews: () => wrap(() => client().reviews()),
 
-    reviewSource: (serial) => wrap(() => client().reviewSource(serialOf(serial))),
+    reviewSource: (serial, entryId) =>
+      wrap(async () => {
+        if (entryId !== undefined && (typeof entryId !== 'string' || entryId.length > 64)) throw new Error('プログラムの指定が正しくありません');
+        return await client().reviewSource(serialOf(serial), entryId);
+      }),
 
     approveReview: (serial) =>
       wrap(async () => {
@@ -193,6 +197,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         if (c.loginKeep !== undefined && c.loginKeep !== null && !isLoginKeep(c.loginKeep)) throw new Error('ログインを残す長さが正しくありません');
         if (c.showRanking !== undefined && typeof c.showRanking !== 'boolean') throw new Error('グループの中の順位を見せるかが正しくありません');
         if (c.allowNickname !== undefined && typeof c.allowNickname !== 'boolean') throw new Error('ニックネームを使うかが正しくありません');
+        if (c.candidates !== undefined && c.candidates !== null && !isCandidateCount(c.candidates)) throw new Error('候補の数が正しくありません');
         if (c.visibility !== undefined) {
           const problem = checkGroupVisibility(c.visibility);
           if (problem) throw new Error(problem);
@@ -204,6 +209,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
           ...(c.showRanking !== undefined ? { showRanking: c.showRanking } : {}),
           ...(c.visibility !== undefined ? { visibility: c.visibility } : {}),
           ...(c.allowNickname !== undefined ? { allowNickname: c.allowNickname } : {}),
+          ...(c.candidates !== undefined ? { candidates: c.candidates } : {}),
         });
       }),
 
@@ -230,6 +236,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       wrap(async () => {
         if (loginKeep !== null && !isLoginKeep(loginKeep)) throw new Error('ログインを残す長さが正しくありません');
         return await client().setLoginKeep(serialList(serials, 5000), loginKeep);
+      }),
+
+    setCandidates: (serials, candidates) =>
+      wrap(async () => {
+        if (candidates !== null && !isCandidateCount(candidates)) throw new Error('候補の数が正しくありません');
+        return await client().setCandidates(serialList(serials, 5000), candidates);
       }),
 
     cutSessions: (serials) => wrap(async () => await client().cutSessions(serialList(serials, 5000))),

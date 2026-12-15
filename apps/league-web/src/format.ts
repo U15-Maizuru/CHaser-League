@@ -23,8 +23,9 @@ export function languageText(language: Language | null): string {
   return language === 'python' ? 'Python' : language === 'javascript' ? t('ブロック') : '-';
 }
 
-export function statusText(e: Pick<MyEntry, 'status'>): string {
-  return e.status === 'active' ? t('参加中') : e.status === 'retired' ? t('入れ替え済み') : t('お休み中');
+export function statusText(e: Pick<MyEntry, 'status' | 'candidate' | 'benched'>): string {
+  if (e.status === 'retired') return e.candidate ? t('終わった候補') : t('入れ替え済み');
+  return e.status === 'active' && !e.benched ? t('参加中') : t('お休み中');
 }
 
 export function dateTime(ms: number): string {

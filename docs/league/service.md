@@ -121,11 +121,13 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/league/logout` | |
 | `POST /api/league/me/nickname` `{nickname}` | ニックネームを申し込む (検査を通ったものだけ。承認待ちの前の申請は置き換わる)。管理者が承認するまで、名前は変わらない |
 | `POST /api/league/me/nickname/cancel` | 出した申請を取り下げる (承認待ち・却下の、どちらも消す) |
-| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、出した申請 (`nameRequest`: 承認待ち `pending`、または却下 `rejected` と理由。なければ null)、ニックネーム (`nickname`。発行のときに決まったもの。**仮IDのままの人は、呼び名**が入り、`provisional: true`)、呼び名と、順位表と名前を見せる範囲 (`profile`: `codename`・いま効いている `ranking` と `nickname`・選べる `rankingChoices` と `nicknameChoices`・`inGroup`・`hidden`)。順位のついた参加者には、全体の順位 (`rank`) と、自分のグループの中の順位 (`groupRank`。見られる人だけ) が付く (順位表にのせていなくても、のせていたら何位か)。`groupRanking`: 自分のグループの中の順位を見られるか ([グループの中の順位](#グループの中の順位))。`underReview`: 許可待ち (組み込みの AI とだけ対戦する。理由は返さない)。お休み中の提出の `suspendedReason` は、参加者に見せる文 ([一般参加と許可待ち](#一般参加と許可待ち)) |
+| `GET /api/league/me` | 自分の参加者 (提出したバージョン) と成績、受け付けている言語、出した申請 (`nameRequest`: 承認待ち `pending`、または却下 `rejected` と理由。なければ null)、ニックネーム (`nickname`。発行のときに決まったもの。**仮IDのままの人は、呼び名**が入り、`provisional: true`)、呼び名と、順位表と名前を見せる範囲 (`profile`: `codename`・いま効いている `ranking` と `nickname`・選べる `rankingChoices` と `nicknameChoices`・`inGroup`・`hidden`)。順位のついた参加者には、全体の順位 (`rank`) と、自分のグループの中の順位 (`groupRank`。見られる人だけ) が付く (順位表にのせていなくても、のせていたら何位か)。`groupRanking`: 自分のグループの中の順位を見られるか ([グループの中の順位](#グループの中の順位))。`underReview`: 許可待ち (組み込みの AI とだけ対戦する。理由は返さない)。お休み中の提出の `suspendedReason` は、参加者に見せる文 ([一般参加と許可待ち](#一般参加と許可待ち))。`candidateLimit`: 持てる代表の候補の数。提出には、候補の印 `candidate` と、数を超えて対戦しない候補の印 `benched` が付く。`anchorRecords`: 組み込みの AI ごとの、提出ごとの成績 (候補と代表をくらべる表に使う) ([代表の候補](#代表の候補)) |
 | `GET /api/league/me/codenames` | 公開用の呼び名の候補 (ほかの人が使っていないもの 4 つ) |
 | `POST /api/league/me/profile` `{codename?, ranking?, nickname?}` | 呼び名 (候補の表のもの) と、順位表にのせる範囲・ニックネームを見せる範囲 ([順位表と名前を見せる範囲](#順位表と名前を見せる範囲))。グループの「選べるのは」より広いものは 400 |
 | `GET /api/league/me/entries/:id/source` | 自分が提出したプログラム |
-| `POST /api/league/submissions` `{language, source}` | 提出。30秒に1回・1日30回まで。**名前を送っても使わず、ニックネームが表示名になる** |
+| `POST /api/league/submissions` `{language, source, candidate?}` | 提出。30秒に1回・1日30回まで。**名前を送っても使わず、ニックネームが表示名になる**。`candidate: true` なら代表の候補として出す (持てる数が 0 なら 403、代表がまだなければ 400、いっぱいなら 409) |
+| `POST /api/league/me/candidates/:id/promote` | 候補を代表にする (候補は退役し、同じプログラムが代表の新しい版になる)。頻度の制限に数えず、プログラムの検査もし直さない |
+| `POST /api/league/me/candidates/:id/withdraw` | 候補をやめる (退役させる) |
 | `GET /api/league/ranking` | 順位表 (`ranked`・`provisional`、組み込みの AI は別枠の `anchors` に段階・戦い方つき)。`userId` は返さない。のる人と名前は、見る人で決まる ([順位表と名前を見せる範囲](#順位表と名前を見せる範囲))。のる人だけで順位を付け直す。管理アプリで公開している間は、ログインなしでも見られる (「だれでも」にした人だけがのる)。`?scope=group`: ログインしている人の、**自分のグループの中の順位** (見られない人は 403、ログインしていなければ 401) |
 | `GET /api/league/pairs?mine=1` | 最近の対戦 |
 | `GET /api/league/pairs/:id` | 2試合の記録 (棋譜)。Bot のログは本人のぶんだけ |
@@ -143,17 +145,18 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/name-requests/:serial/reject` `{reason?}` | 却下する (理由は本人に見える) |
 | `POST /api/admin/name-requests/approve-all` `{serials?}` | 警告のない申請を、まとめて承認する。承認した数 `approved` と、承認しなかったもの `skipped` を返す |
 | `POST /api/admin/groups` `{name, validityDays?, loginKeep?}` | グループを作る (同じ名前は 409。コードの期限（日数）を省くとサーバーの既定、`null` は期限なし。`loginKeep`: `"browser"` か 1〜30 の日数) |
-| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?, showRanking?, visibility?}` | グループの名前・既定のコードの期限（日数）・ログインを残す長さ・参加者にグループの中の順位を見せるか (`showRanking`。既定は見せる。一覧では、見せないグループに `hideRanking: true`)・順位表と名前を見せる範囲の「はじめは」と「選べるのは」 (`visibility`: `{rankingDefault?, rankingMax?, nicknameDefault?, nicknameMax?}`。まるごと置き換える。`{}` で決まりなし。「はじめは」が「選べるのは」より広いと 400) を変える (`loginKeep: null` は「決めない」。一般参加のグループは 409) |
+| `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?, showRanking?, visibility?}` | グループの名前・既定のコードの期限（日数）・ログインを残す長さ・参加者にグループの中の順位を見せるか (`showRanking`。既定は見せる。一覧では、見せないグループに `hideRanking: true`)・順位表と名前を見せる範囲の「はじめは」と「選べるのは」 (`visibility`: `{rankingDefault?, rankingMax?, nicknameDefault?, nicknameMax?}`。まるごと置き換える。`{}` で決まりなし。「はじめは」が「選べるのは」より広いと 400)・代表の候補の数 (`candidates`: 0〜5。`null` は「決めない」= 0) を変える (`loginKeep: null` は「決めない」。一般参加のグループで変えられるのは `candidates` だけで、ほかは 409) |
 | `POST /api/admin/groups/:id/cut-sessions` | このグループの全員をログアウトさせる (コードもプログラムも、そのまま) |
 | `POST /api/admin/groups/:id/delete` | グループを消す (メンバーがいる・一般参加のグループは 409) |
 | `POST /api/admin/codes/move` `{serials, group}` | 選んだコードを、既存のグループへ移す (一般参加のグループへは移せない) |
 | `POST /api/admin/codes/revoke` `{serials}` | 選んだコードを、まとめて失効させる (プログラムも消す。すでに失効している人は、残っているプログラムだけ消す) |
 | `POST /api/admin/codes/login-keep` `{serials, loginKeep}` | 選んだ人だけのログインを残す長さを決める (`null`: グループに従う)。次にログインしたときから効く |
 | `POST /api/admin/codes/cut-sessions` `{serials}` | 選んだ人をログアウトさせる (失効した人は数えない)。ログアウトさせた数を `cut` で返す |
+| `POST /api/admin/codes/candidates` `{serials, candidates}` | 選んだ人だけの、代表の候補の数を決める (0〜5。`null`: グループに従う)。下げても候補は消さず、数を超えたぶん (古いほう) はお休み |
 | `POST /api/admin/codes/extend` `{serials, days?, noExpiry?}` | 選んだコードの期限を延ばす (縮めない。日数を省くと、それぞれのグループの既定)。コードは変わらない |
-| `GET /api/admin/participants` | 参加者 (提出した人) の一覧。ユーザーごとに、いちばん新しい提出の名前・成績・状態と、対戦から外しているか |
+| `GET /api/admin/participants` | 参加者 (提出した人) の一覧。ユーザーごとに、いちばん新しい代表の名前・成績・状態と、対戦から外しているか。代表の候補 (`candidates`: 名前・成績・状態・お休みか) と、持てる数 (`candidateLimit`) |
 | `POST /api/admin/participants/:userId/nickname` `{nickname}` | ニックネームの付け直し (検査を通ったものだけ)。台帳・リーグの表示名・提出・棋譜の名前を、まとめて変える |
-| `POST /api/admin/participants/:userId/submission` `{language, source}` | 代理提出 (本人の許可を得て預かったプログラムを、その人の提出として登録する)。表示名・検査・頻度の制限は本人の提出と同じ。失効したコードの人は 409。本人のマイページに「(運営の人が代わりにエントリー)」と出る (`proxy`) |
+| `POST /api/admin/participants/:userId/submission` `{language, source}` | 代理提出 (いつも代表として出す。本人の許可を得て預かったプログラムを、その人の提出として登録する)。表示名・検査・頻度の制限は本人の提出と同じ。失効したコードの人は 409。本人のマイページに「(運営の人が代わりにエントリー)」と出る (`proxy`) |
 | `POST /api/admin/participants/:userId/hidden` `{hidden}` | 公開ランキングで、ニックネームを出さない (本人の許可より優先)・出せるようにする |
 | `GET /api/admin/settings` / `POST /api/admin/settings` `{activeWithinDays?, paused?, anchorsEnabled?, publicRankingHours?, joinHours?}` | 対戦から外すまでの日数 (環境変数より優先)・試合の一時停止 (実行プログラムに新しい試合を渡さない)・組み込みの AI を使うか (環境変数より優先。設定の `anchors` に定義と成績)・ランキングの公開と一般参加の受付 (時間を決めて始める。1〜720 時間。0 ですぐにやめる。時間が来ると自動で戻る)。どれかが正しくなければ、何も変えない。`settings.json` に残る |
 | `GET /api/admin/ranking` `?group=ID&posting=1` | 順位表 (全員とニックネーム。行に、本人が選んだ順位表にのせる範囲 `visibility`)。大会の結果の書き出し・印刷に使う。`posting=1` は**掲示用**: 参加者が見るのと同じ (のせていない人を除いて順位を付け直し、名前も、その表を見る参加者に見せるもの)。`group` を付けると、そのグループの中の順位 (見せない設定のグループ・一般参加のグループも見られる。ないグループは 404) |
@@ -170,8 +173,8 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `GET /api/admin/agent` / `POST /api/admin/agent/restore-request` `{name}` | 管理アプリが見る、保守プログラムの状態 / 保守プログラムの置き場のバックアップで戻してほしいと頼む |
 | `GET /api/admin/watch` / `POST /api/admin/watch` `{backupHours, backupKeep, autoRestore}` | 保守プログラムの設定 (管理アプリで決めて、保守プログラムが読んで従う。`settings.json` に残る) |
 | `POST /api/admin/restore` `{backup, confirm?}` | 完全バックアップから戻す。`confirm` がなければ、確かめて中身の要約を返すだけ。戻す前の状態を `pre-restore.json` に残し、戻したあとは、同じプロセスでサービスを作り直してファイルを読み直す。古い形式の台帳・空のバックアップは断る |
-| `GET /api/admin/reviews` | 許可待ちの人 (古い順)。わけ (`cause`: 一般参加 `join`・警告で自動で戻した `warning`・運営の人が許可を取り消した `manual`)・いまのプログラムと AI との成績・最近の印 (`flags`) |
-| `GET /api/admin/reviews/:serial/source` | 許可待ちの人の、いまのプログラムの中身 (`program`。まだエントリーしていなければ null) |
+| `GET /api/admin/reviews` | 許可待ちの人 (古い順)。わけ (`cause`: 一般参加 `join`・警告で自動で戻した `warning`・運営の人が許可を取り消した `manual`)・いまのプログラム (代表) と AI との成績・最近の印 (`flags`)・代表の候補 (`candidates`) |
+| `GET /api/admin/reviews/:serial/source` `?entry=ID` | 許可待ちの人の、いまのプログラム (代表) の中身 (`program`。まだエントリーしていなければ null)。`entry` で、その人の候補の中身 |
 | `POST /api/admin/reviews/:serial/ok` ・ `.../hold` | 対戦を許可する (ほかの参加者とも対戦し、順位表にのる)・対戦の許可を取り消す |
 | `POST /api/admin/devices/pair-code` | スマホの登録コードを出す (1 回きり・10 分。登録は 5 台まで) |
 | `GET /api/admin/devices` | 登録したスマホの一覧 (`devices`)・スマホからの最近の操作 (`audit`、新しい順 50 件)・台数の上限 (`max`) |
@@ -187,7 +190,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `GET /api/mobile/status` | 状況 (`status`: 管理 API の `/status` と同じ) とお知らせ (`notice`) |
 | `POST /api/mobile/pause` `{paused}` | 試合の一時停止・再開 |
 | `POST /api/mobile/notice` `{text, hours?}` | お知らせを出す (空で消す) |
-| `GET /api/mobile/reviews` `GET /api/mobile/reviews/:serial/source` `POST /api/mobile/reviews/:serial/ok|hold` | 許可待ちの一覧・プログラムの中身・許可・取り消し |
+| `GET /api/mobile/reviews` `GET /api/mobile/reviews/:serial/source?entry=ID` `POST /api/mobile/reviews/:serial/ok|hold` | 許可待ちの一覧・プログラムの中身・許可・取り消し |
 | `GET /api/mobile/name-requests` `POST /api/mobile/name-requests/:serial/approve|reject` `POST /api/mobile/name-requests/approve-all` | ニックネームの申請の一覧・承認・却下・警告のないものをまとめて承認 (直して承認は、管理 API だけ) |
 | `GET /api/mobile/participants` | 参加者の一覧 |
 | `POST /api/mobile/participants/:userId/excluded` `{excluded, note?, message?}` | 対戦とランキングから外す・戻す |
@@ -267,6 +270,18 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 - 見られないのは: **一般参加のグループ** (前の名前は「公開申請」「すぐ参加」) の人 (知らない人どうしの集まりなので)、管理者が「見せない」にしたグループ (台帳のグループの `hideRanking`。比べさせたくない授業など) の人、ログインしていない人 (公開ランキングには、グループの切り替えを出さない)。
 - リーグの画面のランキングに「みんな / 自分のグループ」の切り替えが出る (見られる人だけ。最初は「自分のグループ」、そのあとは最後に選んだ方をブラウザが覚える)。マイページの「いまのプログラム」に、「自分のグループで ◯ 位」「みんなの中で ◯ 位」が出る。
 - 管理アプリの「ランキング」でグループを選ぶと、そのグループの順位表になる (見せない設定のグループも見られる)。CSV (全体の順位の列つき。ファイル名にグループの名前) と印刷も、そのまま使える。「グループ」の行の「操作」→「グループの順位を見る」からも開ける。
+
+### 代表の候補
+参加者が、いまの順位を保ったまま、直したプログラムを戦わせてみるための仕組み。ふつうの提出が**代表**、別に出すのが**候補** (対戦の組み方は [scheduling.md](scheduling.md#代表の候補))。
+
+- **持てる数**は、運営の人が決める: **一人ずつの設定 → グループの設定 → 0 (持てない)** (`server-ledger.ts` の `candidateLimitOf`)。0〜5。
+  一般参加のグループも、この数だけは変えられる。数を下げても候補は消さず、超えたぶん (古いほう) はお休み。
+- 候補を出せるのは、代表 (退役していないもの) がある人だけ。候補は、組み込みの AI とだけ対戦し、順位表にのらない。
+- 候補の試合 (棋譜と最近の対戦) を見られるのは、**本人と管理者だけ** (`core.ts` の `canSeePair`)。
+- **代表にする**と、候補のプログラムが代表の新しい版になる (レーティングはいまの代表から引き継ぐ)。**候補をやめる**と、退役する。
+  どちらも、エントリーの頻度の制限には数えない。代表にするときは、候補を出したときに検査を通っているので、検査し直さない。
+- 許可待ちの人の候補も、管理アプリとスマホの「許可待ち」で中身を見られる。許可の自動の判定 (`autoApprove`) は、代表の成績だけを見る。
+- 古い版の削除は、代表と候補を分けて数える。
 
 ### 順位表と名前を見せる範囲
 順位表にのりたくない人・ニックネームを知らない人に見せたくない人のために、本人が選ぶ (実装は `packages/invite/src/visibility.ts` と `core.ts` の `ranking` と、`names.ts` の `nameFor`)。

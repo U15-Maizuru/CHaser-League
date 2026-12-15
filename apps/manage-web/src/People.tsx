@@ -82,6 +82,14 @@ export function People(): ReactNode {
                 <dd className="num">{current.rating}</dd>
                 <dt>試合の数</dt>
                 <dd className="num">{current.games}</dd>
+                {current.candidateLimit !== undefined && (current.candidateLimit > 0 || (current.candidates?.length ?? 0) > 0) ? (
+                  <>
+                    <dt>代表の候補</dt>
+                    <dd>
+                      {current.candidates?.length ?? 0} つ (持てるのは {current.candidateLimit} つまで)
+                    </dd>
+                  </>
+                ) : null}
               </dl>
             </>
           }
