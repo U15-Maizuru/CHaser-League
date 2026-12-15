@@ -879,6 +879,13 @@ h3 {
   margin: 0;
 }
 
+/* 印のない、詰めた箇条 (人の詳しい中の、代表の候補など) */
+.plain {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
 /* 印刷用カード: 画面でも見られる。切り取りやすいよう、点線で囲む */
 .cards {
   display: grid;

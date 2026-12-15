@@ -5,7 +5,7 @@
 
 import { CODE_STATUS_TEXT, NICKNAME_SCOPE_TEXT, RANKING_SCOPE_TEXT } from '@league/invite/client';
 import { useState } from 'react';
-import { dateTime, expiryText } from '../../format';
+import { candidatesText, dateTime, expiryText } from '../../format';
 import { battleText, hasProgramOf, type PersonRow } from '../peopleLogic';
 
 export function PersonPanel({
@@ -164,6 +164,21 @@ export function PersonPanel({
               </dd>
             </>
           ) : null}
+          <dt>代表の候補</dt>
+          <dd>
+            {p?.candidateLimit !== undefined ? candidatesText(p.candidateLimit) : c?.candidates !== undefined ? candidatesText(c.candidates) : '—'}
+            {c?.candidates !== undefined ? <span className="muted small"> (この人だけの設定)</span> : null}
+            {p?.candidates && p.candidates.length > 0 ? (
+              <ul className="plain">
+                {p.candidates.map((cand) => (
+                  <li key={cand.id}>
+                    {dateTime(cand.createdAt)} ・ レーティング {cand.rating} ({cand.games} 試合 ・ {cand.wins} / {cand.draws} / {cand.losses})
+                    {cand.benched ? <span className="muted small"> ・ 数の上限を超えているので、お休み</span> : cand.status === 'suspended' ? <span className="muted small"> ・ お休み</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </dd>
         </dl>
         <div className="inline">
           {canProxy ? (

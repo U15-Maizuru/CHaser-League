@@ -4,7 +4,7 @@ import { checkRequest, parseRequest, REQUEST_FILE_MAX_BYTES, type IssueRequest }
 import type { BatchIssueOptions, GroupView, IssueResult } from '../../shared/ipc';
 import { bridge, errorText, unwrap } from '../bridge';
 import { InviteCards } from '../components/InviteCards';
-import { expiryText, loginKeepText } from '../format';
+import { candidatesText, expiryText, loginKeepText } from '../format';
 import { visibilitySummary } from './GroupVisibilityFields';
 import { useConfirm } from '../components/ConfirmProvider';
 import { parseLabels, tempLabels } from './issueLogic';
@@ -124,8 +124,15 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
     const key = normalizeForMatch(name);
     const created = list.find((g) => !g.fixed && normalizeForMatch(g.name) === key);
     if (!created) throw new Error('作ったグループが見つかりません');
-    if (r.group.hideRanking || r.group.noNickname || r.group.visibility) {
-      await unwrap(bridge.updateGroup(created.id, { showRanking: !r.group.hideRanking, allowNickname: !r.group.noNickname, ...(r.group.visibility ? { visibility: r.group.visibility } : {}) }));
+    if (r.group.hideRanking || r.group.noNickname || r.group.visibility || r.group.candidates !== undefined) {
+      await unwrap(
+        bridge.updateGroup(created.id, {
+          showRanking: !r.group.hideRanking,
+          allowNickname: !r.group.noNickname,
+          ...(r.group.visibility ? { visibility: r.group.visibility } : {}),
+          ...(r.group.candidates !== undefined ? { candidates: r.group.candidates } : {}),
+        }),
+      );
     }
     return created.id;
   };
@@ -390,6 +397,7 @@ function RequestSummary({ request, fileName, dropped, existingGroup, done, onCle
     `ログインを残す長さ: ${loginKeepText(g.loginKeep)}`,
     g.hideRanking ? 'グループの中の順位を見せない' : '',
     g.noNickname ? 'ニックネームを申し込めない' : '',
+    g.candidates !== undefined && g.candidates > 0 ? `代表の${candidatesText(g.candidates)}` : '',
   ].filter(Boolean);
   return (
     <div className="card no-print">
