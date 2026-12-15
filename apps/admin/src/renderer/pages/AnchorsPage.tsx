@@ -214,6 +214,12 @@ export function AnchorsPage() {
       return `「${x.name}」を消しました`;
     });
 
+  const saveDefinition = (x: AnchorStats) =>
+    void run(async () => {
+      const saved = await unwrap(bridge.saveAnchorDefinition(x.key));
+      return saved ? `「${x.name}」の定義ファイルを保存しました: ${saved.path} (プログラムが入っています。共有しないでください)` : undefined;
+    });
+
   return (
     <>
       {error ? <Banner tone="error">{error}</Banner> : null}
@@ -245,6 +251,7 @@ export function AnchorsPage() {
           <p className="muted small">
             段階 (Lv.) は、強さの低い順に自動で付きます (ランキングと同じ並び)。AI を足したときや、試合で強さの順が入れ替わったときは、付け直されます。
             「同梱」はリーグに入っている AI、「登録」はここから登録した AI (プログラムはサーバーにだけあります) です。
+            「保存」で、定義ファイル (.anchor.json) を手元に保存できます。「定義ファイルから読む」で、そのまま登録し直せます (ほかのサーバーにも)。
           </p>
           <div className="table-wrap">
             <table className="table">
@@ -257,6 +264,7 @@ export function AnchorsPage() {
                   <th>試合</th>
                   <th>勝ち / 引き分け / 負け</th>
                   <th>種類</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -280,21 +288,25 @@ export function AnchorsPage() {
                       {x.wins} / {x.draws} / {x.losses}
                     </td>
                     <td>
-                      {x.builtIn ? (
-                        '同梱'
-                      ) : (
-                        <>
-                          登録 <span className="muted small">({LANGUAGE_TEXT[x.language] ?? x.language})</span>
-                          <div>
+                      {x.builtIn ? '同梱' : '登録'}
+                      <div className="muted small">{LANGUAGE_TEXT[x.language] ?? x.language}</div>
+                    </td>
+                    <td className="nowrap">
+                      <div className="inline inline--nowrap">
+                        <button type="button" className="btn btn--mini" title="ID・名前・説明・最初のレーティング・プログラムを、.anchor.json に保存する" onClick={() => saveDefinition(x)}>
+                          保存
+                        </button>
+                        {x.builtIn ? null : (
+                          <>
                             <button type="button" className="btn btn--mini" onClick={() => setForm(x)}>
                               差し替え
-                            </button>{' '}
+                            </button>
                             <button type="button" className="btn btn--mini btn--danger" onClick={() => remove(x)}>
                               消す
                             </button>
-                          </div>
-                        </>
-                      )}
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
