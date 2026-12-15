@@ -53,7 +53,7 @@ export function RevokeDialog({ rows, busy, onConfirm, onCancel }: { rows: readon
       </p>
       <ul>
         {onlyLeftovers ? null : <li>参加コードが使えなくなります。ログインしている人も、すぐに使えなくなります。</li>}
-        <li>提出したプログラム ({programs} 件) を、サーバーから消します。対戦とランキングからも外れます。</li>
+        <li>エントリーしたプログラム ({programs} 件) を、サーバーから消します。対戦とランキングからも外れます。</li>
         <li>
           <strong>元に戻せません。</strong>消したプログラムは、戻せません。
         </li>

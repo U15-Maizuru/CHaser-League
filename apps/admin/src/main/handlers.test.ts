@@ -385,7 +385,7 @@ describe('操作', () => {
     expect(await t.handlers.ranking(undefined, 'yes' as never)).toMatchObject({ ok: false });
   });
 
-  it('代理提出: 参加者・言語・プログラムをサーバーに送る。プログラムが空・だれかが選ばれていなければ、送らない', async () => {
+  it('代理エントリー: 参加者・言語・プログラムをサーバーに送る。プログラムが空・だれかが選ばれていなければ、送らない', async () => {
     const t = setup({ respond: () => ({ status: 201, json: { ok: true, participants: [] } }) });
     expect(await t.handlers.submitForParticipant('u1', 'python', 'print(1)')).toEqual({ ok: true, value: [] });
     expect(t.calls[0]).toMatchObject({ method: 'POST', url: 'https://league.example/api/admin/participants/u1/submission', body: { language: 'python', source: 'print(1)' } });
