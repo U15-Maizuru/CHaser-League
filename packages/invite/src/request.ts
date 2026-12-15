@@ -7,6 +7,9 @@
 import { checkLabel, normalizeForMatch, WARNING_TEXT } from './label.ts';
 import { isLoginKeep, type LoginKeep } from './login-keep.ts';
 import { CANDIDATES_MAX, isCandidateCount } from './candidates.ts';
+
+// 依頼の画面 (リーグの画面の /request) が、候補の数の選択肢を作るのに使う
+export { CANDIDATES_MAX } from './candidates.ts';
 import { checkGroupVisibility, type GroupVisibility } from './visibility.ts';
 
 /** ファイルの種類の印 */

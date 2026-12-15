@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api, type Me, type MyEntry, type NicknameScope, type PairSummary, type Profile, type RankingScope } from '../api';
+import { Candidates } from './Candidates';
 import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
 import { currentLang, t, tf } from '../i18n';
 import { LoginBadge } from './LoginBadge';
@@ -58,13 +59,13 @@ function MyCode() {
   );
 }
 
-function Current({ entry, ranking, underReview, stopped }: { entry: MyEntry; ranking: RankingScope; underReview: boolean; stopped: boolean }) {
+function Current({ entry, ranking, underReview, stopped, title }: { entry: MyEntry; ranking: RankingScope; underReview: boolean; stopped: boolean; title: string }) {
   const note = unlistedNote(entry, ranking);
   return (
     <section className="card league-card" aria-labelledby="mp-current">
       <div className="league-current__head">
         <h2 className="league-h2" id="mp-current">
-          {t('いまのプログラム')}
+          {title}
         </h2>
         <span className={`league-badge league-badge--${entry.status}`}>{statusText(entry)}</span>
       </div>
@@ -114,9 +115,17 @@ function Current({ entry, ranking, underReview, stopped }: { entry: MyEntry; ran
 }
 
 export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
-  // 入れ替えたあとの古いプログラムは、履歴に回す。いま動いている (お休み中を含む) のは、新しい方の 1 つ
-  const current = me.entries.find((e) => e.status !== 'retired');
-  const past = me.entries.filter((e) => e !== current);
+  // 入れ替えたあとの古いプログラムは、履歴に回す。いま動いている (お休み中を含む) 代表は、新しい方の 1 つ。
+  // 代表の候補 (やめていないもの) は、別の欄に出す。候補を持てない人 (candidateLimit 0) には、候補が残っているときだけ出す
+  const current = me.entries.find((e) => e.status !== 'retired' && !e.candidate);
+  const candidateEntries = me.entries.filter((e) => e.candidate && e.status !== 'retired');
+  const past = me.entries.filter((e) => e !== current && !candidateEntries.includes(e));
+  const candidateLimit = me.candidateLimit ?? 0;
+  const useCandidates = candidateLimit > 0 || candidateEntries.length > 0;
+  // 候補にできるか (先に代表が要る・持てる数まで)。選んでいなければ、できるときは候補 (代表を入れ替えるより、気軽に試せるので)
+  const candidateRoom = current !== undefined && candidateEntries.length < candidateLimit;
+  const [pick, setPick] = useState<'rep' | 'cand' | null>(null);
+  const target = (pick ?? (candidateRoom ? 'cand' : 'rep')) === 'cand' && candidateRoom ? 'cand' : 'rep';
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -145,8 +154,9 @@ export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
         throw new Error(program.language === 'python' ? t('Python のプログラムは、まだ受け付けていません') : t('このファイルは、まだ受け付けていません'));
       }
       // 名前は送らない (表示名は、発行のときに決まったニックネーム)
-      await api.submit(program);
-      setMessage({ ok: true, text: t('エントリーしました。しばらくすると対戦が始まります。') });
+      await api.submit({ ...program, ...(target === 'cand' ? { candidate: true } : {}) });
+      setMessage({ ok: true, text: target === 'cand' ? t('候補としてエントリーしました。しばらくすると、組み込みの AI との対戦が始まります。') : t('エントリーしました。しばらくすると対戦が始まります。') });
+      setPick(null);
       setFile(null);
       if (fileInput.current) fileInput.current.value = '';
       onChange();
@@ -158,6 +168,7 @@ export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
   };
 
   const mine = new Set(me.entries.map((e) => e.id));
+  const candidateIds = new Set(me.entries.filter((e) => e.candidate).map((e) => e.id));
 
   const changeProfile = async (input: { codename?: string; ranking?: RankingScope; nickname?: NicknameScope }) => {
     setProfileError(null);
@@ -204,25 +215,42 @@ export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
 
         {/* 1. いまの状態 (開いて、まず知りたいこと) */}
         {current ? (
-          <Current entry={current} ranking={profile.ranking} underReview={me.underReview} stopped={me.stopped} />
+          <Current entry={current} ranking={profile.ranking} underReview={me.underReview} stopped={me.stopped} title={useCandidates ? t('代表のプログラム') : t('いまのプログラム')} />
         ) : (
           <section className="card league-card">
-            <h2 className="league-h2">{t('いまのプログラム')}</h2>
+            <h2 className="league-h2">{useCandidates ? t('代表のプログラム') : t('いまのプログラム')}</h2>
             <p className="league-sub">{t('まだプログラムをエントリーしていません。')}</p>
             {me.underReview ? <ReviewNote stopped={me.stopped} /> : null}
           </section>
         )}
 
-        {/* 2. 操作: エントリーする・入れ替える */}
+        {/* 1.5 代表の候補 (持てる人と、候補が残っている人だけ) */}
+        {useCandidates ? <Candidates candidates={candidateEntries} representative={current} limit={candidateLimit} anchorRecords={me.anchorRecords ?? {}} onChange={onChange} /> : null}
+
+        {/* 2. 操作: エントリーする・入れ替える (候補を持てる人は、代表と入れ替えるか、候補にするかを選ぶ) */}
         <form className="card league-card" onSubmit={submit}>
-          <h2 className="league-h2">{current ? t('プログラムを入れ替える') : t('プログラムをエントリーする')}</h2>
+          <h2 className="league-h2">{current && candidateLimit === 0 ? t('プログラムを入れ替える') : t('プログラムをエントリーする')}</h2>
           {/* Python は、サーバーが受け付けているとき (LEAGUE_LANGUAGES) だけ案内する。入れ替わりの説明は、前のプログラムがあるときだけ */}
           <p className="league-sub">
             {me.languages.includes('python')
               ? t('「作る」で保存したファイル (.blch) か、Python のプログラム (.py) を選んで、「エントリー」を押してください。')
               : t('「作る」で保存したファイル (.blch) を選んで、「エントリー」を押してください。')}
-            {current ? t('前のプログラムと入れ替わります (レーティングは引き継ぎます)。') : null}
+            {current && candidateLimit === 0 ? t('前のプログラムと入れ替わります (レーティングは引き継ぎます)。') : null}
           </p>
+          {current && candidateLimit > 0 ? (
+            <fieldset className="league-choices">
+              <legend className="league-h3">{t('エントリーのしかた')}</legend>
+              <label className="league-check">
+                <input type="radio" name="target" checked={target === 'cand'} disabled={!candidateRoom} onChange={() => setPick('cand')} />
+                <span>{t('候補にする (代表はそのまま。組み込みの AI とだけ戦います)')}</span>
+              </label>
+              <label className="league-check">
+                <input type="radio" name="target" checked={target === 'rep'} onChange={() => setPick('rep')} />
+                <span>{t('代表と入れ替える (レーティングは引き継ぎます)')}</span>
+              </label>
+              {!candidateRoom ? <p className="league-sub">{t('候補がいっぱいです。どれかの候補をやめると、候補にできます。')}</p> : null}
+            </fieldset>
+          ) : null}
           <p className="league-sub">{t('「作る」の「リーグにエントリー」からも、エントリーできます。')}</p>
           <label className="league-field">
             <span>{t('ファイル')}</span>
@@ -252,12 +280,16 @@ export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
               {pairs.map((p) => {
                 const meIsA = mine.has(p.a.id);
                 const opp = meIsA ? p.b : p.a;
+                const asCandidate = candidateIds.has(meIsA ? p.a.id : p.b.id);
                 const myScore = meIsA ? p.scoreA : 2 - p.scoreA;
                 return (
                   <li key={p.id}>
                     <Link to={`/pairs/${p.id}`} className="league-pair">
                       <span className="league-pair__when">{dateTime(p.at)}</span>
-                      <span className="league-pair__vs">{tf('{name} と', { name: opp.name })}</span>
+                      <span className="league-pair__vs">
+                        {tf('{name} と', { name: opp.name })}
+                        {asCandidate ? ` ${t('(候補)')}` : ''}
+                      </span>
                       <span className={`league-pair__score league-pair__score--${myScore > 1 ? 'win' : myScore < 1 ? 'lose' : 'draw'}`}>{myScore > 1 ? t('勝ち') : myScore < 1 ? t('負け') : t('引き分け')}</span>
                       <span className="league-sub">{p.games.map((g) => reasonText(g.reason)).join(' / ')}</span>
                     </Link>
@@ -277,7 +309,10 @@ export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
             <ul className="league-history">
               {past.map((e) => (
                 <li key={e.id}>
-                  <strong>{e.name}</strong>
+                  <strong>
+                    {e.name}
+                    {e.candidate ? ` ${t('(候補)')}` : ''}
+                  </strong>
                   <span className="league-sub">
                     {dateTime(e.createdAt)} · {languageText(e.language)} · {statusText(e)}
                   </span>
