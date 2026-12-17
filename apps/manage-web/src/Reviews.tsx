@@ -3,7 +3,7 @@
 // プログラムを読んで、よければ対戦を許可する (ほかの参加者とも対戦し、順位表にのる)。「エラー」「警告」は、管理の画面の中だけの言葉。
 
 import { useState, type ReactNode } from 'react';
-import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, splitReviews } from '@league/invite/client';
+import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
 import { api, type ReviewView } from './api';
 import { agoText } from './format';
 import { Confirm, ErrorBox, Loading, Sheet, useAction, useLoad } from './ui';
@@ -20,6 +20,12 @@ export function Reviews({ onChanged }: { onChanged: () => void }): ReactNode {
     <>
       <p className="muted small">強い警告で試合を止めた人と、運営の人が許可を取り消した人です。プログラムを読んで、よければ対戦を許可してください。</p>
       <ErrorBox message={list.error} />
+      {list.data ? (
+        <p className="muted small">
+          {`許可待ち ${items.length} 人 (警告あり ${items.filter((r) => hasWarningFlag(r.flags)).length} 人)`}
+          {waiting.length > 0 ? `・自動の許可を待っている人 ${waiting.length} 人` : ''}
+        </p>
+      ) : null}
       {!list.data ? (
         list.error ? null : (
           <Loading />
@@ -58,13 +64,13 @@ export function Reviews({ onChanged }: { onChanged: () => void }): ReactNode {
 /** 許可待ちの 1 人 (名前・わけ・プログラム・AI との成績・印と、プログラムを見る・許可) */
 function ReviewCard({ review: r, now, onRead, onApprove }: { review: ReviewView; now: number; onRead: () => void; onApprove: () => void }): ReactNode {
   return (
-    <article className="card">
+    <article className={hasWarningFlag(r.flags) ? 'card card--warn' : 'card'}>
       <div className="name" style={{ fontSize: 20, fontWeight: 700, overflowWrap: 'anywhere' }}>
         {r.nickname ?? r.codename}
         {r.nickname === null ? <span className="muted small"> (仮ID)</span> : null}
       </div>
       <div className="muted small">
-        {REVIEW_CAUSE_TEXT[r.cause]}・{agoText(r.since, now)}
+        {REVIEW_CAUSE_TEXT[r.cause]}・{agoText(r.since, now)}・{r.groupName}
       </div>
       <p className="small" style={{ margin: '6px 0' }}>
         {r.entry ? `${languageText(r.entry.language)}・AI と ${r.entry.games} 試合 (${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分)` : 'まだエントリーしていません'}
@@ -127,7 +133,7 @@ function SourceBody({ serial, entryId }: { serial: number; entryId: string | und
 
 function ApproveSheet({ review, onClose, onDone }: { review: ReviewView; onClose: () => void; onDone: () => void }): ReactNode {
   const act = useAction();
-  const warnings = review.flags.filter((f) => f.level === 'warning').length;
+  const warnings = review.flags.filter((f) => f.level === 'warning').length; // 件数を文にも出すので、hasWarning は使わない
   return (
     <Confirm
       title="対戦を許可しますか"
