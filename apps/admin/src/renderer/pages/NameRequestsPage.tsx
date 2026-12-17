@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FLAG_LEVEL_TEXT } from '@league/invite/client';
 import type { NameRequestView } from '../../shared/ipc';
 import { ActionMenu, MenuItem } from '../components/ActionMenu';
 import { ActionMessages } from '../components/ActionMessages';
@@ -103,7 +104,7 @@ export function NameRequestsPage({ onChanged }: { onChanged: () => void }) {
         <button type="button" className="btn btn--primary" disabled={clean.length === 0} onClick={() => setConfirmAll(true)}>
           警告のない {clean.length} 件を承認
         </button>
-        <span className="muted small">{list === null ? '' : `承認待ち ${list.length} 件`}</span>
+        <span className="muted small">{list === null ? '' : `承認待ち ${list.length} 件 (警告あり ${list.length - clean.length} 件)`}</span>
         <button type="button" className="btn toolbar__end" onClick={() => void reload()}>
           読み直す
         </button>
@@ -127,7 +128,7 @@ export function NameRequestsPage({ onChanged }: { onChanged: () => void }) {
               {list.map((r) => {
                 const c = countText(r);
                 return (
-                  <tr key={r.serial}>
+                  <tr key={r.serial} className={r.warnings.length > 0 ? 'row--warn' : undefined}>
                     <td>
                       {r.current}
                       {r.provisional ? <span className="muted small"> (仮ID)</span> : null}
@@ -135,11 +136,16 @@ export function NameRequestsPage({ onChanged }: { onChanged: () => void }) {
                     </td>
                     <td>
                       <strong>{r.requested}</strong>
-                      {r.warnings.map((w) => (
-                        <div key={w} className="warn small">
-                          ⚠ {w}
-                        </div>
-                      ))}
+                      {/* 許可待ちの「印」と同じ札 (警告は橙) */}
+                      {r.warnings.length > 0 ? (
+                        <ul className="flags">
+                          {r.warnings.map((w) => (
+                            <li key={w} className="flag flag--warning">
+                              <span className="flag__level">{FLAG_LEVEL_TEXT.warning}</span> {w}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </td>
                     <td className="nowrap">{r.groupName}</td>
                     <td className="nowrap">
