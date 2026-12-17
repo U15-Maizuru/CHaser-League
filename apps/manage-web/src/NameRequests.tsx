@@ -2,6 +2,7 @@
 // 直して承認は、PC の管理アプリだけ (スマホでは、承認か却下)。承認すると、名前が決まる (ランキング・棋譜の名前もまとめて変わる)。
 
 import { useState, type ReactNode } from 'react';
+import { FLAG_LEVEL_TEXT } from '@league/invite/client';
 import { api, type NameRequestView } from './api';
 import { agoText } from './format';
 import { Confirm, ErrorBox, Loading, Sheet, useAction, useLoad } from './ui';
@@ -31,7 +32,9 @@ export function NameRequests({ onChanged }: { onChanged: () => void }): ReactNod
 
   return (
     <>
+      <p className="muted small">本人が出した、ニックネームの申請です。承認すると、名前が決まります。警告のないものは、まとめて承認できます。</p>
       <ErrorBox message={list.error} />
+      {list.data ? <p className="muted small">{`承認待ち ${items.length} 件 (警告あり ${items.length - clean.length} 件)`}</p> : null}
       {notice ? <p className="muted center">{notice}</p> : null}
       {clean.length > 0 ? (
         <button type="button" className="btn primary" style={{ width: '100%' }} onClick={() => setBulk(true)}>
@@ -46,7 +49,7 @@ export function NameRequests({ onChanged }: { onChanged: () => void }): ReactNod
         <p className="muted center">承認待ちの申請は、ありません</p>
       ) : (
         items.map((r) => (
-          <article key={r.serial} className="card">
+          <article key={r.serial} className={r.warnings.length > 0 ? 'card card--warn' : 'card'}>
             <div className="muted small">
               {r.current}
               {r.provisional ? ' (仮ID)' : ''} → 公開では {r.codename}
@@ -59,7 +62,7 @@ export function NameRequests({ onChanged }: { onChanged: () => void }): ReactNod
             </div>
             {r.warnings.map((w) => (
               <p key={w} className="warn">
-                {w}
+                {FLAG_LEVEL_TEXT.warning}: {w}
               </p>
             ))}
             <div className="row">
