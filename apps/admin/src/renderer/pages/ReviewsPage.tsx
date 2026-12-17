@@ -11,6 +11,9 @@ import { useAction, useRemote } from '../hooks';
 /** 一覧に出す印の数 (残りは「ほか n 件」) */
 const FLAGS_SHOWN = 3;
 
+/** 警告 (エラーではない印) が付いているか。付いていれば、行の左端に橙の線を引く (名前の申請と同じ) */
+const hasWarning = (r: ReviewView) => r.flags.some((f) => f.level === 'warning');
+
 function Flags({ flags }: { flags: FlagView[] }) {
   if (flags.length === 0) return <span className="muted small">なし</span>;
   return (
@@ -89,7 +92,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
         <tbody>
           {rows.map((r) => {
             const opened = open?.serial === r.serial;
-            const warned = r.flags.some((f) => f.level === 'warning');
+            const warned = hasWarning(r);
             return [
               <tr key={r.serial} className={warned ? 'row--warn' : undefined}>
                 <td>
@@ -174,7 +177,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
       <ActionMessages error={actionError} message={message} />
 
       <div className="toolbar">
-        <span className="muted small">{list === null ? '' : `許可待ち ${attention.length} 人・自動の許可を待っている人 ${waiting.length} 人`}</span>
+        <span className="muted small">{list === null ? '' : `許可待ち ${attention.length} 人 (警告あり ${attention.filter(hasWarning).length} 人)・自動の許可を待っている人 ${waiting.length} 人`}</span>
         <button type="button" className="btn toolbar__end" onClick={() => void reload()}>
           読み直す
         </button>
