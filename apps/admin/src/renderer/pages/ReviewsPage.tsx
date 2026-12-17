@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, splitReviews } from '@league/invite/client';
+import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
 import type { FlagView, ReviewView } from '../../shared/ipc';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner } from '../components/Card';
@@ -89,7 +89,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
         <tbody>
           {rows.map((r) => {
             const opened = open?.serial === r.serial;
-            const warned = r.flags.some((f) => f.level === 'warning');
+            const warned = hasWarningFlag(r.flags);
             return [
               <tr key={r.serial} className={warned ? 'row--warn' : undefined}>
                 <td>
@@ -174,7 +174,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
       <ActionMessages error={actionError} message={message} />
 
       <div className="toolbar">
-        <span className="muted small">{list === null ? '' : `許可待ち ${attention.length} 人・自動の許可を待っている人 ${waiting.length} 人`}</span>
+        <span className="muted small">{list === null ? '' : `許可待ち ${attention.length} 人 (警告あり ${attention.filter((r) => hasWarningFlag(r.flags)).length} 人)・自動の許可を待っている人 ${waiting.length} 人`}</span>
         <button type="button" className="btn toolbar__end" onClick={() => void reload()}>
           読み直す
         </button>

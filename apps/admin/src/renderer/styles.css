@@ -1104,6 +1104,11 @@ h3 {
   font-size: 13px;
 }
 
+/* 名前の下に並べるときの間 (名前の申請) */
+td > strong + .flags {
+  margin-top: 4px;
+}
+
 .flag__level {
   display: inline-block;
   padding: 0 6px;
