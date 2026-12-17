@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsAdminLook, splitReviews } from './review.ts';
+import { hasWarningFlag, needsAdminLook, splitReviews } from './review.ts';
 import { entryLanguageText } from './texts.ts';
 
 describe('許可待ちの分け方', () => {
@@ -19,6 +19,14 @@ describe('許可待ちの分け方', () => {
     const { attention, waiting } = splitReviews(list);
     expect(attention.map((r) => r.id)).toEqual([2, 4]);
     expect(waiting.map((r) => r.id)).toEqual([1, 3]);
+  });
+});
+
+describe('印に警告があるか', () => {
+  it('警告が 1 つでもあれば true、エラーだけ・印なしなら false', () => {
+    expect(hasWarningFlag([])).toBe(false);
+    expect(hasWarningFlag([{ level: 'error' }])).toBe(false);
+    expect(hasWarningFlag([{ level: 'error' }, { level: 'warning' }])).toBe(true);
   });
 });
 

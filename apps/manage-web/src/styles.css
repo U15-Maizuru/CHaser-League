@@ -129,6 +129,11 @@ nav.tabs .dot {
   margin: 10px 0;
 }
 
+/* 警告のあるカード: 左端に橙の線 (PC の管理アプリの、警告のある行と同じ) */
+.card--warn {
+  box-shadow: inset 3px 0 0 var(--warn-text);
+}
+
 /* たたんで出す区切り (見なくてよいもの)。見出しの行を押して開く。押せる高さは 44px */
 .fold {
   margin: 14px 0;

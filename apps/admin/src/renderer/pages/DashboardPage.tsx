@@ -92,14 +92,6 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
         </Banner>
       ) : null}
       {settings?.notice ? <Banner>画面にお知らせを出しています: {settings.notice.text}</Banner> : null}
-      {status.reviewCount + status.nameRequestCount > 0 ? (
-        <Banner>
-          確認待ちが {status.reviewCount + status.nameRequestCount} 件あります (対戦の許可 {status.reviewCount} 人・名前の申請 {status.nameRequestCount} 件){' '}
-          <button type="button" className="btn" onClick={() => go(status.reviewCount > 0 ? 'reviews' : 'names')}>
-            確認待ちを見る
-          </button>
-        </Banner>
-      ) : null}
     </>
   );
 }
@@ -138,6 +130,14 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
           <div className="stats">
             {/* 値は短く (数字のカードと並ぶので)。くわしいことは、下の小さい文字に出す */}
             {/* 試合をする PC (実行プログラム) と、常設の PC (保守プログラム) は、別のカードに。止まっているときは、上のバナーにも出る */}
+            {/* 確認待ち: 待ちがあるかどうかを、ホームでいつも見えるようにする (スマホの管理画面のホームと同じ。あれば橙) */}
+            <Stat
+              label="確認待ち"
+              value={`${s.reviewCount + s.nameRequestCount} 件`}
+              sub={s.reviewCount + s.nameRequestCount > 0 ? `対戦の許可 ${s.reviewCount} 人・名前の申請 ${s.nameRequestCount} 件` : '待っているものは、ありません'}
+              tone={s.reviewCount + s.nameRequestCount > 0 ? 'warn' : undefined}
+              onOpen={() => go(s.reviewCount > 0 || s.nameRequestCount === 0 ? 'reviews' : 'names')}
+            />
             <Stat {...runnerCard(s, runner!)} onOpen={() => go('server')} />
             <Stat {...agentCard(agent!)} onOpen={() => go('server')} />
             <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
