@@ -23,7 +23,7 @@ Blockly CHaser の再構築の計画は [docs/rewrite/plan.md](docs/rewrite/plan
 各パッケージ・アプリの入口は、それぞれの `README.md`。
 
 # 版の番号
-いまの版は **3.0.0** (初版)。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
+いまの版は **3.1.0**。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
 
 - Blockly CHaser・リーグ・管理アプリ・station などは、**全部同じ番号**で上げる (利用者から見ると、どれも Blockly CHaser の一部なので)。
   旧版 (blockly-chaser-maizuru-legacy) は 2.7.0+MZ まで。この版は 3 から始める。
