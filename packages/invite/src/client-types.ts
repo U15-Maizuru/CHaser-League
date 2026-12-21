@@ -1,7 +1,6 @@
 // 管理 API (/api/admin) の、CLI・サーバーで共有する型。実行時の処理は持たない。
 
 import type { ReviewCause } from './review.ts';
-import type { LabelWarning } from './label.ts';
 import type { Ledger } from './ledger.ts';
 import type { LoginKeep } from './login-keep.ts';
 import type { GroupVisibility, NicknameScope, RankingScope } from './visibility.ts';

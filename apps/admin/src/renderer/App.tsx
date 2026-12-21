@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SettingsView } from '../shared/ipc';
 import { bridge } from './bridge';
-import { PageHead } from './components/Card';
 import { TABS, type Dest, type Page } from './nav';
 import { DashboardPage } from './pages/DashboardPage';
 import { GroupsSection, type GroupsTab } from './pages/GroupsSection';
