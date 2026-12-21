@@ -46,6 +46,7 @@
 - 書き換えは JSON だけ受け付ける (ほかのサイトのフォームからの要求を断る)。`SameSite=Strict` と合わせて、なりすましの要求を防ぐ。
 - **許可リスト**: `/api/mobile/*` にある操作だけができる ([service.md](service.md))。管理 API (`/api/admin/*`) は、スマホの資格では通らない。逆に、管理の合言葉は `/api/mobile/*` では通らない。
 - 管理の合言葉 (`LEAGUE_ADMIN_TOKEN`) が設定されていないサーバーでは、スマホの API も画面も開かない。
+- **画面の守り** (`apps/service/src/page-security.ts`): `/manage` の応答に、厳しい CSP (自分のサイトのスクリプトだけ・ページに直接書いたスクリプトは動かさない・Service Worker は自分のものだけ)・`frame-ancestors 'none'` (ほかのページの枠に入れさせない)・`Referrer-Policy: no-referrer` を付ける。同じドメインのリーグの画面などに穴があっても、管理の画面に届きにくくするため。
 
 ### 操作の記録
 スマホからの書き換え (承認・却下・一時停止・再開・お知らせ・参加者の除外と復帰) は、`mobile-audit.jsonl` に、
