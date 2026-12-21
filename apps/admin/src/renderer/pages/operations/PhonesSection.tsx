@@ -80,7 +80,7 @@ export function PhonesSection() {
   return (
     <>
       <ActionMessages error={error ?? loadError} message={message} />
-      <Card title="スマホで管理する" description="登録したスマホで、申請の承認・状況の確認・試合の一時停止・参加者の対応・ランキングの確認ができ、新しい申請などの通知も届きます。管理の合言葉は、スマホには渡しません。">
+      <Card title="スマホで管理する" description="登録したスマホで、申請の承認・状況の確認・試合の一時停止・参加者の対応・ランキングの確認ができ、新しい申請などの通知も届きます。管理の合言葉は、スマホには送りません。">
         {pair ? (
           <>
             <PairCode

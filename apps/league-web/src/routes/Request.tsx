@@ -32,7 +32,7 @@ import {
  */
 
 const LOGIN_KEEP_OPTIONS: readonly { value: string; label: string }[] = [
-  { value: '', label: '決めない (ふつうの長さ)' },
+  { value: '', label: '決めない (既定の長さ)' },
   { value: 'browser', label: 'ブラウザを閉じるまで (共用のパソコン)' },
   { value: '1', label: '1 日' },
   { value: '3', label: '3 日' },
@@ -101,7 +101,7 @@ export function RequestPage() {
   const [date, setDate] = useState('');
   const [note, setNote] = useState('');
   const [groupName, setGroupName] = useState('');
-  // 作り方: 仮ID (おすすめ。名前は、あとで本人が決める) / 名前の一覧
+  // 作り方: 仮ID (推奨。名前は、あとで本人が決める) / 名前の一覧
   const [mode, setMode] = useState<'temp' | 'names'>('temp');
   const [prefix, setPrefix] = useState('A-');
   const [count, setCount] = useState('30');
@@ -204,7 +204,7 @@ export function RequestPage() {
             <label className="league-check">
               <input type="radio" name="mode" checked={mode === 'temp'} onChange={() => setMode('temp')} />
               <span>
-                <strong>仮IDで作る (おすすめ)</strong> — A-01, A-02 … のような仮の名前でコードを作ります。ニックネームは、参加者があとで自分で決めます
+                <strong>仮IDで作る (推奨)</strong> — A-01, A-02 … のような仮の名前でコードを作ります。ニックネームは、参加者があとで自分で決めます
               </span>
             </label>
             <label className="league-check">
@@ -256,7 +256,7 @@ export function RequestPage() {
         </section>
 
         <details className="card league-card league-details">
-          <summary>期限とグループの設定 (ふだんは、このままで大丈夫です)</summary>
+          <summary>期限とグループの設定 (通常は、変更不要です)</summary>
           <div className="league-form">
             <div className="league-actions">
               <Field label="コードの期限 (発行から何日)">
@@ -268,7 +268,7 @@ export function RequestPage() {
             </div>
             {mode === 'temp' ? (
               <div className="league-actions">
-                <Field label="仮IDの期限 (発行から何日)" hint="この日までに、ニックネームを決めてもらいます。過ぎると、決めていない人はログインできなくなります (管理者が延ばせます)">
+                <Field label="仮IDの期限 (発行から何日)" hint="参加者は、この日までにニックネームを決めます。過ぎると、決めていない人はログインできなくなります (管理者が延ばせます)">
                   <input className="input" type="number" min={1} max={3000} value={tempDays} disabled={tempNoExpiry} onChange={(e) => setTempDays(e.target.value)} />
                 </Field>
                 <label className="league-check">
@@ -286,12 +286,12 @@ export function RequestPage() {
               </select>
             </Field>
             <label className="league-check">
-              <input type="checkbox" checked={showRanking} onChange={(e) => setShowRanking(e.target.checked)} /> 参加者に、グループの中の順位を見せる (比べさせたくない授業などでは外す)
+              <input type="checkbox" checked={showRanking} onChange={(e) => setShowRanking(e.target.checked)} /> 参加者に、グループの中の順位を見せる (順位で比べない授業などでは外す)
             </label>
             <label className="league-check">
               <input type="checkbox" checked={allowNickname} onChange={(e) => setAllowNickname(e.target.checked)} /> 参加者が、ニックネームを申し込める (外すと、自動でつく呼び名だけ)
             </label>
-            <Field label="代表の候補の数" hint="候補は、順位表にのせずに、組み込みの AI とだけ戦わせて試せるプログラムです (代表とは別に持てる数)">
+            <Field label="代表の候補の数" hint="候補は、順位表にのせずに、組み込みの AI とだけ対戦して試せるプログラムです (代表とは別に持てる数)">
               <select className="input" value={candidates} onChange={(e) => setCandidates(e.target.value)}>
                 <option value="">使わない (候補なし)</option>
                 {Array.from({ length: CANDIDATES_MAX }, (_, i) => i + 1).map((n) => (
@@ -352,7 +352,7 @@ export function RequestPage() {
           ) : null}
           {tried && check.lineErrors.length > 0 ? (
             <p className="notice notice--error" role="alert">
-              ✖ 直してほしい行があります ({check.lineErrors.length} 件。「参加する人」を見てください)
+              ✖ 直す必要のある行があります ({check.lineErrors.length} 件。「参加する人」を見てください)
             </p>
           ) : null}
           <div className="league-actions">

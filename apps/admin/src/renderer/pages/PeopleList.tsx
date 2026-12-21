@@ -346,7 +346,7 @@ export function PeopleList({
       <>
         <div className="card no-print">
           <p>
-            <strong>{cards.length} 枚</strong>の参加カードです。コードは本人にだけ渡してください (知っている人は、そのユーザーとして参加できます)。
+            <strong>{cards.length} 枚</strong>の参加カードです。コードは本人にだけ伝えてください (知っている人は、そのユーザーとして参加できます)。
           </p>
           <div className="inline">
             <button type="button" className="btn btn--primary" onClick={() => window.print()}>
