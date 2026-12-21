@@ -217,6 +217,8 @@ export interface AdminStatus {
   joinWaitingCount: number;
   /** 承認待ちの、ニックネームの申請 (本人が出したもの) の数。主催者にまかせているグループのものは入らない */
   nameRequestCount: number;
+  /** 主催者が作って、管理者の承認を待っている講座 (グループ) の数 */
+  pendingGroupCount: number;
   /** 発行したコードの数 (失効・期限切れも含む) */
   issuedCount: number;
   /** 一般参加を受け付けているか (受付を開いていて、強い警告で止めていない) */

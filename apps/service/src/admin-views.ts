@@ -23,10 +23,12 @@ export interface StatusDeps {
   agent: AgentState;
   /** 本人が出したニックネームの申請 (主催者にまかせているものは数えない) */
   nameRequests: NameRequests;
+  /** 主催者が作って、承認を待っているグループの数 */
+  pendingGroupCount: () => number;
 }
 
 /** サーバーの状況。管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う */
-export function buildStatus({ service, join, ledger, codes, agent, nameRequests }: StatusDeps): AdminStatus {
+export function buildStatus({ service, join, ledger, codes, agent, nameRequests, pendingGroupCount }: StatusDeps): AdminStatus {
   const st = service.status();
   return {
     now: st.now,
@@ -35,6 +37,7 @@ export function buildStatus({ service, join, ledger, codes, agent, nameRequests 
     reviewCount: ledger.reviewEntries().filter((e) => needsAdminLook(e.review!.cause)).length,
     joinWaitingCount: ledger.reviewEntries().filter((e) => !needsAdminLook(e.review!.cause)).length,
     nameRequestCount: nameRequests.pendingCount(),
+    pendingGroupCount: pendingGroupCount(),
     issuedCount: codes.issuedCount(),
     joinOpen: join.open,
     joinPausedUntil: join.pausedUntilNow(),
