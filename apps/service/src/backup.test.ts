@@ -177,7 +177,7 @@ describe('完全バックアップと、スマホの管理', () => {
   const backupOf = async () => (await h.admin().req('GET', '/api/admin/backup')).json.backup as { files: Record<string, any> };
   const restore = (backup: unknown) => h.admin().req('POST', '/api/admin/restore', { backup, confirm: true });
 
-  it('バックアップに、登録したスマホと通知の鍵が入る。ディスクを失った (空の) サーバーに戻すと、同じスマホが、登録し直しも通知の登録し直しもなく使える', async () => {
+  it('バックアップに、登録したスマホと通知の鍵が入る。ディスクを失った (空の) サーバーに戻すと、同じスマホが、運営の人の「再開」のあと、登録し直しも通知の登録し直しもなく使える', async () => {
     await h.start();
     const cookie = await pairPhone('先生のスマホ');
     const phone = phoneWith(cookie);
@@ -200,6 +200,15 @@ describe('完全バックアップと、スマホの管理', () => {
     expect((await restore(backup)).json).toMatchObject({ restored: true });
     await h.s!.close();
     h.s = await startService(fresh, { now });
+    // 戻したスマホは、運営の人が見直して再開するまで止めている (バックアップのあとで解除したスマホが混ざりうるため)。通知も送らない
+    const held = await phoneWith(cookie).req('GET', '/api/mobile/me');
+    expect(held.status).toBe(403);
+    expect(held.json.error).toContain('再開');
+    const list = (await h.admin().req('GET', '/api/admin/devices')).json.devices as { id: string; held: boolean }[];
+    expect(list).toEqual([expect.objectContaining({ held: true })]);
+    expect(h.s!.notifier).not.toBeNull();
+    expect((await h.admin().req('POST', `/api/admin/devices/${list[0]!.id}/resume`, {})).json.devices).toEqual([expect.objectContaining({ held: false })]);
+    expect((await h.admin().req('POST', '/api/admin/devices/nope/resume', {})).status).toBe(404);
     const after = await phoneWith(cookie).req('GET', '/api/mobile/me');
     expect(after.status).toBe(200);
     expect(after.json).toMatchObject({ device: { name: '先生のスマホ' }, pushEnabled: true, vapidPublicKey: original.vapidPublicKey });

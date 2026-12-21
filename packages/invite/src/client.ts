@@ -371,6 +371,11 @@ export class AdminClient {
     return (await this.call<{ devices: DeviceView[] }>('POST', `/devices/${encodeURIComponent(id)}/delete`, {})).devices;
   }
 
+  /** バックアップから戻したあとに止めていたスマホを、再開する。一覧を返す */
+  async resumeDevice(id: string): Promise<DeviceView[]> {
+    return (await this.call<{ devices: DeviceView[] }>('POST', `/devices/${encodeURIComponent(id)}/resume`, {})).devices;
+  }
+
   /**
    * 順位表 (参加者どうしに見せるものと同じ。ニックネームが出る)。大会の結果の書き出し・印刷に使う。
    * group を渡すと、そのグループの人だけにして、順位を付け直す (行に、全体の順位 overallRank が付く。AI は、そのまま)

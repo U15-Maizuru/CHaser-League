@@ -607,11 +607,12 @@ describe('保守プログラム (常設の PC)', () => {
 });
 
 describe('スマホの登録', () => {
-  const DEVICE = { id: 'a1b2c3d4e5f6', name: 'Android のスマホ', createdAt: 1, lastSeenAt: 2, pushEnabled: true };
+  const DEVICE = { id: 'a1b2c3d4e5f6', name: 'Android のスマホ', createdAt: 1, lastSeenAt: 2, pushEnabled: true, held: false };
   const respond = (c: Call) => {
     if (c.method === 'POST' && c.url.endsWith('/devices/pair-code')) return { status: 201, json: { ok: true, code: 'AbC-def_123456789xyz', expiresAt: 1_700_000_000_000 } };
     if (c.method === 'GET' && c.url.endsWith('/devices')) return { json: { ok: true, devices: [DEVICE], audit: [{ at: 3, device: DEVICE.id, name: DEVICE.name, action: 'pause', detail: '' }], max: 5 } };
     if (c.method === 'POST' && /\/devices\/[0-9a-f]+\/delete$/.test(c.url)) return { json: { ok: true, devices: [] } };
+    if (c.method === 'POST' && /\/devices\/[0-9a-f]+\/resume$/.test(c.url)) return { json: { ok: true, devices: [DEVICE] } };
     return { status: 404, json: { ok: false } };
   };
 
@@ -648,6 +649,15 @@ describe('スマホの登録', () => {
     for (const bad of ['', '../admin/restore', 'XYZ', 'a b', 5 as never, 'a'.repeat(33)]) {
       expect((await t.handlers.deleteDevice(bad)).ok, String(bad)).toBe(false);
     }
+    expect(t.calls.length).toBe(before);
+  });
+
+  it('resumeDevice: 戻したあとに止めていたスマホを再開する。ID の形が違うものは、サーバーに送らない', async () => {
+    const t = setup({ respond });
+    expect(await t.handlers.resumeDevice(DEVICE.id)).toEqual({ ok: true, value: [DEVICE] });
+    expect(t.calls.some((c) => c.url.endsWith(`/devices/${DEVICE.id}/resume`))).toBe(true);
+    const before = t.calls.length;
+    for (const bad of ['', '../admin/restore', 'a b']) expect((await t.handlers.resumeDevice(bad)).ok).toBe(false);
     expect(t.calls.length).toBe(before);
   });
 });

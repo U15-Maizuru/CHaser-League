@@ -68,7 +68,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       const summary = summarize(backup);
       if (body.confirm !== true) return void res.json({ ok: true, restored: false, summary });
       fs.writeFileSync(path.join(deps.dataDir, 'pre-restore.json'), JSON.stringify(createBackup(deps.dataDir, deps.now(), { includePairs: true })), 'utf8');
-      restoreBackup(deps.dataDir, backup);
+      restoreBackup(deps.dataDir, backup, deps.now());
       console.log(`[league] 管理アプリの操作で、${new Date(backup.createdAt).toISOString()} のバックアップから復元しました (復元前の状態は pre-restore.json)`);
       res.json({ ok: true, restored: true, summary, restarting: deps.onRestored !== undefined });
       if (deps.onRestored) res.once('finish', () => setTimeout(deps.onRestored!, 200));
