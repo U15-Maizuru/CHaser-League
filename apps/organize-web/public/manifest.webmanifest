@@ -1,0 +1,17 @@
+{
+  "name": "CHaser リーグ 主催者",
+  "short_name": "主催者",
+  "description": "CHaser リーグの主催者の画面 (自分の講座の発行・設定・名前の承認)",
+  "lang": "ja",
+  "start_url": "/organize/",
+  "scope": "/organize/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#1b7f3b",
+  "icons": [
+    { "src": "/organize/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/organize/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/organize/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/organize/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

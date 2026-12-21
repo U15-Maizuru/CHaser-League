@@ -46,6 +46,8 @@ export interface ServiceConfig {
   leagueWebDist: string;
   /** スマホの管理画面 (apps/manage-web) のビルドの場所 (/manage で配る) */
   manageWebDist: string;
+  /** 主催者の画面 (apps/organize-web) のビルドの場所 (/organize で配る) */
+  organizeWebDist: string;
   /**
    * このサービスの公開の URL の起点 (例 https://xxx.onrender.com)。主催者のパスキー (WebAuthn) の確かめに使う。
    * なければ、要求の Host から作る (Render などのリバースプロキシの後ろでも、trust proxy で正しく見える)
@@ -125,6 +127,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
     thinkBudgetMs: DEFAULT_THINK_BUDGET_MS,
     leagueWebDist: env.LEAGUE_WEB_DIST ? path.resolve(env.LEAGUE_WEB_DIST) : path.resolve(import.meta.dirname, '../../league-web/dist'),
     manageWebDist: env.MANAGE_WEB_DIST ? path.resolve(env.MANAGE_WEB_DIST) : path.resolve(import.meta.dirname, '../../manage-web/dist'),
+    organizeWebDist: env.ORGANIZE_WEB_DIST ? path.resolve(env.ORGANIZE_WEB_DIST) : path.resolve(import.meta.dirname, '../../organize-web/dist'),
     publicOrigin: parsePublicOrigin(env.LEAGUE_PUBLIC_ORIGIN),
     pushSubject: env.LEAGUE_PUSH_SUBJECT || 'https://example.com',
     corsOrigin: env.CORS_ORIGIN,

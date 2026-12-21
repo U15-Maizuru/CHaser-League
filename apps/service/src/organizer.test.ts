@@ -546,4 +546,21 @@ describe('主催者', () => {
     const audit = (await h.admin().req('GET', `/api/admin/organizers/${id}/audit`)).json.audit.map((e: { action: string }) => e.action);
     expect(audit).toEqual(expect.arrayContaining(['device-code', 'device-login']));
   });
+
+  it('主催者の画面のビルドがあれば /organize で配り、CSP・枠に入れさせない・no-store が付く', async () => {
+    const config = makeConfig();
+    fs.mkdirSync(config.organizeWebDist, { recursive: true });
+    fs.writeFileSync(path.join(config.organizeWebDist, 'index.html'), '<!doctype html><title>organize</title>');
+    fs.writeFileSync(path.join(config.organizeWebDist, 'sw.js'), '// sw');
+    h.s = await startService(config, { now, push: new FakeSender() });
+    const page = await fetch(`${h.url()}/organize/`);
+    expect(page.status).toBe(200);
+    expect(page.headers.get('cache-control')).toBe('no-store');
+    const csp = page.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("worker-src 'self'");
+    expect(page.headers.get('x-frame-options')).toBe('DENY');
+    expect((await fetch(`${h.url()}/organize/sw.js`)).headers.get('cache-control')).toBe('no-cache');
+  });
 });
