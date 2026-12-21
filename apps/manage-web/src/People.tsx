@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { api, type ParticipantView } from './api';
 import { Confirm, ErrorBox, Loading, useAction, useLoad } from './ui';
 
-const STATUS_TEXT: Record<ParticipantView['status'], string> = { active: '対戦中', suspended: '停止中', retired: '引退' };
+const STATUS_TEXT: Record<ParticipantView['status'], string> = { active: '対戦中', suspended: '停止中', retired: '対戦終了' };
 
 /** 検索 (ニックネームと公開用の呼び名。全角・半角の英字の大小は区別しない) */
 export function filterPeople(list: ParticipantView[], query: string): ParticipantView[] {

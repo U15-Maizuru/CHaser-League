@@ -529,7 +529,7 @@ export function PeopleList({
                               row={r}
                               busy={busy === r.userId}
                               shownCode={shown?.userId === r.userId ? shown.view.code : null}
-                              onRename={(nickname) => act(r, () => unwrap(bridge.renameParticipant(r.userId, nickname)), `「${r.nickname}」を「${nickname.trim()}」に付け直しました`)}
+                              onRename={(nickname) => act(r, () => unwrap(bridge.renameParticipant(r.userId, nickname)), `「${r.nickname}」を「${nickname.trim()}」に直しました`)}
                               onShowCode={() => void show(r)}
                               onHideCode={() => setShown(null)}
                               onToggleHidden={() => p && void toggleHidden(r, p)}

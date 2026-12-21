@@ -196,7 +196,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
                   {c.serial !== null ? <span className="muted small"> 通し番号 {c.serial}</span> : null}
                 </span>
                 <span className="pick__meta muted small">
-                  {c.blocked ?? (c.participant ? `エントリーあり · レーティング ${c.participant.rating} (${c.participant.games} 試合)` : 'まだエントリーしていません')}
+                  {c.blocked ?? (c.participant ? `エントリーあり · レーティング ${c.participant.rating} (${c.participant.games} 試合)` : '未エントリー')}
                 </span>
               </button>
             ))}

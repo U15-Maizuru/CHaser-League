@@ -47,7 +47,7 @@ export function AccessSection({ settings, onChange }: SectionProps) {
       />
       {settings.joinPausedUntil !== null ? (
         <Banner tone="warn">
-          一般参加で入った人に強い警告が出たので、一般参加を {dateTime(settings.joinPausedUntil)} まで止めています (作り直して、続けて試せないように)。止めた人は「確認待ち」にいます。{' '}
+          一般参加で入った人に強い警告が出たので、一般参加を {dateTime(settings.joinPausedUntil)} まで停止しています (作り直して、続けて試せないように)。止めた人は「確認待ち」にいます。{' '}
           <button
             type="button"
             className="btn"

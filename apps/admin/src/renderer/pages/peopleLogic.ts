@@ -64,9 +64,9 @@ export function filterPeople(rows: readonly PersonRow[], f: PeopleFilter): Perso
   });
 }
 
-/** 対戦の状態の文 (エントリーしていない人は、「まだエントリーしていません」) */
+/** 対戦の状態の文 (エントリーしていない人は、「未エントリー」) */
 export function battleText(p: ParticipantView | null): string {
-  if (p === null) return 'まだエントリーしていません';
+  if (p === null) return '未エントリー';
   if (p.excluded) return '対戦から外しています';
   if (p.status === 'active') return p.underReview ? '組み込みの AI とだけ対戦中 (許可待ち)' : '対戦中';
   if (p.status === 'suspended') return '停止中 (連続して失敗)';

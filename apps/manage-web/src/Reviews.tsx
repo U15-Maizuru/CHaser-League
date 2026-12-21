@@ -73,7 +73,7 @@ function ReviewCard({ review: r, now, onRead, onApprove }: { review: ReviewView;
         {REVIEW_CAUSE_TEXT[r.cause]}・{agoText(r.since, now)}・{r.groupName}
       </div>
       <p className="small" style={{ margin: '6px 0' }}>
-        {r.entry ? `${languageText(r.entry.language)}・AI と ${r.entry.games} 試合 (${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分)` : 'まだエントリーしていません'}
+        {r.entry ? `${languageText(r.entry.language)}・AI と ${r.entry.games} 試合 (${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分)` : '未エントリー'}
         {r.candidates && r.candidates.length > 0 ? `・ほかに、代表の候補 ${r.candidates.length} つ` : ''}
       </p>
       {r.flags.slice(0, 3).map((f, i) => (
@@ -126,7 +126,7 @@ function SourceBody({ serial, entryId }: { serial: number; entryId: string | und
   return (
     <>
       <ErrorBox message={source.error} />
-      {!source.data ? source.error ? null : <Loading /> : <pre className="source">{source.data.program?.source ?? (entryId ? 'この候補のプログラムは、もうありません' : 'まだエントリーしていません')}</pre>}
+      {!source.data ? source.error ? null : <Loading /> : <pre className="source">{source.data.program?.source ?? (entryId ? 'この候補のプログラムは、もうありません' : '未エントリー')}</pre>}
     </>
   );
 }

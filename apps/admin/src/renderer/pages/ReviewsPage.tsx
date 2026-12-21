@@ -46,7 +46,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
     setOpen({ serial: r.serial, ...which, source: null, error: null });
     try {
       const p = await unwrap(bridge.reviewSource(r.serial, entryId));
-      setOpen({ serial: r.serial, ...which, source: p?.source ?? '', error: p ? null : entryId ? 'この候補のプログラムは、もうありません' : 'まだエントリーしていません' });
+      setOpen({ serial: r.serial, ...which, source: p?.source ?? '', error: p ? null : entryId ? 'この候補のプログラムは、もうありません' : '未エントリー' });
     } catch (e) {
       setOpen({ serial: r.serial, ...which, source: null, error: errorText(e) });
     }
@@ -109,7 +109,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
                       {r.candidates && r.candidates.length > 0 ? <div className="muted small">ほかに、代表の候補 {r.candidates.length} つ</div> : null}
                     </>
                   ) : (
-                    <span className="muted">まだエントリーしていません</span>
+                    <span className="muted">未エントリー</span>
                   )}
                 </td>
                 <td className="nowrap">{r.entry ? (r.entry.games > 0 ? `${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分` : '対戦なし') : '—'}</td>

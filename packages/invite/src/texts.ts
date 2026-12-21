@@ -15,7 +15,7 @@ export const REVIEW_CAUSE_TEXT: Record<ReviewCause, string> = {
 export const FLAG_LEVEL_TEXT: Record<FlagLevel, string> = { error: 'エラー', warning: '警告' };
 
 /** 参加コードの状態 */
-export const CODE_STATUS_TEXT: Record<IssuedStatus, string> = { active: '有効', revoked: '失効済み', expired: '期限切れ' };
+export const CODE_STATUS_TEXT: Record<IssuedStatus, string> = { active: '有効', revoked: '失効', expired: '期限切れ' };
 
 /** 参加者のプログラムの言語 (javascript は、ブロックから作ったもの) */
 export const ENTRY_LANGUAGE_TEXT: Record<string, string> = { python: 'Python', javascript: 'Blockly' };
