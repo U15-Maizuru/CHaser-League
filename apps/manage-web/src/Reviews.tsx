@@ -3,7 +3,7 @@
 // プログラムを読んで、よければ対戦を許可する (ほかの参加者とも対戦し、順位表にのる)。「エラー」「警告」は、管理の画面の中だけの言葉。
 
 import { useState, type ReactNode } from 'react';
-import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
+import { FLAG_LEVEL_TEXT, NO_ENTRY_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
 import { api, type ReviewView } from './api';
 import { agoText } from './format';
 import { Confirm, ErrorBox, Loading, Sheet, useAction, useLoad } from './ui';
@@ -73,7 +73,7 @@ function ReviewCard({ review: r, now, onRead, onApprove }: { review: ReviewView;
         {REVIEW_CAUSE_TEXT[r.cause]}・{agoText(r.since, now)}・{r.groupName}
       </div>
       <p className="small" style={{ margin: '6px 0' }}>
-        {r.entry ? `${languageText(r.entry.language)}・AI と ${r.entry.games} 試合 (${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分)` : '未エントリー'}
+        {r.entry ? `${languageText(r.entry.language)}・AI と ${r.entry.games} 試合 (${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分)` : NO_ENTRY_TEXT}
         {r.candidates && r.candidates.length > 0 ? `・ほかに、代表の候補 ${r.candidates.length} つ` : ''}
       </p>
       {r.flags.slice(0, 3).map((f, i) => (
@@ -126,7 +126,7 @@ function SourceBody({ serial, entryId }: { serial: number; entryId: string | und
   return (
     <>
       <ErrorBox message={source.error} />
-      {!source.data ? source.error ? null : <Loading /> : <pre className="source">{source.data.program?.source ?? (entryId ? 'この候補のプログラムは、もうありません' : '未エントリー')}</pre>}
+      {!source.data ? source.error ? null : <Loading /> : <pre className="source">{source.data.program?.source ?? (entryId ? 'この候補のプログラムは、もうありません' : NO_ENTRY_TEXT)}</pre>}
     </>
   );
 }

@@ -1,5 +1,5 @@
 // 参加者の一覧 (コードの一覧 + エントリーした人の一覧) の、突き合わせと絞り込み。画面から切り出して、テストする。
-import { userIdOfSerial } from '@league/invite/client';
+import { NO_ENTRY_TEXT, PARTICIPANT_STATUS_TEXT, userIdOfSerial } from '@league/invite/client';
 import type { IssuedStatus, IssuedView, ParticipantView } from '../../shared/ipc';
 
 /** 一覧の 1 行 = 1 人。コードだけの人 (まだエントリーしていない) も、エントリーだけの人 (台帳にコードの記録がない) も、1 行になる */
@@ -66,9 +66,9 @@ export function filterPeople(rows: readonly PersonRow[], f: PeopleFilter): Perso
 
 /** 対戦の状態の文 (エントリーしていない人は、「未エントリー」) */
 export function battleText(p: ParticipantView | null): string {
-  if (p === null) return '未エントリー';
+  if (p === null) return NO_ENTRY_TEXT;
   if (p.excluded) return '対戦から外しています';
-  if (p.status === 'active') return p.underReview ? '組み込みの AI とだけ対戦中 (許可待ち)' : '対戦中';
-  if (p.status === 'suspended') return '停止中 (連続して失敗)';
-  return '対戦終了 (新しいエントリーに交代・失効)';
+  if (p.status === 'active') return p.underReview ? '組み込みの AI とだけ対戦中 (許可待ち)' : PARTICIPANT_STATUS_TEXT.active;
+  if (p.status === 'suspended') return `${PARTICIPANT_STATUS_TEXT.suspended} (連続して失敗)`;
+  return `${PARTICIPANT_STATUS_TEXT.retired} (新しいエントリーに交代・失効)`;
 }

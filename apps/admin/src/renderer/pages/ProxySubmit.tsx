@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { entryLanguageText as languageText, userIdOfSerial } from '@league/invite/client';
+import { NO_ENTRY_TEXT, entryLanguageText as languageText, userIdOfSerial } from '@league/invite/client';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner, Card } from '../components/Card';
 import { bridge, unwrap } from '../bridge';
@@ -196,7 +196,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
                   {c.serial !== null ? <span className="muted small"> 通し番号 {c.serial}</span> : null}
                 </span>
                 <span className="pick__meta muted small">
-                  {c.blocked ?? (c.participant ? `エントリーあり · レーティング ${c.participant.rating} (${c.participant.games} 試合)` : '未エントリー')}
+                  {c.blocked ?? (c.participant ? `エントリーあり · レーティング ${c.participant.rating} (${c.participant.games} 試合)` : NO_ENTRY_TEXT)}
                 </span>
               </button>
             ))}

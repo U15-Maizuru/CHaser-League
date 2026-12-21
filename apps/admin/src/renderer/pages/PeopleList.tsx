@@ -7,7 +7,7 @@ import { Banner } from '../components/Card';
 import { useConfirm } from '../components/ConfirmProvider';
 import { InviteCards } from '../components/InviteCards';
 import { bridge, errorText, unwrap } from '../bridge';
-import { candidatesOfValue, expiryText, loginKeepOfValue } from '../format';
+import { CODE_SECRET_NOTE, candidatesOfValue, expiryText, loginKeepOfValue } from '../format';
 import { useAction } from '../hooks';
 import { ExcludeDialog, RevokeDialog } from './people/PeopleDialogs';
 import { PersonPanel } from './people/PersonPanel';
@@ -346,7 +346,7 @@ export function PeopleList({
       <>
         <div className="card no-print">
           <p>
-            <strong>{cards.length} 枚</strong>の参加カードです。コードは本人にだけ伝えてください (知っている人は、そのユーザーとして参加できます)。
+            <strong>{cards.length} 枚</strong>の参加カードです。{CODE_SECRET_NOTE}
           </p>
           <div className="inline">
             <button type="button" className="btn btn--primary" onClick={() => window.print()}>

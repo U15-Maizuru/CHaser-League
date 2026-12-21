@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
+import { FLAG_LEVEL_TEXT, NO_ENTRY_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
 import type { FlagView, ReviewView } from '../../shared/ipc';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner } from '../components/Card';
@@ -46,7 +46,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
     setOpen({ serial: r.serial, ...which, source: null, error: null });
     try {
       const p = await unwrap(bridge.reviewSource(r.serial, entryId));
-      setOpen({ serial: r.serial, ...which, source: p?.source ?? '', error: p ? null : entryId ? 'この候補のプログラムは、もうありません' : '未エントリー' });
+      setOpen({ serial: r.serial, ...which, source: p?.source ?? '', error: p ? null : entryId ? 'この候補のプログラムは、もうありません' : NO_ENTRY_TEXT });
     } catch (e) {
       setOpen({ serial: r.serial, ...which, source: null, error: errorText(e) });
     }
