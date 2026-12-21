@@ -7,7 +7,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 /** 失効の確認に、名前を並べる人数 (それより多いときは、「ほか N 人」) */
 const NAMES_SHOWN = 12;
 
-/** 対戦から外す。運営の人だけのメモと、本人に見せる文を書いてから外す */
+/** 対戦から外す。管理者だけのメモと、本人に見せる文を書いてから外す */
 export function ExcludeDialog({ nickname, onConfirm, onCancel }: { nickname: string; onConfirm: (input: { note: string; message: string }) => void; onCancel: () => void }) {
   const [note, setNote] = useState('');
   const [message, setMessage] = useState('');
@@ -15,12 +15,12 @@ export function ExcludeDialog({ nickname, onConfirm, onCancel }: { nickname: str
     <ConfirmDialog title={`「${nickname}」を、対戦から外しますか？`} confirmLabel="外す" level="warn" onConfirm={() => onConfirm({ note: note.trim(), message: message.trim() })} onCancel={onCancel}>
       <p>対戦とランキングから外します。外している間は、エントリーし直しもできません。「対戦に戻す」で戻せます。</p>
       <label className="field">
-        <span>運営の人だけのメモ (本人には見えません)</span>
+        <span>管理者だけのメモ (本人には見えません)</span>
         <textarea className="input textarea" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <label className="field">
-        <span>本人に見せる文 (書かなければ「運営の人が、対戦をお休みにしています」)</span>
-        <textarea className="input textarea" rows={2} maxLength={200} value={message} placeholder="運営の人が、対戦をお休みにしています" onChange={(e) => setMessage(e.target.value)} />
+        <span>本人に見せる文 (書かなければ「管理者が、対戦をお休みにしています」)</span>
+        <textarea className="input textarea" rows={2} maxLength={200} value={message} placeholder="管理者が、対戦をお休みにしています" onChange={(e) => setMessage(e.target.value)} />
       </label>
     </ConfirmDialog>
   );
@@ -37,8 +37,8 @@ export function RevokeDialog({ rows, busy, onConfirm, onCancel }: { rows: readon
   const programs = rows.filter((c) => c.hasProgram).length;
   return (
     <ConfirmDialog
-      title={onlyLeftovers ? `${rows.length} 人のプログラムを消しますか？` : `${rows.length} 件のコードを失効させますか？`}
-      confirmLabel={onlyLeftovers ? 'プログラムを消す' : '失効させて、プログラムを消す'}
+      title={onlyLeftovers ? `${rows.length} 人のプログラムを消しますか？` : `${rows.length} 件のコードを失効にしますか？`}
+      confirmLabel={onlyLeftovers ? 'プログラムを消す' : '失効にして、プログラムを消す'}
       level="danger"
       busy={busy}
       onConfirm={onConfirm}

@@ -225,7 +225,7 @@ export interface AdminBridge {
   resumeJoin(): Promise<Result<LeagueSettings>>;
   /**
    * 対戦とランキングから外す (true) / 戻す (false)。外している間は、エントリーし直しもできない。
-   * 外すときに、運営の人だけのメモ (note) と、本人に見せる文 (message) を添えられる
+   * 外すときに、管理者だけのメモ (note) と、本人に見せる文 (message) を添えられる
    */
   setParticipantExcluded(userId: string, excluded: boolean, texts?: { note?: string; message?: string }): Promise<Result<ParticipantView[]>>;
   /** スマホの登録コードを出す (1 回きり・10 分)。url を QR にして、スマホで読み取る */

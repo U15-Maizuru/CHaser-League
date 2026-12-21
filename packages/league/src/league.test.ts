@@ -508,7 +508,7 @@ describe('組み込みの AI とだけ対戦する人 (確かめる前の人な�
   });
 });
 
-describe('試合を全部止める人 (強い警告で、運営の人の許可を待つ人)', () => {
+describe('試合を全部止める人 (強い警告で、管理者の許可を待つ人)', () => {
   it('組み込みの AI とも組まれない。止めるのをやめれば、また組まれる', () => {
     const league = setup(['x', 'p1']);
     league.addAnchor({ id: 'anchor1', name: 'A', rating: 1500, now: NOW });

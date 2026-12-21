@@ -133,11 +133,11 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
     await wait(200);
   }
 
-  // 選んだ状態・失効の確認の画面・参加カード (表示中をすべて選ぶ → 失効させる → やめる → 参加カードを印刷)
+  // 選んだ状態・失効の確認の画面・参加カード (表示中をすべて選ぶ → 失効にする → やめる → 参加カードを印刷)
   await openPeople();
   if (await selectAll()) {
     await shot('91-参加者-選んだ状態');
-    if (await click('.btn', '失効させる')) {
+    if (await click('.btn', '失効にする')) {
       await wait(300);
       await shot('92-参加者-失効の確認');
       await click('.dialog .btn', 'やめる');
@@ -221,11 +221,11 @@ async function captureTabs(w: BrowserWindow, dir: string): Promise<void> {
     await wait(200);
   }
 
-  // 最後に、実際に失効させる (確認の画面で「失効させて、プログラムを消す」を押す)。結果のメッセージと、行の状態を撮る
+  // 最後に、実際に失効にする (確認の画面で「失効にして、プログラムを消す」を押す)。結果のメッセージと、行の状態を撮る
   await openPeople();
-  if ((await selectAll()) && (await click('.btn', '失効させる'))) {
+  if ((await selectAll()) && (await click('.btn', '失効にする'))) {
     await wait(300);
-    await click('.dialog .btn', '失効させて');
+    await click('.dialog .btn', '失効にして');
     await wait(1500);
     await shot('95-参加者-失効のあと');
   }

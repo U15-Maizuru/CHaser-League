@@ -231,7 +231,7 @@ export function AnchorsPage() {
             description={`対戦相手として使う AI です。ランキングには別枠で並び、参加者と同じく、試合でレーティングが動きます。参加者がいないときは、AI どうしで対戦します。使わなくしても、成績は残ります。(環境変数 LEAGUE_ANCHORS の既定: ${a.defaultEnabled ? '使う' : '使わない'})`}
           >
             <p>
-              <span className={a.enabled ? 'status status--active' : 'status'}>{a.enabled ? '使っています' : '使っていません'}</span>
+              <span className={a.enabled ? 'status status--active' : 'status'}>{a.enabled ? '使用中' : '未使用'}</span>
             </p>
             <button
               type="button"
@@ -249,7 +249,7 @@ export function AnchorsPage() {
           </Card>
 
           <p className="muted small">
-            段階 (Lv.) は、強さの低い順に自動で付きます (ランキングと同じ並び)。AI を足したときや、試合で強さの順が入れ替わったときは、付け直されます。
+            段階 (Lv.) は、強さの低い順に自動で付きます (ランキングと同じ並び)。AI を追加したときや、試合で強さの順が入れ替わったときは、付け直されます。
             「同梱」はリーグに入っている AI、「登録」はここから登録した AI (プログラムはサーバーにだけあります) です。
             「保存」で、定義ファイル (.anchor.json) を手元に保存できます。「定義ファイルから読む」で、そのまま登録し直せます (ほかのサーバーにも)。
           </p>

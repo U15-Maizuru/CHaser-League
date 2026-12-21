@@ -121,7 +121,7 @@ export function mobileRouter(deps: MobileRouteDeps): Router {
   // ここから先は、登録したスマホだけ
   router.use((req: Request, res: Response, next: NextFunction) => {
     const device = devices.authenticate(readCookie(req.headers.cookie, DEVICE_COOKIE));
-    if (!device) return void res.status(401).json({ ok: false, error: 'このスマホは登録されていません' });
+    if (!device) return void res.status(401).json({ ok: false, error: 'このスマホは未登録です' });
     if (device.heldAfterRestore !== undefined) {
       return void res.status(403).json({ ok: false, error: 'サーバーのデータをバックアップから戻したので、このスマホを止めています。PC の管理アプリの「サーバー」→「スマホ」で、再開してください' });
     }

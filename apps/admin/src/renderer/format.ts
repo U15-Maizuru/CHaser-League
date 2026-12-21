@@ -2,6 +2,9 @@ import { CANDIDATES_MAX } from '@league/invite/client';
 
 export { expiryText } from '@league/invite/client';
 
+/** 発行したコード・カードを見せるときの注意 (発行の結果と、参加者の一覧の印刷で同じ文にする) */
+export const CODE_SECRET_NOTE = 'コードは本人にだけ伝えてください (知っている人は、そのユーザーとして参加できます)。';
+
 /** 日時 (この PC の時刻で) */
 export function dateTime(ms: number): string {
   return new Date(ms).toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });

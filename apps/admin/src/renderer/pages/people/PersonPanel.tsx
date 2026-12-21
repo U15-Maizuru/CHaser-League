@@ -150,7 +150,7 @@ export function PersonPanel({
               <dt>外したわけ</dt>
               <dd>
                 {p.excludedNote ? <div>メモ: {p.excludedNote}</div> : null}
-                <div className="muted small">本人に見せる文: {p.excludedMessage ?? '運営の人が、対戦をお休みにしています (決まった文)'}</div>
+                <div className="muted small">本人に見せる文: {p.excludedMessage ?? '管理者が、対戦をお休みにしています (決まった文)'}</div>
               </dd>
             </>
           ) : null}

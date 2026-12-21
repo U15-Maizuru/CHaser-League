@@ -174,7 +174,7 @@ describe('許可待ちの組み直し (自動の許可・強い警告で止め�
     }
   });
 
-  it('運営の人が許可を取り消した人は、自動では許可されない', async () => {
+  it('管理者が許可を取り消した人は、自動では許可されない', async () => {
     await h.start();
     const { client } = await h.joinAs();
     const entry = await submit(client);
@@ -213,7 +213,7 @@ describe('許可待ちの組み直し (自動の許可・強い警告で止め�
     } finally {
       clock.ms = t0;
     }
-    // 運営の人が、早めに再開する
+    // 管理者が、早めに再開する
     h.s!.join.pauseAfterWarning();
     expect((await h.anon().req('GET', '/api/league/info')).json.joinOpen).toBe(false);
     const st = await h.admin().req('POST', '/api/admin/settings', { resumeJoin: true });

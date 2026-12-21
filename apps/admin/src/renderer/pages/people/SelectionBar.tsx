@@ -31,7 +31,7 @@ export function SelectionBar({
   extendable: number;
   /** グループを移せる人 (コードのある人) の数 */
   movable: number;
-  /** 失効させる (または、残ったプログラムを消す) 人の数 */
+  /** 失効にする (または、残ったプログラムを消す) 人の数 */
   revokable: number;
   /** 失効の対象が、すでに失効した人だけ (残ったプログラムを消すだけ) */
   revokeOnlyLeftovers: boolean;
@@ -163,7 +163,7 @@ export function SelectionBar({
                   onCut();
                 }}
               >
-                ログアウトさせる… ({extendable} 人)
+                ログインを解除… ({extendable} 人)
               </MenuItem>
             </>
           )}
@@ -204,7 +204,7 @@ export function SelectionBar({
                 onRevoke();
               }}
             >
-              {revokeOnlyLeftovers ? 'プログラムを消す…' : '失効させる…'} ({revokable} 人)
+              {revokeOnlyLeftovers ? 'プログラムを消す…' : '失効にする…'} ({revokable} 人)
             </MenuItem>
           )}
         </ActionMenu>
