@@ -127,7 +127,7 @@ export class ParticipantAdmin {
 
   /**
    * 対戦とランキングから外す (excluded = true) / 戻す (false)。外している間は、提出し直しもできない。
-   * note: 運営の人だけのメモ。message: 本人に見せる文 (ないときは、決まった文。理由は書かなくてよい)
+   * note: 管理者だけのメモ。message: 本人に見せる文 (ないときは、決まった文。理由は書かなくてよい)
    */
   setExcluded(userId: string, excluded: unknown, note?: unknown, message?: unknown): void {
     if (typeof excluded !== 'boolean') throw new UserError('対戦から外すかどうかの指定が正しくありません');

@@ -25,7 +25,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done: bo
 /**
  * 代理エントリー: 本人の許可を得て預かったプログラムを、その人のエントリーとして登録する (ブラウザを使えない人など)。
  * ① だれのエントリーか (発行済みのコードと、エントリーのある参加者から、探して選ぶ) → ② プログラム (ファイルか貼り付け) → ③ 確認してエントリー。
- * ニックネーム・エントリーの検査・頻度の制限は、本人のエントリーと同じ。本人のマイページには、「(運営の人が代わりにエントリー)」と出る。
+ * ニックネーム・エントリーの検査・頻度の制限は、本人のエントリーと同じ。本人のマイページには、「(管理者が代わりにエントリー)」と出る。
  * initialUserId: 参加者の一覧の「代理でエントリー」から来たとき、最初から選んでおく人
  */
 export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
@@ -284,7 +284,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
       <Step n={3} title="確認して、エントリーします" done={false}>
         {usable && hasSource && lang !== '' ? (
           <p className="step__summary">
-            <strong>{target!.nickname}</strong> さんのエントリーとして、{languageText(lang)}のプログラム ({stats.lines} 行{converted ? '。ブロックのファイルから変換' : ''}) を登録します。本人のマイページには、「(運営の人が代わりにエントリー)」と出ます。
+            <strong>{target!.nickname}</strong> さんのエントリーとして、{languageText(lang)}のプログラム ({stats.lines} 行{converted ? '。ブロックのファイルから変換' : ''}) を登録します。本人のマイページには、「(管理者が代わりにエントリー)」と出ます。
           </p>
         ) : (
           <ul className="checklist">

@@ -3,13 +3,13 @@ import { hasWarningFlag, needsAdminLook, splitReviews } from './review.ts';
 import { entryLanguageText } from './texts.ts';
 
 describe('許可待ちの分け方', () => {
-  it('一般参加で入った人だけ、運営の人が見なくてよい', () => {
+  it('一般参加で入った人だけ、管理者が見なくてよい', () => {
     expect(needsAdminLook('join')).toBe(false);
     expect(needsAdminLook('warning')).toBe(true);
     expect(needsAdminLook('manual')).toBe(true);
   });
 
-  it('運営の人が見る人と、自動の許可を待つ人に、並びを保って分ける', () => {
+  it('管理者が見る人と、自動の許可を待つ人に、並びを保って分ける', () => {
     const list = [
       { id: 1, cause: 'join' as const },
       { id: 2, cause: 'warning' as const },

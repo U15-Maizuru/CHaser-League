@@ -127,10 +127,10 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
           r.reason === 'expired'
             ? '参加コードの期限が切れています'
             : r.reason === 'temp-expired'
-              ? '仮のIDの期限が過ぎています。ニックネームを決めるために、運営の人に伝えてください'
+              ? '仮のIDの期限が過ぎています。ニックネームを決めるために、管理者に伝えてください'
               : r.reason === 'revoked'
                 ? 'この参加コードは使えなくなりました'
-                : '参加コードが違います。入力を確かめてください。それでもだめなときは、運営の人に伝えてください (サーバー側の都合で、コードが使えなくなっていることもあります)';
+                : '参加コードが違います。入力を確かめてください。それでもだめなときは、管理者に伝えてください (サーバー側の都合で、コードが使えなくなっていることもあります)';
         throw new UserError(msg, 401);
       }
       startSession(res, r);
@@ -180,9 +180,9 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
       // 代表と候補 (やめていないもの) の、組み込みの AI ごとの成績 (entryId → 成績。同じ相手で比べるため)
       anchorRecords: service.anchorRecordsOf(s.userId),
       groupRanking: group !== null,
-      // 許可待ち (運営の人が確かめるまで、組み込みの AI とだけ対戦する)。理由は本人に見せない
+      // 許可待ち (管理者が確かめるまで、組み込みの AI とだけ対戦する)。理由は本人に見せない
       underReview: ledger.isUnderReview(s.serial),
-      // 強い警告で、試合を止めている (運営の人の許可を待つ)。理由は本人に見せない
+      // 強い警告で、試合を止めている (管理者の許可を待つ)。理由は本人に見せない
       stopped: ledger.isStopped(s.serial),
       // ニックネームを申し込めるか (一般参加の人などは、呼び名だけ)
       nicknameAllowed: ledger.nicknameAllowed(s.serial),

@@ -12,7 +12,7 @@ export interface LeagueConfig {
   maxGamesPerPlayerPerDay: number;
   /** 1日に1人の試合で使える実行時間の上限 (秒)。遅いプログラムが実行環境を占有するのを防ぐ */
   maxSecondsPerPlayerPerDay: number;
-  /** 組み込みの AI とだけ対戦する人 (運営の人が確かめる前の人など。League.setAnchorsOnly) の試合の、1日の合計の上限 (全体) */
+  /** 組み込みの AI とだけ対戦する人 (管理者が確かめる前の人など。League.setAnchorsOnly) の試合の、1日の合計の上限 (全体) */
   maxAnchorsOnlyGamesPerDay: number;
   /** 組み込みの AI とだけ対戦する人が、1日に1人で出られる試合数の上限 (まだ信用していないプログラムを動かす回数を少なくする) */
   maxAnchorsOnlyGamesPerPlayerPerDay: number;

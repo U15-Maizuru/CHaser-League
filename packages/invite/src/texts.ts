@@ -8,7 +8,7 @@ import type { ReviewCause } from './review.ts';
 export const REVIEW_CAUSE_TEXT: Record<ReviewCause, string> = {
   join: '一般参加',
   warning: '強い警告で、試合を止めた',
-  manual: '運営の人が許可を取り消した',
+  manual: '管理者が許可を取り消した',
 };
 
 /** プログラムに付いた印の重さ */

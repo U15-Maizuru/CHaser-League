@@ -229,7 +229,7 @@ export class LeagueService {
       throw new UserError(`この言語は、いまは受け付けていません (受け付けている言語: ${this.config.languages.join(', ')})`);
     }
     const language = input.language as BotLanguage;
-    if (this.profiles.isExcluded(userId)) throw new UserError('運営の人が、対戦とランキングから外しています。くわしくは、運営の人に聞いてください', 403);
+    if (this.profiles.isExcluded(userId)) throw new UserError('管理者が、対戦とランキングから外しています。くわしくは、管理者に聞いてください', 403);
     if (typeof input.source !== 'string') throw new UserError('プログラムがありません');
     const problem = checkBotSource({ language, source: input.source });
     if (problem) throw new UserError(problem);
@@ -282,7 +282,7 @@ export class LeagueService {
    */
   promoteCandidate(userId: string, candidateId: unknown, nickname: string): PublicEntry {
     const cand = this.ownCandidate(userId, candidateId);
-    if (this.profiles.isExcluded(userId)) throw new UserError('運営の人が、対戦とランキングから外しています。くわしくは、運営の人に聞いてください', 403);
+    if (this.profiles.isExcluded(userId)) throw new UserError('管理者が、対戦とランキングから外しています。くわしくは、管理者に聞いてください', 403);
     const sub = this.store.submission(cand.id);
     if (!sub) throw new UserError('候補のプログラムが見つかりません', 404);
     const now = this.now();
@@ -347,7 +347,7 @@ export class LeagueService {
     return `${prefix}${last + 1}`;
   }
 
-  /** 印を帳面に付ける。強い警告があれば、試合を止めて、運営の人の許可を待つ (止めた印に、そのことを書く) */
+  /** 印を帳面に付ける。強い警告があれば、試合を止めて、管理者の許可を待つ (止めた印に、そのことを書く) */
   private flag(userId: string, entryId: string, pairId: string | undefined, findings: Finding[]): void {
     if (findings.length === 0) return;
     const held = findings.some((f) => f.hold) && this.people.stopForWarning(userId);
@@ -363,7 +363,7 @@ export class LeagueService {
       ...(held && f.hold ? { held: true as const } : {}),
     }));
     this.flags.add(userId, views);
-    if (held) console.log(`[league] ${userId} のプログラム ${entryId} に強い警告が出たので、試合を止めて、運営の人の許可を待ちます`);
+    if (held) console.log(`[league] ${userId} のプログラム ${entryId} に強い警告が出たので、試合を止めて、管理者の許可を待ちます`);
   }
 
   /**
@@ -484,7 +484,7 @@ export class LeagueService {
   private onTable(userId: string, entryId: string, viewer: Viewer, group: number | undefined): boolean {
     if (group !== undefined && !this.inGroup(userId, group)) return false;
     if (viewer.kind === 'admin') return true;
-    // 許可待ちの人は、運営の人が許可するまで、どの順位表にものせない (本人にも、順位はつけない)
+    // 許可待ちの人は、管理者が許可するまで、どの順位表にものせない (本人にも、順位はつけない)
     if (this.people.isUnderReview(userId)) return false;
     // 一般参加の人がお休み (しばらくログインがない) のあいだは、のせない。ログインし直して作ったアカウントと、同じ子が並ばないように
     if (this.people.isSelfJoinGroup(userId) && this.league.isResting(entryId, this.now())) return false;

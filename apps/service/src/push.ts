@@ -116,7 +116,7 @@ export class MobileNotifier {
     this.expiryAlert.update(status.expires, status.now);
 
     // 強い警告で、新しく試合を止めた人。通知には数だけを入れる (呼び名やプログラムの中身は、画面で見る)。
-    // 一般参加で入った人は、知らせない (条件を満たせば自動で許可されるので、運営の人が見なくてよい)
+    // 一般参加で入った人は、知らせない (条件を満たせば自動で許可されるので、管理者が見なくてよい)
     const { keys, causes } = this.reviewKeys();
     let warned = 0;
     for (const [key, cause] of causes) {

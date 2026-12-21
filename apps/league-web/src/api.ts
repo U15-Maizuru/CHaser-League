@@ -25,7 +25,7 @@ export interface MyEntry {
   groupRank?: number;
   /** 代表の候補 (組み込みの AI とだけ戦い、順位表にのらない) */
   candidate?: boolean;
-  /** 候補の数が、運営の人の決めた数より多いので、試合をお休みしている候補 */
+  /** 候補の数が、管理者の決めた数より多いので、試合をお休みしている候補 */
   benched?: boolean;
 }
 
@@ -48,17 +48,17 @@ export interface Me {
   nameRequest: NameRequest | null;
   languages: Language[];
   entries: MyEntry[];
-  /** 自分のグループの中の順位を見られるか (一般参加で入った人と、運営の人が見せないにしたグループの人は、見られない) */
+  /** 自分のグループの中の順位を見られるか (一般参加で入った人と、管理者が見せないにしたグループの人は、見られない) */
   groupRanking: boolean;
-  /** 許可待ち: 運営の人が確かめるまで、組み込みの AI とだけ対戦し、順位表にのらない (理由は来ない) */
+  /** 許可待ち: 管理者が確かめるまで、組み込みの AI とだけ対戦し、順位表にのらない (理由は来ない) */
   underReview: boolean;
-  /** 試合を止めている (運営の人が確かめるまで。理由は来ない) */
+  /** 試合を止めている (管理者が確かめるまで。理由は来ない) */
   stopped: boolean;
   /** ニックネームを申し込めるか (一般参加の人などは、呼び名だけ) */
   nicknameAllowed: boolean;
   /** 呼び名と、順位表と名前を見せる範囲 */
   profile: Profile;
-  /** 持てる代表の候補の数 (0 なら、候補は出せない。運営の人が決める) */
+  /** 持てる代表の候補の数 (0 なら、候補は出せない。管理者が決める) */
   candidateLimit: number;
   /** 代表と候補 (やめていないもの) の、組み込みの AI ごとの成績 (entryId → 成績) */
   anchorRecords: Record<string, AnchorRecord[]>;
@@ -76,10 +76,10 @@ export interface Profile {
   codename: string;
   /** 管理者が、公開の順位表ではニックネームを見せないようにしているか (本人の選択より優先) */
   hidden: boolean;
-  /** いま効いている範囲 (本人の選択か、運営の人の決めた最初の値。運営の人の上限で狭まる) */
+  /** いま効いている範囲 (本人の選択か、管理者の決めた最初の値。管理者の上限で狭まる) */
   ranking: RankingScope;
   nickname: NicknameScope;
-  /** 選べる範囲 (運営の人の上限まで) */
+  /** 選べる範囲 (管理者の上限まで) */
   rankingChoices: RankingScope[];
   nicknameChoices: NicknameScope[];
   /** ニックネームを見せ合うグループに入っている (一般参加で入った人は false) */
@@ -183,7 +183,7 @@ export const api = {
   /** 自分の参加コード (別の端末で続けるときに使う。ログインしている本人だけ) */
   myCode: () => call<{ code: string }>('GET', '/api/league/me/code'),
   setProfile: (input: { codename?: string; ranking?: RankingScope; nickname?: NicknameScope }) => call<{ profile: Profile }>('POST', '/api/league/me/profile', input),
-  /** ニックネームを申し込む (運営の人が確かめるまで、いまの名前のまま)。承認待ちの前の申請は、置き換わる */
+  /** ニックネームを申し込む (管理者が確かめるまで、いまの名前のまま)。承認待ちの前の申請は、置き換わる */
   requestNickname: (nickname: string) => call<{ nameRequest: NameRequest }>('POST', '/api/league/me/nickname', { nickname }),
   cancelNicknameRequest: () => call('POST', '/api/league/me/nickname/cancel', {}),
   logout: () => call('POST', '/api/league/logout', {}),

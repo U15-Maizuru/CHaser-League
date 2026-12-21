@@ -6,7 +6,7 @@
 /** 管理者が選べる、候補の数の上限 */
 export const CANDIDATES_MAX = 5;
 
-/** 決めていないときの候補の数。講習会などのグループも、一般参加のグループも、候補なし (運営の人が、必要なグループで開ける) */
+/** 決めていないときの候補の数。講習会などのグループも、一般参加のグループも、候補なし (管理者が、必要なグループで開ける) */
 export const CANDIDATES_DEFAULT = 0;
 
 export function isCandidateCount(v: unknown): v is number {
