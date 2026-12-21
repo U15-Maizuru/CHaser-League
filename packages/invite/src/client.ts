@@ -33,7 +33,6 @@ import type {
   WatchSettings,
 } from './client-types.ts';
 import type { LoginKeep } from './login-keep.ts';
-import type { GroupVisibility } from './visibility.ts';
 
 export type * from './client-types.ts';
 export type { LoginKeep } from './login-keep.ts';

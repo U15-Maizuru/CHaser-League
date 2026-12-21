@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api, type Activity } from '../api';
-import { PixelIcon } from '@blockly-chaser-web/components/PixelIcon';
 import { t, tf } from '../i18n';
 
 /**
