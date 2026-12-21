@@ -7,6 +7,7 @@
 //   /api/mobile/*  スマホの管理画面から使う。PC の管理アプリで登録したスマホのクッキー (許可リストの操作だけ)  routes-mobile.ts
 //   /api/organizer/* 主催者の画面から使う。パスキーでログインした証し (Authorization: Bearer。クッキーは使わない)   routes-organizer.ts
 //   /manage/*      スマホの管理画面 (apps/manage-web のビルド)
+//   /organize/*    主催者の画面 (apps/organize-web のビルド)
 //   そのほかは Blockly CHaser
 
 import fs from 'node:fs';
@@ -184,7 +185,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     app.use('/league', express.static(config.leagueWebDist, { index: false }));
     app.get(/^\/league(\/.*)?$/, (req, res) => {
       res.setHeader('Cache-Control', 'no-cache'); // 画面を更新したら、すぐに新しい版を読むように
-      // 発行の依頼のページは、講習会の実施者に直接伝えるだけのページ。検索に出さない (docs/league/invite.md)
+      // 発行の依頼のページは、管理者が主催者に直接伝えるだけのページ。検索に出さない (docs/league/invite.md)
       if (/^\/league\/request\/?$/.test(req.path)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res.sendFile(leagueIndex);
     });
@@ -205,6 +206,24 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     app.get(/^\/manage(\/.*)?$/, (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(manageIndex);
+    });
+  }
+  // 主催者の画面 (apps/organize-web のビルド)。守りは、スマホの管理画面と同じ (page-security.ts)。通知の Service Worker も、ここから配る
+  const organizeIndex = path.join(config.organizeWebDist, 'index.html');
+  if (config.adminToken && fs.existsSync(organizeIndex)) {
+    app.use('/organize', adminPageSecurity());
+    app.use(
+      '/organize',
+      express.static(config.organizeWebDist, {
+        index: false,
+        setHeaders: (res, file) => {
+          if (/(^|[\\/])(sw\.js|manifest\.webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+        },
+      }),
+    );
+    app.get(/^\/organize(\/.*)?$/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store'); // 主催者の画面は、控えを残さない
+      res.sendFile(organizeIndex);
     });
   }
   app.use(game.handler);
