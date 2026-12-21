@@ -57,6 +57,15 @@ export interface LedgerEntry {
   selfJoined?: true;
   /** これがあるあいだは、組み込みの AI とだけ対戦する (管理者が許可すると消える)。順位表にも、のせない */
   review?: { since: number; cause: ReviewCause };
+  /** 管理者が、この人の期限を固定した (主催者は変えられない。ただし「このコードを止める」はできる) */
+  expiryLocked?: true;
+  /**
+   * 主催者が「このコードを止める」で止めた (漏れたカードなど)。止める前の期限を持っていて、「戻す」で元に戻す。
+   * 止めているあいだは、期限が昨日になっている (ログインできない)
+   */
+  stopped?: { at: number; expiryDay: number | null; provisionalExpiryDay?: number };
+  /** 最後にログインした日 (expiryDay と同じ数え方)。主催者の画面で「入れているか」を見るため。1 日 1 回だけ書く */
+  lastLoginDay?: number;
 }
 
 /**
@@ -83,6 +92,8 @@ export interface GroupRecord {
   noNickname?: true;
   /** このグループの人が持てる、代表の候補の数 (0〜CANDIDATES_MAX)。なければ、既定 (CANDIDATES_DEFAULT)。一般参加のグループにも付けられる */
   candidates?: number;
+  /** 管理者が、このグループの既定の有効日数を固定した (主催者は変えられない) */
+  expiryLocked?: true;
 }
 
 export interface Ledger {
@@ -141,6 +152,9 @@ export function checkLedgerShape(value: unknown): string | null {
   if (l.entries.some((e) => e.candidates !== undefined && !isCandidateCount(e.candidates))) return '台帳の項目の、候補の数が正しくありません';
   if (l.entries.some((e) => e.selfJoined !== undefined && e.selfJoined !== true)) return '台帳の項目の、一般参加の印が正しくありません';
   if (l.entries.some((e) => e.review !== undefined && !(typeof e.review.since === 'number' && REVIEW_CAUSES.includes(e.review.cause)))) return '台帳の項目の、許可待ちの記録が正しくありません';
+  if (l.groups.some((g) => g.expiryLocked !== undefined && g.expiryLocked !== true) || l.entries.some((e) => e.expiryLocked !== undefined && e.expiryLocked !== true)) return '台帳の、期限の固定の印が正しくありません';
+  if (l.entries.some((e) => e.stopped !== undefined && !(typeof e.stopped.at === 'number' && (e.stopped.expiryDay === null || Number.isInteger(e.stopped.expiryDay))))) return '台帳の項目の、止めた記録が正しくありません';
+  if (l.entries.some((e) => e.lastLoginDay !== undefined && !Number.isInteger(e.lastLoginDay))) return '台帳の項目の、最後にログインした日が正しくありません';
   return null;
 }
 

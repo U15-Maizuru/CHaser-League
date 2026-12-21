@@ -23,6 +23,10 @@ import type {
   LeagueSettingsInput,
   NameRequestBulkResult,
   NameRequestView,
+  OrganizerAuditEntry,
+  OrganizerCodeView,
+  OrganizerSettingsView,
+  OrganizersView,
   DeviceView,
   GroupChanges,
   PairCodeView,
@@ -368,6 +372,71 @@ export class AdminClient {
   /** スマホの登録を解除する (そのスマホは、すぐに使えなくなる)。残りの一覧を返す */
   async deleteDevice(id: string): Promise<DeviceView[]> {
     return (await this.call<{ devices: DeviceView[] }>('POST', `/devices/${encodeURIComponent(id)}/delete`, {})).devices;
+  }
+
+  // ---------------------------------------------------------------- 主催者 (docs/league/organizer.md)
+
+  /** 主催者の一覧と、最近の操作の記録 */
+  async organizers(): Promise<OrganizersView> {
+    const r = await this.call<OrganizersView>('GET', '/organizers');
+    return { organizers: r.organizers, audit: r.audit };
+  }
+
+  /** 主催者を作り、主催者コードを出す (コードは、この時しか見られない) */
+  async createOrganizer(input: { name: string; settings?: Partial<OrganizerSettingsView>; termDays?: number; self?: boolean; groups?: number[] }): Promise<OrganizersView & { code: OrganizerCodeView }> {
+    const r = await this.call<OrganizersView & { code: OrganizerCodeView }>('POST', '/organizers', input);
+    return { organizers: r.organizers, audit: r.audit, code: r.code };
+  }
+
+  /** 名前・主催者ごとの設定・資格の期限 (今日から何日)・確認待ちに残すか */
+  async updateOrganizer(id: string, changes: { name?: string; settings?: Partial<OrganizerSettingsView>; termDays?: number; keepInAdminQueue?: boolean }): Promise<OrganizersView> {
+    const r = await this.call<OrganizersView>('POST', `/organizers/${encodeURIComponent(id)}`, changes);
+    return { organizers: r.organizers, audit: r.audit };
+  }
+
+  /** 主催者コードを出し直す (前のコードは使えなくなる) */
+  async reissueOrganizerCode(id: string): Promise<OrganizersView & { code: OrganizerCodeView }> {
+    const r = await this.call<OrganizersView & { code: OrganizerCodeView }>('POST', `/organizers/${encodeURIComponent(id)}/code`, {});
+    return { organizers: r.organizers, audit: r.audit, code: r.code };
+  }
+
+  /** 止める・再開する (戻したあとの見直し待ちも、再開で解く)・消す */
+  async organizerAction(id: string, action: 'stop' | 'resume' | 'delete'): Promise<OrganizersView> {
+    const r = await this.call<OrganizersView>('POST', `/organizers/${encodeURIComponent(id)}/${action}`, {});
+    return { organizers: r.organizers, audit: r.audit };
+  }
+
+  /** グループを担当させる (ほかの主催者の担当なら、付け替える) */
+  async assignOrganizerGroup(id: string, group: number): Promise<OrganizersView> {
+    const r = await this.call<OrganizersView>('POST', `/organizers/${encodeURIComponent(id)}/groups`, { group });
+    return { organizers: r.organizers, audit: r.audit };
+  }
+
+  /** グループの担当を外す */
+  async unassignOrganizerGroup(group: number): Promise<OrganizersView> {
+    const r = await this.call<OrganizersView>('POST', `/groups/${group}/unassign`, {});
+    return { organizers: r.organizers, audit: r.audit };
+  }
+
+  /** 主催者が作った講座 (承認待ち) を承認する */
+  async approveOrganizerGroup(group: number): Promise<OrganizersView> {
+    const r = await this.call<OrganizersView>('POST', `/groups/${group}/approve`, {});
+    return { organizers: r.organizers, audit: r.audit };
+  }
+
+  /** その主催者の操作の記録 (新しい順) */
+  async organizerAudit(id: string): Promise<OrganizerAuditEntry[]> {
+    return (await this.call<{ audit: OrganizerAuditEntry[] }>('GET', `/organizers/${encodeURIComponent(id)}/audit`)).audit;
+  }
+
+  /** グループの既定の有効日数を固定する・外す (主催者は変えられなくなる) */
+  async setGroupExpiryLock(group: number, locked: boolean): Promise<void> {
+    await this.call('POST', `/groups/${group}/expiry-lock`, { locked });
+  }
+
+  /** 選んだ人の期限を固定する・外す。変えた数を返す */
+  async setExpiryLock(serials: number[], locked: boolean): Promise<number> {
+    return (await this.call<{ changed: number }>('POST', '/codes/expiry-lock', { serials, locked })).changed;
   }
 
   /** バックアップから戻したあとに止めていたスマホを、再開する。一覧を返す */
