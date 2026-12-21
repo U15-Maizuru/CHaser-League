@@ -19,6 +19,7 @@ export function PersonPanel({
   onToggleReview,
   onToggleExcluded,
   onProxy,
+  onToggleExpiryLock,
 }: {
   row: PersonRow;
   /** この人への操作の途中 (ボタンを押せなくする) */
@@ -33,6 +34,8 @@ export function PersonPanel({
   onToggleReview: () => void;
   onToggleExcluded: () => void;
   onProxy: () => void;
+  /** 期限を固定する・外す (主催者が延ばしたり、止めたのを戻したりできなくなる) */
+  onToggleExpiryLock: () => void;
 }) {
   const p = r.participant;
   const c = r.code;
@@ -114,6 +117,18 @@ export function PersonPanel({
                   <dd>{expiryText(c.expiresAt)}</dd>
                 </>
               )}
+              {c.stopped ? (
+                <>
+                  <dt>止めている</dt>
+                  <dd className="warn">主催者が停止しています (期限を延ばすと、また使えます)</dd>
+                </>
+              ) : null}
+              {c.expiryLocked ? (
+                <>
+                  <dt>期限の固定</dt>
+                  <dd>固定しています (主催者は、延ばしたり、停止を解除したりできません)</dd>
+                </>
+              ) : null}
               <dt>通し番号</dt>
               <dd>
                 {c.serial} (発行: {dateTime(c.issuedAt)})
@@ -130,9 +145,22 @@ export function PersonPanel({
                 </button>
               </div>
             ) : (
-              <button type="button" className="btn" disabled={busy} onClick={onShowCode}>
-                コードを見る
-              </button>
+              <div className="inline">
+                <button type="button" className="btn" disabled={busy} onClick={onShowCode}>
+                  コードを見る
+                </button>
+                {c.status !== 'revoked' ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    title={c.expiryLocked ? '主催者が、この人の期限を変えられるようにします' : '主催者が、この人の期限を延ばしたり、止めたのを戻したりできないようにします (止めることはできます)'}
+                    onClick={onToggleExpiryLock}
+                  >
+                    {c.expiryLocked ? '期限の固定を外す' : '期限を固定する'}
+                  </button>
+                ) : null}
+              </div>
             )}
           </>
         ) : (
