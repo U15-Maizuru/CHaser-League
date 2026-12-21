@@ -31,10 +31,10 @@ describe('依頼の検査', () => {
     expect(requestIsValid(checkRequest(temp(30)))).toBe(true);
   });
 
-  it('実施者・連絡先・グループの名前がなければ止める', () => {
+  it('主催者・連絡先・グループの名前がなければ止める', () => {
     const input = names(['はやぶさ']);
     const r = checkRequest({ ...input, requester: { name: ' ', contact: '' }, group: { name: '' } });
-    expect(r.errors).toEqual(['実施者の名前を入れてください', '連絡先 (コードを返す先) を入れてください', 'グループの名前を入れてください']);
+    expect(r.errors).toEqual(['主催者の名前を入れてください', '連絡先 (コードを返す先) を入れてください', 'グループの名前を入れてください']);
   });
 
   it('名前の行ごとの問題 (形式・依頼の中での重複) を返す', () => {
