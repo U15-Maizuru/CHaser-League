@@ -20,6 +20,7 @@ import type { ReviewAdmin } from './reviews.js';
 import { registerOperationRoutes } from './routes-admin-operations.js';
 import { registerPeopleRoutes } from './routes-admin-people.js';
 import type { ServerLedger } from './server-ledger.js';
+import type { AdminStatus } from '@league/invite';
 
 export interface AdminRouteDeps {
   codes: CodeAdmin;
@@ -33,6 +34,8 @@ export interface AdminRouteDeps {
   nameRequests: NameRequests;
   /** 管理に使うスマホの登録 */
   devices: DeviceRegistry;
+  /** サーバーの状況 (admin-views.ts の buildStatus) */
+  status: () => AdminStatus;
   token: string;
   /** 保守プログラムからの報告 (メモリ) */
   agent: AgentState;
