@@ -97,6 +97,18 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
 }
 
 /** ホーム: いまのサーバーの状態と、気をつけることを、1 画面で見る */
+/** 確認待ちの合計 (対戦の許可・名前の申請・講座の承認) */
+function pendingTotal(s: AdminStatus): number {
+  return s.reviewCount + s.nameRequestCount + (s.pendingGroupCount ?? 0);
+}
+
+/** 確認待ちを開くときの行き先 (件数のあるところ。講座の承認だけなら、確認待ちが自分で選ぶ) */
+function requestsDest(s: AdminStatus): Dest {
+  if (s.reviewCount > 0) return 'reviews';
+  if (s.nameRequestCount > 0) return 'names';
+  return (s.pendingGroupCount ?? 0) > 0 ? 'requests' : 'reviews';
+}
+
 export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: Dest) => void }) {
   const status = useServerStatus(refreshKey, 30_000);
   const settings = useLeagueSettings(30_000);
@@ -117,8 +129,8 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
           <Alerts status={s} settings={settings.value} go={go} />
           <div className="quick" aria-label="よく使う操作">
             <span className="muted small">よく使う操作:</span>
-            <button type="button" className="btn" onClick={() => go(s.reviewCount > 0 || s.nameRequestCount === 0 ? 'reviews' : 'names')}>
-              確認待ちを見る{s.reviewCount + s.nameRequestCount > 0 ? ` (${s.reviewCount + s.nameRequestCount})` : ''}
+            <button type="button" className="btn" onClick={() => go(requestsDest(s))}>
+              確認待ちを見る{pendingTotal(s) > 0 ? ` (${pendingTotal(s)})` : ''}
             </button>
             <button type="button" className="btn" onClick={() => go('people')}>
               参加者を探す
@@ -133,10 +145,10 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
             {/* 確認待ち: 待ちがあるかどうかを、ホームでいつも見えるようにする (スマホの管理画面のホームと同じ。あれば橙) */}
             <Stat
               label="確認待ち"
-              value={`${s.reviewCount + s.nameRequestCount} 件`}
-              sub={s.reviewCount + s.nameRequestCount > 0 ? `対戦の許可 ${s.reviewCount} 人・名前の申請 ${s.nameRequestCount} 件` : '待っているものは、ありません'}
-              tone={s.reviewCount + s.nameRequestCount > 0 ? 'warn' : undefined}
-              onOpen={() => go(s.reviewCount > 0 || s.nameRequestCount === 0 ? 'reviews' : 'names')}
+              value={`${pendingTotal(s)} 件`}
+              sub={pendingTotal(s) > 0 ? `対戦の許可 ${s.reviewCount} 人・名前の申請 ${s.nameRequestCount} 件${s.pendingGroupCount ? `・講座の承認 ${s.pendingGroupCount} 件` : ''}` : '待っているものは、ありません'}
+              tone={pendingTotal(s) > 0 ? 'warn' : undefined}
+              onOpen={() => go(requestsDest(s))}
             />
             <Stat {...runnerCard(s, runner!)} onOpen={() => go('server')} />
             <Stat {...agentCard(agent!)} onOpen={() => go('server')} />

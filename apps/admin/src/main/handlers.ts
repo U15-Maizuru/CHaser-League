@@ -72,6 +72,42 @@ function serialOf(v: unknown): number {
   return v;
 }
 
+/** 主催者の ID (16 進) を確かめる */
+function organizerIdOf(v: unknown): string {
+  if (typeof v !== 'string' || !/^[0-9a-f]{1,32}$/.test(v)) throw new Error('主催者が正しくありません');
+  return v;
+}
+
+/** グループの ID (正の整数) を確かめる */
+function groupIdOf(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 1) throw new Error('グループが正しくありません');
+  return v;
+}
+
+/** 主催者の設定 (書いたものだけ。中身の範囲はサーバーが確かめる) */
+function organizerSettingsOf(v: unknown): { freeGroups?: boolean; issueCap?: number } | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== 'object' || v === null) throw new Error('主催者の設定が正しくありません');
+  const o = v as Record<string, unknown>;
+  const out: { freeGroups?: boolean; issueCap?: number } = {};
+  if (o.freeGroups !== undefined) {
+    if (typeof o.freeGroups !== 'boolean') throw new Error('グループを自由に作れるかの指定が正しくありません');
+    out.freeGroups = o.freeGroups;
+  }
+  if (o.issueCap !== undefined) {
+    if (typeof o.issueCap !== 'number' || !Number.isInteger(o.issueCap)) throw new Error('発行の上限は、整数で入れてください');
+    out.issueCap = o.issueCap;
+  }
+  return out;
+}
+
+/** 資格の期限 (今日から何日。整数) */
+function termDaysOf(v: unknown): number | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== 'number' || !Number.isInteger(v)) throw new Error('資格の期限は、日数 (整数) で入れてください');
+  return v;
+}
+
 /** 時間を決めて有効にする時間 (0〜720 の整数) を確かめる */
 function hoursOf(v: unknown): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 720) throw new Error('時間は、0〜720 の整数で入れてください');
@@ -398,6 +434,65 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       wrap(async () => {
         if (typeof id !== 'string' || !/^[0-9a-f]{1,32}$/.test(id)) throw new Error('スマホが正しくありません');
         return await client().resumeDevice(id);
+      }),
+
+    organizers: () => wrap(() => client().organizers()),
+
+    createOrganizer: (input) =>
+      wrap(async () => {
+        const o = (input ?? {}) as unknown as Record<string, unknown>;
+        if (o.self !== undefined && typeof o.self !== 'boolean') throw new Error('管理者自身かどうかの指定が正しくありません');
+        if (o.groups !== undefined && (!Array.isArray(o.groups) || o.groups.length > 100)) throw new Error('担当のグループの指定が正しくありません');
+        const settings = organizerSettingsOf(o.settings);
+        const termDays = termDaysOf(o.termDays);
+        return await client().createOrganizer({
+          name: str(o.name, '名前'),
+          ...(settings ? { settings } : {}),
+          ...(termDays !== undefined ? { termDays } : {}),
+          ...(o.self === true ? { self: true } : {}),
+          ...(o.groups ? { groups: (o.groups as unknown[]).map(groupIdOf) } : {}),
+        });
+      }),
+
+    updateOrganizer: (id, changes) =>
+      wrap(async () => {
+        const c = (changes ?? {}) as unknown as Record<string, unknown>;
+        if (c.keepInAdminQueue !== undefined && typeof c.keepInAdminQueue !== 'boolean') throw new Error('確認待ちに残すかの指定が正しくありません');
+        const name = optStr(c.name, '名前');
+        const settings = organizerSettingsOf(c.settings);
+        const termDays = termDaysOf(c.termDays);
+        return await client().updateOrganizer(organizerIdOf(id), {
+          ...(name !== undefined ? { name } : {}),
+          ...(settings ? { settings } : {}),
+          ...(termDays !== undefined ? { termDays } : {}),
+          ...(typeof c.keepInAdminQueue === 'boolean' ? { keepInAdminQueue: c.keepInAdminQueue } : {}),
+        });
+      }),
+
+    reissueOrganizerCode: (id) => wrap(() => client().reissueOrganizerCode(organizerIdOf(id))),
+
+    organizerAction: (id, action) =>
+      wrap(async () => {
+        if (action !== 'stop' && action !== 'resume' && action !== 'delete') throw new Error('操作が正しくありません');
+        return await client().organizerAction(organizerIdOf(id), action);
+      }),
+
+    assignOrganizerGroup: (id, group) => wrap(() => client().assignOrganizerGroup(organizerIdOf(id), groupIdOf(group))),
+    unassignOrganizerGroup: (group) => wrap(() => client().unassignOrganizerGroup(groupIdOf(group))),
+    approveOrganizerGroup: (group) => wrap(() => client().approveOrganizerGroup(groupIdOf(group))),
+    organizerAudit: (id) => wrap(() => client().organizerAudit(organizerIdOf(id))),
+
+    setGroupExpiryLock: (group, locked) =>
+      wrap(async () => {
+        if (typeof locked !== 'boolean') throw new Error('固定するかの指定が正しくありません');
+        await client().setGroupExpiryLock(groupIdOf(group), locked);
+        return null;
+      }),
+
+    setExpiryLock: (serials, locked) =>
+      wrap(async () => {
+        if (typeof locked !== 'boolean') throw new Error('固定するかの指定が正しくありません');
+        return await client().setExpiryLock(serialList(serials, 5000), locked);
       }),
 
     ranking: (group, posting) =>

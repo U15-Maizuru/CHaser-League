@@ -29,6 +29,11 @@ import type {
   LoginKeep,
   NameRequestBulkResult,
   NameRequestView,
+  OrganizerAdminView,
+  OrganizerAuditEntry,
+  OrganizerCodeView,
+  OrganizerSettingsView,
+  OrganizersView,
   PairCodeView,
   ParticipantView,
   RankingRowView,
@@ -67,6 +72,11 @@ export type {
   LoginKeep,
   NameRequestBulkResult,
   NameRequestView,
+  OrganizerAdminView,
+  OrganizerAuditEntry,
+  OrganizerCodeView,
+  OrganizerSettingsView,
+  OrganizersView,
   PairCodeView,
   ParticipantView,
   RankingRowView,
@@ -236,6 +246,28 @@ export interface AdminBridge {
   deleteDevice(id: string): Promise<Result<DeviceView[]>>;
   /** バックアップから戻したあとに止めていたスマホを、再開する */
   resumeDevice(id: string): Promise<Result<DeviceView[]>>;
+  /** 主催者の一覧と、最近の操作の記録 */
+  organizers(): Promise<Result<OrganizersView>>;
+  /** 主催者を作り、主催者コードを出す (コードは、この時しか見られない) */
+  createOrganizer(input: OrganizerInput): Promise<Result<OrganizersView & { code: OrganizerCodeView }>>;
+  /** 名前・設定・資格の期限 (今日から何日)・確認待ちに残すか */
+  updateOrganizer(id: string, changes: OrganizerChanges): Promise<Result<OrganizersView>>;
+  /** 主催者コードを出し直す (前のコードは使えなくなる) */
+  reissueOrganizerCode(id: string): Promise<Result<OrganizersView & { code: OrganizerCodeView }>>;
+  /** 止める・再開する・消す */
+  organizerAction(id: string, action: 'stop' | 'resume' | 'delete'): Promise<Result<OrganizersView>>;
+  /** 主催者にグループを追加する (付け替えも) */
+  assignOrganizerGroup(id: string, group: number): Promise<Result<OrganizersView>>;
+  /** 主催者からグループを外す */
+  unassignOrganizerGroup(group: number): Promise<Result<OrganizersView>>;
+  /** 主催者が作った講座 (承認待ち) を承認する */
+  approveOrganizerGroup(group: number): Promise<Result<OrganizersView>>;
+  /** その主催者の操作の記録 */
+  organizerAudit(id: string): Promise<Result<OrganizerAuditEntry[]>>;
+  /** グループの既定の有効日数を固定する・外す */
+  setGroupExpiryLock(group: number, locked: boolean): Promise<Result<null>>;
+  /** 選んだ人の期限を固定する・外す。変えた数を返す */
+  setExpiryLock(serials: number[], locked: boolean): Promise<Result<number>>;
   /**
    * 順位表。group: そのグループの人だけにして、順位を付け直す (行に、全体の順位が付く)。
    * posting: 掲示用 (参加者が見るのと同じ。順位表にのせていない人を除き、名前も、その範囲の参加者に見せるもの)。ないときは、全員とニックネーム
@@ -277,6 +309,23 @@ export interface AdminBridge {
   onPending(callback: (count: number | null) => void): () => void;
   /** 通知を押したときなど、メインが画面を切り替えてほしいとき */
   onNavigate(callback: (page: NavigatePage) => void): () => void;
+}
+
+/** 主催者を作るときの入力 */
+export interface OrganizerInput {
+  name: string;
+  settings?: Partial<OrganizerSettingsView>;
+  termDays?: number;
+  self?: boolean;
+  groups?: number[];
+}
+
+/** 主催者の変更 (書いたものだけ変える) */
+export interface OrganizerChanges {
+  name?: string;
+  settings?: Partial<OrganizerSettingsView>;
+  termDays?: number;
+  keepInAdminQueue?: boolean;
 }
 
 export type NavigatePage = 'home' | 'reviews' | 'settings';
@@ -332,6 +381,17 @@ export const METHODS = [
   'devices',
   'deleteDevice',
   'resumeDevice',
+  'organizers',
+  'createOrganizer',
+  'updateOrganizer',
+  'reissueOrganizerCode',
+  'organizerAction',
+  'assignOrganizerGroup',
+  'unassignOrganizerGroup',
+  'approveOrganizerGroup',
+  'organizerAudit',
+  'setGroupExpiryLock',
+  'setExpiryLock',
   'ranking',
   'saveRankingCsv',
   'saveCsv',
