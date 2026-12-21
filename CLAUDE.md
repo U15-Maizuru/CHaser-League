@@ -31,6 +31,7 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `apps/station` — 常設の Windows PC 用アプリ (Electron)。トレイに常駐して、保守プログラムと実行プログラムを動かし、見張る
 - `docs/league` — リーグの仕様と運用
 - `docs/manual` — 使う人向けの説明書 (参加コードをもらった人・自分で参加する人・講習会をする人・管理者)
+- `docs/handbook` — 配布用の手引き (手引きだけで使える。画像つき。むやみに公開しない)
 
 ## ルール
 - TypeScript strict。コメントは日本語。
