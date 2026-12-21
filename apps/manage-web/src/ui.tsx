@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from './api';
 
-/** 「このスマホは登録されていません」(401) のとき、App が登録の画面に戻すための合図 */
+/** 「このスマホは未登録です」(401) のとき、App が登録の画面に戻すための合図 */
 export const UnauthorizedContext: { notify: (() => void) | null } = { notify: null };
 
 export function errorText(e: unknown): string {

@@ -1,8 +1,8 @@
 // 画面に出す文字の整え方。時間は、サーバーの時計 (status.now) で測る (スマホの時計に頼らない)。
 
-/** 「3 分前」のような、経過時間。null は「まだありません」 */
+/** 「3 分前」のような、経過時間。null は「なし」 */
 export function agoText(at: number | null, now: number): string {
-  if (at === null) return 'まだありません';
+  if (at === null) return 'なし';
   const sec = Math.max(0, Math.floor((now - at) / 1000));
   if (sec < 60) return `${sec} 秒前`;
   const min = Math.floor(sec / 60);

@@ -40,7 +40,7 @@ export function People(): ReactNode {
           <Loading />
         )
       ) : shown.length === 0 ? (
-        <p className="muted center">{query ? '見つかりません' : 'まだ参加者がいません'}</p>
+        <p className="muted center">{query ? '見つかりません' : '参加者はいません'}</p>
       ) : (
         <section className="card" style={{ padding: '4px 12px' }}>
           <p className="muted small" style={{ margin: '8px 0 0' }}>

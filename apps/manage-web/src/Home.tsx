@@ -119,7 +119,7 @@ export function Home({ load, go }: { load: Loaded<StatusBody>; go: (tab: Tab) =>
           </>
         ) : (
           <p className="muted" style={{ margin: 0 }}>
-            出していません
+            なし
           </p>
         )}
         <div className="row">

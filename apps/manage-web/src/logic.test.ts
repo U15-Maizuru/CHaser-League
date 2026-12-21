@@ -30,7 +30,7 @@ describe('タブ', () => {
 
 describe('時間の表示', () => {
   it('経過時間', () => {
-    expect(agoText(null, 1000)).toBe('まだありません');
+    expect(agoText(null, 1000)).toBe('なし');
     expect(agoText(0, 30_000)).toBe('30 秒前');
     expect(agoText(0, 5 * 60_000)).toBe('5 分前');
     expect(agoText(0, 3 * 3_600_000)).toBe('3 時間前');

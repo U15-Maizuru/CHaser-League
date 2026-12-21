@@ -49,7 +49,7 @@ export function StationSection({ agent }: { agent: { value: AgentView | null; er
       <ActionMessages error={error} message={message ?? (agent.error ? `読み込めませんでした: ${agent.error}` : null)} />
       <Card title="常設の PC にあるバックアップ" description="常設の PC の保守プログラムが取ります。管理アプリやこの PC を閉じていても、取られます。「戻す」は、保守プログラムに、戻す依頼を出します。">
         {a === null ? (
-          <p>保守プログラムから、まだ報告がありません。常設の PC で保守プログラムを動かすと、ここに出ます (動かし方: docs/watcher.md)。</p>
+          <p>保守プログラムからの報告はありません。常設の PC で保守プログラムを動かすと、ここに出ます (動かし方: docs/watcher.md)。</p>
         ) : (
           <>
             <p className="muted">
@@ -66,7 +66,7 @@ export function StationSection({ agent }: { agent: { value: AgentView | null; er
               </p>
             ) : null}
             {a.backups.length === 0 ? (
-              <p className="muted">まだバックアップがありません。設定の間隔が来ると、取られます。</p>
+              <p className="muted">バックアップはありません。設定の間隔が来ると、取られます。</p>
             ) : (
               <table className="table">
                 <thead>
@@ -112,7 +112,7 @@ export function StationSection({ agent }: { agent: { value: AgentView | null; er
       <Card title="自動で取る設定" description="保守プログラムが、次の確認のときに、この設定に切り替えます (常設の PC を触らずに変えられます)。">
         <BackupSettingsForm
           value={w ? { hours: w.backupHours, keep: w.backupKeep, autoRestore: w.autoRestore } : watch.loaded ? DEFAULTS : null}
-          note={w === null && watch.loaded ? <p className="muted small">まだ決めていません。いまは、既定 (6 時間ごと・30 個・自動で戻す) で動きます。</p> : null}
+          note={w === null && watch.loaded ? <p className="muted small">未設定です。いまは、既定 (6 時間ごと・30 個・自動で戻す) で動きます。</p> : null}
           onSave={(v) =>
             run(async () => {
               await unwrap(bridge.setWatchSettings({ backupHours: v.hours, backupKeep: v.keep, autoRestore: v.autoRestore }));

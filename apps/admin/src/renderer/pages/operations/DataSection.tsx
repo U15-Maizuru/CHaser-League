@@ -71,7 +71,7 @@ function LocalBackups() {
         </div>
         {s?.lastError ? <p className="notice notice--error">直近の自動バックアップに失敗しました: {s.lastError}</p> : null}
         {s && s.files.length === 0 ? (
-          <p className="muted">まだありません。「今すぐ取る」で取れます。</p>
+          <p className="muted">バックアップはありません。「今すぐ取る」で取れます。</p>
         ) : (
           <table className="table">
             <thead>

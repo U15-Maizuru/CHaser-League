@@ -231,7 +231,7 @@ export function AnchorsPage() {
             description={`対戦相手として使う AI です。ランキングには別枠で並び、参加者と同じく、試合でレーティングが動きます。参加者がいないときは、AI どうしで対戦します。使わなくしても、成績は残ります。(環境変数 LEAGUE_ANCHORS の既定: ${a.defaultEnabled ? '使う' : '使わない'})`}
           >
             <p>
-              <span className={a.enabled ? 'status status--active' : 'status'}>{a.enabled ? '使っています' : '使っていません'}</span>
+              <span className={a.enabled ? 'status status--active' : 'status'}>{a.enabled ? '使用中' : '未使用'}</span>
             </p>
             <button
               type="button"
