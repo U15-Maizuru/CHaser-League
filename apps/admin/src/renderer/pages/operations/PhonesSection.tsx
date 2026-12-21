@@ -116,6 +116,11 @@ export function PhonesSection() {
       </Card>
 
       <Card title={`登録したスマホ (${devices.length}${value ? ` / ${value.max}` : ''} 台)`}>
+        {devices.some((d) => d.held) ? (
+          <Banner tone="warn">
+            サーバーのデータをバックアップから戻したので、戻したスマホを止めています。バックアップのあとで解除したスマホ (なくしたスマホ) が混ざっていないか確かめて、残してよいものは「再開」、そうでないものは「解除」してください。
+          </Banner>
+        ) : null}
         {value === null ? (
           <p className="muted">読み込み中…</p>
         ) : devices.length === 0 ? (
@@ -135,11 +140,34 @@ export function PhonesSection() {
               <tbody>
                 {devices.map((d) => (
                   <tr key={d.id}>
-                    <td>{d.name}</td>
+                    <td>
+                      {d.name}
+                      {d.held ? (
+                        <span className="warn" title="バックアップから戻したので止めています。残してよいスマホなら再開、なくしたスマホなら解除してください">
+                          <br />
+                          止めています (戻したため)
+                        </span>
+                      ) : null}
+                    </td>
                     <td>{dateTime(d.createdAt)}</td>
                     <td>{dateTime(d.lastSeenAt)}</td>
                     <td>{d.pushEnabled ? 'オン' : 'オフ'}</td>
-                    <td>
+                    <td className="inline">
+                      {d.held ? (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() =>
+                            void run(async () => {
+                              const rest = await unwrap(bridge.resumeDevice(d.id));
+                              setValue(value === null ? null : { ...value, devices: rest });
+                              return `「${d.name}」を再開しました`;
+                            })
+                          }
+                        >
+                          再開
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className="btn btn--warn"

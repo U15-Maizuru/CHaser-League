@@ -394,6 +394,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return await client().deleteDevice(id);
       }),
 
+    resumeDevice: (id) =>
+      wrap(async () => {
+        if (typeof id !== 'string' || !/^[0-9a-f]{1,32}$/.test(id)) throw new Error('スマホが正しくありません');
+        return await client().resumeDevice(id);
+      }),
+
     ranking: (group, posting) =>
       wrap(async () => {
         checkRankingArgs(group, posting);

@@ -27,6 +27,8 @@ export interface DeviceView {
   lastSeenAt: number;
   /** 通知を受け取る設定になっているか */
   pushEnabled: boolean;
+  /** バックアップから戻したので、運営の人が再開するまで止めている */
+  held: boolean;
 }
 
 export interface AuditEntry {
@@ -125,7 +127,7 @@ export class DeviceRegistry {
   // ---------------------------------------------------------------- 一覧・解除
 
   private view(d: DeviceRecord): DeviceView {
-    return { id: d.id, name: d.name, createdAt: d.createdAt, lastSeenAt: d.lastSeenAt, pushEnabled: d.push !== undefined };
+    return { id: d.id, name: d.name, createdAt: d.createdAt, lastSeenAt: d.lastSeenAt, pushEnabled: d.push !== undefined, held: d.heldAfterRestore !== undefined };
   }
 
   list(): DeviceView[] {
@@ -138,6 +140,16 @@ export class DeviceRegistry {
     const next = stored.devices.filter((d) => d.id !== id);
     if (next.length === stored.devices.length) return false;
     this.store.saveDevices({ version: 1, devices: next });
+    return true;
+  }
+
+  /** 戻したあとに止めていたスマホを、また使えるようにする (運営の人が見直したあと)。再開したかどうかを返す */
+  resume(id: string): boolean {
+    const stored = this.store.loadDevices();
+    const d = stored.devices.find((x) => x.id === id);
+    if (!d) return false;
+    delete d.heldAfterRestore;
+    this.store.saveDevices(stored);
     return true;
   }
 
@@ -156,7 +168,7 @@ export class DeviceRegistry {
   pushTargets(): { id: string; push: NonNullable<DeviceRecord['push']> }[] {
     return this.store
       .loadDevices()
-      .devices.flatMap((d) => (d.push ? [{ id: d.id, push: d.push }] : []));
+      .devices.flatMap((d) => (d.push && d.heldAfterRestore === undefined ? [{ id: d.id, push: d.push }] : []));
   }
 
   // ---------------------------------------------------------------- 操作の記録
