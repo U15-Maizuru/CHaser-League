@@ -211,7 +211,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                   </td>
                   <td>{g.fixed ? '—' : dateTime(g.createdAt)}</td>
                   <td>
-                    <div className="inline">
+                    <div className="inline inline--nowrap">
                       {onShowMembers ? (
                         <button type="button" className="btn" disabled={g.total === 0} title={g.total === 0 ? 'メンバーがいません' : undefined} onClick={() => onShowMembers(g.id)}>
                           一覧で見る
