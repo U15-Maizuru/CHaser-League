@@ -13,7 +13,7 @@ const daysText = (days: number | null): string => (days === null ? 'コードは
 
 /** 設定の要約 (1 行)。ログインの設定と、順位を見せない設定は、決めているときだけ出す (ふだんは、静かに) */
 function summaryOf(g: GroupView): string {
-  const days = g.fixed ? `${daysText(g.validityDays)} (サーバーの設定)` : daysText(g.validityDays);
+  const days = g.fixed ? `${daysText(g.validityDays)} (サーバーの設定)` : `${daysText(g.validityDays)}${g.expiryLocked ? ' (固定)' : ''}`;
   const keep = g.loginKeep === undefined ? '' : ` ・ ログイン: ${loginKeepText(g.loginKeep)}`;
   const rank = g.hideRanking ? ' ・ グループの順位: 見せない' : '';
   const cand = g.candidates === undefined || g.candidates === 0 ? '' : ` ・ ${candidatesText(g.candidates)}`;
@@ -204,6 +204,12 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                   <td>
                     {g.name}
                     {g.fixed ? <span className="muted small"> (固定)</span> : null}
+                    {g.organizer ? (
+                      <div className={g.organizer.pending ? 'warn small' : 'muted small'}>
+                        主催者: {g.organizer.name}
+                        {g.organizer.pending ? ' (承認待ち)' : ''}
+                      </div>
+                    ) : null}
                   </td>
                   <td>{summaryOf(g)}</td>
                   <td>
@@ -263,6 +269,21 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                               >
                                 設定を直す…
                               </MenuItem>
+                              {g.organizer || g.expiryLocked ? (
+                                <MenuItem
+                                  title={g.expiryLocked ? '主催者が、このグループの既定の有効日数を変えられるようにします' : '主催者が、このグループの既定の有効日数を変えられないようにします (管理者は変えられます)'}
+                                  onClick={() => {
+                                    close();
+                                    void run(async () => {
+                                      await unwrap(bridge.setGroupExpiryLock(g.id, !g.expiryLocked));
+                                      setGroups(await unwrap(bridge.groups()));
+                                      return g.expiryLocked ? `「${g.name}」の期限の固定を外しました` : `「${g.name}」の期限を固定しました (主催者は変えられません)`;
+                                    });
+                                  }}
+                                >
+                                  {g.expiryLocked ? '期限の固定を外す' : '期限を固定する (主催者は変えられなくなる)'}
+                                </MenuItem>
+                              ) : null}
                               {onShowRanking ? (
                                 <MenuItem
                                   disabled={g.total === 0}
