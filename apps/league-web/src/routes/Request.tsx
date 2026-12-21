@@ -7,8 +7,12 @@ import {
   requestIsValid,
   requestLabels,
   serializeRequest,
+  REQUEST_DAYS_MAX,
   REQUEST_GROUP_NAME_MAX,
   REQUEST_MAX_PEOPLE,
+  REQUEST_NOTE_MAX,
+  REQUEST_PREFIX_MAX,
+  REQUEST_TEXT_MAX,
   CANDIDATES_MAX,
   type IssueRequestInput,
 } from '@league/invite/request';
@@ -72,6 +76,34 @@ function download(name: string, text: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** 日数の入力と「期限なし」 (コードの期限・仮IDの期限) */
+function DaysField({
+  label,
+  hint,
+  days,
+  noExpiry,
+  onDays,
+  onNoExpiry,
+}: {
+  label: string;
+  hint?: ReactNode;
+  days: string;
+  noExpiry: boolean;
+  onDays: (v: string) => void;
+  onNoExpiry: (v: boolean) => void;
+}) {
+  return (
+    <div className="league-actions">
+      <Field label={label} hint={hint}>
+        <input className="input" type="number" min={1} max={REQUEST_DAYS_MAX} value={days} disabled={noExpiry} onChange={(e) => onDays(e.target.value)} />
+      </Field>
+      <label className="league-check">
+        <input type="checkbox" checked={noExpiry} onChange={(e) => onNoExpiry(e.target.checked)} /> 期限なし
+      </label>
+    </div>
+  );
 }
 
 function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
@@ -175,23 +207,23 @@ export function RequestPage() {
         <section className="card league-card league-form">
           <h2 className="league-h2">あなた (講習会の実施者)</h2>
           <Field label="お名前">
-            <input className="input" maxLength={100} value={requester} onChange={(e) => setRequester(e.target.value)} autoComplete="name" />
+            <input className="input" maxLength={REQUEST_TEXT_MAX} value={requester} onChange={(e) => setRequester(e.target.value)} autoComplete="name" />
           </Field>
           <Field label="連絡先 (メールアドレスなど)" hint="発行したコードを返す先です">
-            <input className="input" maxLength={100} value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" />
+            <input className="input" maxLength={REQUEST_TEXT_MAX} value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" />
           </Field>
         </section>
 
         <section className="card league-card league-form">
           <h2 className="league-h2">講習会</h2>
           <Field label="講習会の名前">
-            <input className="input" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例: 〇〇小 プログラミング講習会" />
+            <input className="input" maxLength={REQUEST_TEXT_MAX} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例: 〇〇小 プログラミング講習会" />
           </Field>
           <Field label="実施日">
             <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <Field label="管理者へのメモ (任意)">
-            <textarea className="input textarea" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <textarea className="input textarea" rows={3} maxLength={REQUEST_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         </section>
 
@@ -218,7 +250,7 @@ export function RequestPage() {
             <>
               <div className="league-actions">
                 <Field label="頭文字">
-                  <input className="input" maxLength={8} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
+                  <input className="input" maxLength={REQUEST_PREFIX_MAX} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
                 </Field>
                 <Field label="人数">
                   <input className="input" type="number" min={1} max={REQUEST_MAX_PEOPLE} value={count} onChange={(e) => setCount(e.target.value)} />
@@ -258,23 +290,16 @@ export function RequestPage() {
         <details className="card league-card league-details">
           <summary>期限とグループの設定 (通常は、変更不要です)</summary>
           <div className="league-form">
-            <div className="league-actions">
-              <Field label="コードの期限 (発行から何日)">
-                <input className="input" type="number" min={1} max={3000} value={codeDays} disabled={codeNoExpiry} onChange={(e) => setCodeDays(e.target.value)} />
-              </Field>
-              <label className="league-check">
-                <input type="checkbox" checked={codeNoExpiry} onChange={(e) => setCodeNoExpiry(e.target.checked)} /> 期限なし
-              </label>
-            </div>
+            <DaysField label="コードの期限 (発行から何日)" days={codeDays} noExpiry={codeNoExpiry} onDays={setCodeDays} onNoExpiry={setCodeNoExpiry} />
             {mode === 'temp' ? (
-              <div className="league-actions">
-                <Field label="仮IDの期限 (発行から何日)" hint="参加者は、この日までにニックネームを決めます。過ぎると、決めていない人はログインできなくなります (管理者が延ばせます)">
-                  <input className="input" type="number" min={1} max={3000} value={tempDays} disabled={tempNoExpiry} onChange={(e) => setTempDays(e.target.value)} />
-                </Field>
-                <label className="league-check">
-                  <input type="checkbox" checked={tempNoExpiry} onChange={(e) => setTempNoExpiry(e.target.checked)} /> 期限なし
-                </label>
-              </div>
+              <DaysField
+                label="仮IDの期限 (発行から何日)"
+                hint="参加者は、この日までにニックネームを決めます。過ぎると、決めていない人はログインできなくなります (管理者が延ばせます)"
+                days={tempDays}
+                noExpiry={tempNoExpiry}
+                onDays={setTempDays}
+                onNoExpiry={setTempNoExpiry}
+              />
             ) : null}
             <Field label="ログインを残す長さ" hint="共用のパソコンを使う講習会では「ブラウザを閉じるまで」にしてください">
               <select className="input" value={loginKeep} onChange={(e) => setLoginKeep(e.target.value)}>
