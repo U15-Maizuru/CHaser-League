@@ -97,7 +97,7 @@ export function Home({ load, go }: { load: Loaded<StatusBody>; go: (tab: Tab) =>
         <dl className="kv">
           <dt>一般参加の受付</dt>
           <dd>
-            {st.joinPausedUntil !== null ? '強い警告が出たので止めています' : st.joinOpen ? '受付中' : '閉じています'}
+            {st.joinPausedUntil !== null ? '停止中 (強い警告のため)' : st.joinOpen ? '受付中' : '受付停止中'}
             {st.joinPausedUntil !== null ? ` (${leftText(st.joinPausedUntil, st.now)})` : st.expires.join !== null ? ` (${leftText(st.expires.join, st.now)})` : ''}
           </dd>
           <dt>ランキングの公開</dt>
