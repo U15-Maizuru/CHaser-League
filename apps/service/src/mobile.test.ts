@@ -481,6 +481,15 @@ describe('スマホの管理画面', () => {
       expect((await fetch(`${url()}/manage/reviews`)).status).toBe(200); // 画面の中のパスも index.html
       const sw = await fetch(`${url()}/manage/sw.js`);
       expect(sw.headers.get('cache-control')).toBe('no-cache');
+      // 守り: 自分のサイトのスクリプトだけ・枠に入れさせない・Service Worker は自分のものだけ
+      const csp = page.headers.get('content-security-policy') ?? '';
+      expect(csp).toContain("script-src 'self'");
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(csp).toContain("worker-src 'self'");
+      expect(csp).not.toContain('unsafe-inline');
+      expect(page.headers.get('x-frame-options')).toBe('DENY');
+      expect(page.headers.get('referrer-policy')).toBe('no-referrer');
+      expect(sw.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
       await s.close();
 
       const none = makeConfig();

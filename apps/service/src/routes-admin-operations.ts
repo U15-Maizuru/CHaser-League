@@ -151,4 +151,14 @@ export function registerOperationRoutes(router: Router, deps: AdminRouteDeps): v
       res.json({ ok: true, devices: devices.list() });
     }),
   );
+
+  // バックアップから戻したあとに止めていたスマホを、再開する (運営の人が、残してよいスマホか見直したあと)
+  router.post(
+    '/devices/:id/resume',
+    requireJson,
+    handle((req, res) => {
+      if (!devices.resume(String(req.params.id))) throw new UserError('そのスマホは登録されていません', 404);
+      res.json({ ok: true, devices: devices.list() });
+    }),
+  );
 }

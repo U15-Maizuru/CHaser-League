@@ -130,6 +130,11 @@ export interface DeviceRecord {
   lastSeenAt: number;
   /** 通知 (Web Push) の宛先 */
   push?: { endpoint: string; keys: { p256dh: string; auth: string } };
+  /**
+   * バックアップから戻したときの時刻。あれば、運営の人が管理アプリで「再開」するまで使えない (通知も送らない)。
+   * バックアップのあとで解除したスマホ (なくしたスマホ) が、戻したことで、また使えるようにならないように
+   */
+  heldAfterRestore?: number;
 }
 
 export interface StoredDevices {

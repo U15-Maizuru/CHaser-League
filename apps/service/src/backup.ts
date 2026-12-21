@@ -8,6 +8,8 @@
 // スマホの管理 (devices.json: 登録したスマホ・通知の宛先、vapid.json: 通知の鍵) も入れる。ディスクを失っても、スマホが
 // 登録し直しなしで使えるようにするため。ほかのファイルと違い、戻すときは「このサーバーに、スマホの登録がまだないとき」だけ戻す:
 // 古いバックアップで戻したときに、そのあとで解除したスマホ (なくしたスマホ) が、また使えるようになってしまわないように。
+// 登録がないときに戻したスマホも、そのままでは使わせない: バックアップのあとで解除したものが混ざりうるので、
+// 全部を「戻したので止めている」にして、運営の人が管理アプリで見直して再開する (heldAfterRestore)。
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -125,6 +127,12 @@ function checkDevicesShape(v: unknown): string | null {
   return null;
 }
 
+/** 戻すスマホの登録を、全部「戻したので止めている」にする (運営の人が再開するまで使えない) */
+function holdDevices(value: unknown, now: number): unknown {
+  const d = value as { version: 1; devices: Record<string, unknown>[] };
+  return { ...d, devices: d.devices.map((x) => ({ ...x, heldAfterRestore: now })) };
+}
+
 export function summarize(b: Backup): BackupSummary {
   const count = (d: Dir): number => Object.keys(b.files).filter((k) => k.startsWith(`${d}/`)).length;
   return {
@@ -141,7 +149,7 @@ export function summarize(b: Backup): BackupSummary {
  * バックアップの内容で、置き場を置き換える。バックアップにないファイルは消す (棋譜は、バックアップに含まれているときだけ置き換える)。
  * 呼ぶ前に、いまの状態のバックアップを取っておくこと (routes-admin.ts)。動いているプロセスのメモリは更新しないので、呼んだあとに再起動する
  */
-export function restoreBackup(dir: string, b: Backup): BackupSummary {
+export function restoreBackup(dir: string, b: Backup, now: number = Date.now()): BackupSummary {
   // スマホの管理のファイルは、このサーバーにスマホの登録がまだないときだけ戻す (ディスクを失ったあと)。
   // 登録がすでにあれば、いまの登録を守る (古いバックアップで、解除したスマホが復活しないように)。
   // vapid.json は、起動のときに作られているので、「ない」ではなく、devices.json で見分ける
@@ -154,7 +162,7 @@ export function restoreBackup(dir: string, b: Backup): BackupSummary {
       const target = path.join(dir, ...key.split('/'));
       fs.mkdirSync(path.dirname(target), { recursive: true });
       const tmp = `${target}.restore.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(value), 'utf8');
+      fs.writeFileSync(tmp, JSON.stringify(key === 'devices.json' ? holdDevices(value, now) : value), 'utf8');
       staged.push({ target, tmp });
     }
   } catch (e) {
