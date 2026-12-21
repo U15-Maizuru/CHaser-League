@@ -578,6 +578,11 @@ export class LeagueService {
   }
 
   /** ペアの記録 (棋譜)。ログは、見ている人の参加者のぶんだけ入れる */
+  /** 対戦の記録をそのまま (見せる範囲は、呼び出し側が決める。主催者の画面: organizer-ops.ts) */
+  storedPair(id: string): StoredPair | null {
+    return this.store.pair(id);
+  }
+
   pairDetail(id: string, viewerUserId: string) {
     const p = this.store.pair(id);
     if (!p || !this.canSeePair(p, { kind: 'participant', userId: viewerUserId })) return null;

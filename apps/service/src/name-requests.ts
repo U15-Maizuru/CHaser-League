@@ -58,13 +58,26 @@ export class NameRequests {
 
   // ---------------------------------------------------------------- 管理者
 
-  pendingCount(): number {
-    return this.ledger.pendingNameRequests().length;
+  /** 名前の申請を主催者にまかせているグループ (organizers.ts の delegatedGroups)。管理者の「確認待ち」から外す */
+  private delegated: () => ReadonlySet<number> = () => new Set();
+
+  useDelegation(f: () => ReadonlySet<number>): void {
+    this.delegated = f;
   }
 
-  /** 承認待ちの申請の一覧 (古い順) */
+  /** 管理者が見る承認待ち (主催者にまかせているグループのものを除く) */
+  private forAdmin() {
+    const skip = this.delegated();
+    return this.ledger.pendingNameRequests().filter((e) => !skip.has(e.group));
+  }
+
+  pendingCount(): number {
+    return this.forAdmin().length;
+  }
+
+  /** 承認待ちの申請の一覧 (古い順)。主催者にまかせているグループのものは入らない (管理者は「参加者」からは承認できる) */
   list(): NameRequestView[] {
-    return this.ledger.pendingNameRequests().map((e) => {
+    return this.forAdmin().map((e) => {
       const userId = userIdOf(e.serial);
       return {
         serial: e.serial,
@@ -109,7 +122,8 @@ export class NameRequests {
    * 警告のあるもの (本名らしい、など) は、承認しない (1 件ずつ確かめる)。承認の時点で、もう使われているものも、承認しない。承認した数と、しなかったものを返す
    */
   approveAll(serials?: unknown): NameRequestBulkResult {
-    let targets = this.ledger.pendingNameRequests();
+    // 全部を対象にするときは、管理者の一覧に出ているものだけ。選んだときは、選んだものを
+    let targets = serials === undefined ? this.forAdmin() : this.ledger.pendingNameRequests();
     if (serials !== undefined) {
       if (!Array.isArray(serials) || serials.some((s) => typeof s !== 'number' || !Number.isInteger(s))) throw new UserError('通し番号の一覧が正しくありません');
       const want = new Set(serials as number[]);

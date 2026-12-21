@@ -5,6 +5,7 @@
 //   /api/runner/*  試合の実行プログラムから使う。合言葉 (Authorization: Bearer ...) が要る     routes-runner.ts
 //   /api/admin/*   管理者の CLI から使う (参加コードの発行・失効・一覧、一般参加と許可待ち)。別の合言葉が要る  routes-admin.ts
 //   /api/mobile/*  スマホの管理画面から使う。PC の管理アプリで登録したスマホのクッキー (許可リストの操作だけ)  routes-mobile.ts
+//   /api/organizer/* 主催者の画面から使う。パスキーでログインした証し (Authorization: Bearer。クッキーは使わない)   routes-organizer.ts
 //   /manage/*      スマホの管理画面 (apps/manage-web のビルド)
 //   そのほかは Blockly CHaser
 
@@ -27,6 +28,9 @@ import { DeviceRegistry } from './devices.js';
 import { MobileNotifier, createWebPushSender, type PushSender } from './push.js';
 import { mobileRouter } from './routes-mobile.js';
 import { adminPageSecurity } from './page-security.js';
+import { OrganizerRegistry } from './organizers.js';
+import { OrganizerOps } from './organizer-ops.js';
+import { organizerRouter } from './routes-organizer.js';
 import { adminRouter } from './routes-admin.js';
 import { NameRequests } from './name-requests.js';
 import { NicknameRules } from './nicknames.js';
@@ -62,6 +66,8 @@ export interface StartOptions {
   joinLimit?: number;
   /** テスト用: スマホ登録の試行の上限 */
   pairLimit?: number;
+  /** テスト用: 主催者の入口 (主催者コード・パスキーのログイン) の失敗の上限 */
+  organizerLimit?: number;
   /** テスト用: 通知の送り先 (省略時は web-push で送る) */
   push?: PushSender;
   /** 管理 API で復元したあとに呼ぶ (index.ts が、同じプロセスでサービスを作り直して、ファイルを読み直す) */
@@ -119,8 +125,31 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     const agent = new AgentState(now);
     const devices = new DeviceRegistry(store, config.inviteSecret, now);
     const sender = options.push ?? createWebPushSender(store, config.pushSubject);
-    const status = () => buildStatus({ service, join, ledger, codes, agent });
-    notifier = new MobileNotifier({ devices, sender, ledger, now, status });
+    // 主催者 (自分のグループを、主催者の画面で回す人)。docs/league/organizer.md
+    const organizers = new OrganizerRegistry(store, config.inviteSecret, now);
+    const organizerOps = new OrganizerOps({ registry: organizers, codes, ledger, participants, nameRequests, service, config, now });
+    nameRequests.useDelegation(() => organizers.delegatedGroups()); // 主催者にまかせたグループの名前の申請は、管理者の「確認待ち」から外す
+    codes.useOrganizers({
+      organizerOf: (g) => {
+        const o = organizers.ownerOf(g);
+        return o ? { id: o.id, name: o.name, pending: o.pendingGroups.includes(g) } : undefined;
+      },
+      groupDeleted: (g) => organizers.forgetGroup(g),
+    });
+    const status = () => buildStatus({ service, join, ledger, codes, agent, nameRequests });
+    const mobileNotifier = new MobileNotifier({ devices, sender, ledger, now, status });
+    notifier = mobileNotifier;
+    app.use(
+      '/api/organizer',
+      organizerRouter({
+        registry: organizers,
+        ops: organizerOps,
+        config,
+        events: { notifyAdmins: (p, u) => mobileNotifier.notifyAdmins(p, u) },
+        vapidPublicKey: () => sender.publicKey,
+        loginLimit: options.organizerLimit ?? 20,
+      }),
+    );
     // スマホの管理画面 (登録したスマホだけ。管理の合言葉は使わない)
     app.use('/api/mobile', mobileRouter({ devices, join, reviews, service, participants, nameRequests, status, sender, notifier, secureCookies: config.secureCookies, pairLimit: options.pairLimit ?? 10 }));
     app.use(
@@ -134,6 +163,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
         participants,
         nameRequests,
         devices,
+        status,
         token: config.adminToken,
         agent,
         dataDir: config.dataDir,

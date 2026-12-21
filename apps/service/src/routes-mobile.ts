@@ -60,7 +60,7 @@ type Authed = Request & { device: DeviceRecord };
 const PUSH_FIELD_MAX = 600;
 
 /** ブラウザが渡す通知の購読を確かめる (https の宛先と、2 つの鍵) */
-function parseSubscription(raw: unknown): NonNullable<DeviceRecord['push']> {
+export function parseSubscription(raw: unknown): NonNullable<DeviceRecord['push']> {
   const s = (raw ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
   const bad = (): never => {
     throw new UserError('通知の登録の形が正しくありません');
