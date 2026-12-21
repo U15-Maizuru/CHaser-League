@@ -133,6 +133,7 @@ export function leagueRouter(deps: LeagueRouteDeps): Router {
                 : '参加コードが違います。入力を確かめてください。それでもだめなときは、管理者に伝えてください (サーバー側の都合で、コードが使えなくなっていることもあります)';
         throw new UserError(msg, 401);
       }
+      ledger.recordLogin(r.serial); // 最後にログインした日 (主催者の画面で「入れているか」を見る。日付だけ)
       startSession(res, r);
       res.json({ ok: true, userId: r.userId });
     }),
