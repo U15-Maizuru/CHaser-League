@@ -21,11 +21,11 @@ function summaryOf(g: GroupView): string {
 }
 
 /**
- * グループ (講習会・大会などの単位) の管理: 作る・設定を直す・ログアウトさせる・消す。
+ * グループ (講習会・大会などの単位) の管理: 作る・設定を直す・ログインを解除・消す。
  * 設定は、コードの期限 (日数。一括発行と期限の延長の既定) と、ログインを残す長さ (共用のパソコンの講習会は「ブラウザを閉じるまで」) と、
  * 参加者にグループの中の順位を見せるか (既定は見せる。一般参加のグループは、いつも見せない) と、
  * 順位表と名前を見せる範囲 (参加者が選ぶ前の最初の値と、上限) と、代表の候補の数 (既定は候補なし)。
- * 行に常に見えるのは「一覧で見る」と「操作」だけ。設定を直す・ログアウトさせる・消すは、「操作」の中 (消すのは、赤)。
+ * 行に常に見えるのは「一覧で見る」と「操作」だけ。設定を直す・ログインを解除・消すは、「操作」の中 (消すのは、赤)。
  * メンバー (失効したコードも含む) がいるグループは、消せない (先に、別のグループへ移す)。
  * 一般参加のグループは、固定 (変えられるのは候補の数だけ。削除はできない。コードの期限は、サーバーの設定)
  */
@@ -42,7 +42,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
   const [editing, setEditing] = useState<{ id: number; name: string; days: string; noExpiry: boolean; keep: string; showRanking: boolean; allowNickname: boolean; visibility: GroupVisibility; candidates: string } | null>(null);
   // 一般参加のグループの、候補の数を直している (変えられるのは、これだけ)
   const [editingFixed, setEditingFixed] = useState<{ id: number; name: string; candidates: string } | null>(null);
-  // ログアウトさせる・消す の確認
+  // ログインを解除・消す の確認
   const [cutting, setCutting] = useState<GroupView | null>(null);
   const [deleting, setDeleting] = useState<GroupView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,7 +103,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
     try {
       await run(async () => {
         await unwrap(bridge.cutGroupSessions(target.id));
-        return `グループ「${target.name}」の全員をログアウトさせました。コードとプログラムは、そのままです`;
+        return `グループ「${target.name}」の全員のログインを解除しました。コードとプログラムは、そのままです`;
       });
     } finally {
       setBusy(false);
@@ -277,13 +277,13 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                               ) : null}
                               <MenuItem
                                 disabled={g.active === 0}
-                                title={g.active === 0 ? '有効なコードがありません' : 'このグループの全員を、ログアウトさせます (コードとプログラムは、そのまま)'}
+                                title={g.active === 0 ? '有効なコードがありません' : 'このグループの全員のログインを解除します (コードとプログラムは、そのまま)'}
                                 onClick={() => {
                                   close();
                                   setCutting(g);
                                 }}
                               >
-                                全員をログアウトさせる…
+                                全員のログインを解除…
                               </MenuItem>
                               <MenuSeparator />
                               <MenuItem
@@ -352,7 +352,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
             </label>
             <p className="menu__note">外すと、このグループの人は呼び名 (色と動物) だけになり、ニックネームの申請もありません。名前を確かめる手間をなくしたいときや、本名を書いてしまいそうなときに外します。もう決まったニックネームは、そのままです。</p>
             <p className="menu__note">コードの期限は、一括発行と期限の延長の既定です。ログインの設定は、次にログインしたときから効きます (いまのログインは、そのまま)。</p>
-            <p className="menu__note">グループの中の順位は、リーグの画面のランキングに「自分のグループ」として出ます (グループの名前は出ません)。比べさせたくない授業などでは、外します。</p>
+            <p className="menu__note">グループの中の順位は、リーグの画面のランキングに「自分のグループ」として出ます (グループの名前は出ません)。順位で比べたくない授業などでは、外します。</p>
             <GroupVisibilityFields value={editing.visibility} onChange={(visibility) => setEditing({ ...editing, visibility })} />
             <CandidatesField value={editing.candidates} onChange={(candidates) => setEditing({ ...editing, candidates })} />
           </div>
@@ -368,7 +368,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
       ) : null}
 
       {cutting ? (
-        <ConfirmDialog title={`グループ「${cutting.name}」の全員をログアウトさせますか？`} confirmLabel="ログアウトさせる" level="warn" busy={busy} onConfirm={() => void cut()} onCancel={() => setCutting(null)}>
+        <ConfirmDialog title={`グループ「${cutting.name}」の全員のログインを解除しますか？`} confirmLabel="ログインを解除" level="warn" busy={busy} onConfirm={() => void cut()} onCancel={() => setCutting(null)}>
           <p>このグループの全員が、いまのログインを使えなくなります (どの端末でも)。コードとプログラムは、そのままです。コードを入れ直せば、またログインできます。</p>
           <p>講習会が終わったあとや、共用のパソコンに、ログインが残っていそうなときに使います。</p>
         </ConfirmDialog>

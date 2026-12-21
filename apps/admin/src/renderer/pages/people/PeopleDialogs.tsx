@@ -37,8 +37,8 @@ export function RevokeDialog({ rows, busy, onConfirm, onCancel }: { rows: readon
   const programs = rows.filter((c) => c.hasProgram).length;
   return (
     <ConfirmDialog
-      title={onlyLeftovers ? `${rows.length} 人のプログラムを消しますか？` : `${rows.length} 件のコードを失効させますか？`}
-      confirmLabel={onlyLeftovers ? 'プログラムを消す' : '失効させて、プログラムを消す'}
+      title={onlyLeftovers ? `${rows.length} 人のプログラムを消しますか？` : `${rows.length} 件のコードを失効にしますか？`}
+      confirmLabel={onlyLeftovers ? 'プログラムを消す' : '失効にして、プログラムを消す'}
       level="danger"
       busy={busy}
       onConfirm={onConfirm}

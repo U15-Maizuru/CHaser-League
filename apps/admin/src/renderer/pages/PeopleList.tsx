@@ -175,7 +175,7 @@ export function PeopleList({
         setShown(null);
         setSelected(new Set());
         await load();
-        const parts = [`${r.revoked} 件を失効させました`, `プログラム ${r.erasedPrograms} 件を消しました`];
+        const parts = [`${r.revoked} 件を失効にしました`, `プログラム ${r.erasedPrograms} 件を消しました`];
         if (leftovers > 0) parts.push(`(すでに失効していた ${leftovers} 件は、残っていたプログラムだけを消しました)`);
         return parts.join('。');
       });
@@ -235,24 +235,24 @@ export function PeopleList({
       return changed === 0 ? '選んだ人は、すでにその設定です' : `${changed} 人の、代表の候補の数を変えました`;
     });
 
-  /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま) */
+  /** 選んだ人のログインを解除する (コードもプログラムも、そのまま) */
   const cutSelected = () =>
     run(async () => {
       const targets = selectedCodes.filter((c) => c.status !== 'revoked');
       if (
         !(await confirm({
-          title: 'ログアウトさせますか？',
-          message: `選んだ ${targets.length} 人をログアウトさせます。その人たちは、いまのログインが使えなくなります (どの端末でも)。
+          title: 'ログインを解除しますか？',
+          message: `選んだ ${targets.length} 人のログインを解除します。その人たちは、いまのログインが使えなくなります (どの端末でも)。
 
 コードとプログラムは、そのままです。コードを入れ直せば、またログインできます。`,
-          confirmLabel: 'ログアウトさせる',
+          confirmLabel: 'ログインを解除',
         }))
       ) {
         return;
       }
       const cut = await unwrap(bridge.cutSessions(targets.map((c) => c.serial)));
       setSelected(new Set());
-      return `${cut} 人をログアウトさせました`;
+      return `${cut} 人のログインを解除しました`;
     });
 
   /** 選んだ人を、既存のグループへ移す */
