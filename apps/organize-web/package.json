@@ -1,6 +1,6 @@
 {
   "name": "@league/organize-web",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "description": "主催者の画面 (/organize)。講習会の主催者が、自分のグループの発行・設定・名前の承認を、パスキーでログインして行う",

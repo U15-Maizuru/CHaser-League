@@ -1,6 +1,6 @@
 {
   "name": "@league/watcher",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "description": "保守プログラム。常設の PC (画面なし) で動いて、バックアップ・自動復元・実行プログラムやサーバーの監視をする",
