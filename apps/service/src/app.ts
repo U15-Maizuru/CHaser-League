@@ -30,6 +30,7 @@ import { mobileRouter } from './routes-mobile.js';
 import { adminPageSecurity } from './page-security.js';
 import { OrganizerRegistry } from './organizers.js';
 import { OrganizerOps } from './organizer-ops.js';
+import { OrganizerNotifier } from './organizer-notifier.js';
 import { organizerRouter } from './routes-organizer.js';
 import { adminRouter } from './routes-admin.js';
 import { NameRequests } from './name-requests.js';
@@ -52,6 +53,8 @@ export interface RunningService {
   reviews: ReviewAdmin;
   /** スマホへの通知の判定 (管理 API を開いていないときは null) */
   notifier: MobileNotifier | null;
+  /** 主催者のスマホへの通知の判定 (管理 API を開いていないときは null) */
+  organizerNotifier: OrganizerNotifier | null;
   port: number;
   close(): Promise<void>;
 }
@@ -120,6 +123,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.use('/api/league', leagueRouter({ service, ledger, join, nameRequests, signer, config, now, loginLimit: options.loginLimit ?? 30, joinLimit: options.joinLimit ?? 30 }));
   if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
   let notifier: MobileNotifier | null = null;
+  let organizerNotifier: OrganizerNotifier | null = null;
   if (config.adminToken) {
     const codes = new CodeAdmin(ledger, nicknames, service, config, now);
     const agent = new AgentState(now);
@@ -136,9 +140,10 @@ export async function startService(config: ServiceConfig, options: StartOptions 
       },
       groupDeleted: (g) => organizers.forgetGroup(g),
     });
-    const status = () => buildStatus({ service, join, ledger, codes, agent, nameRequests });
+    const status = () => buildStatus({ service, join, ledger, codes, agent, nameRequests, pendingGroupCount: () => organizers.pendingGroupCount() });
     const mobileNotifier = new MobileNotifier({ devices, sender, ledger, now, status });
     notifier = mobileNotifier;
+    organizerNotifier = new OrganizerNotifier({ registry: organizers, ops: organizerOps, sender, now, notifyAdmins: (p, u) => mobileNotifier.notifyAdmins(p, u) });
     app.use(
       '/api/organizer',
       organizerRouter({
@@ -164,6 +169,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
         nameRequests,
         devices,
         status,
+        organizers: { registry: organizers, ops: organizerOps, ledger, notifier: organizerNotifier },
         token: config.adminToken,
         agent,
         dataDir: config.dataDir,
@@ -216,6 +222,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     }
     reviews.autoApprove(); // 一般参加の許可待ちで、条件を満たした人に、自動で対戦を許可する
     notifier?.check(); // スマホへの通知 (許可待ちの人・実行プログラムの停止・期限の 1 日前)
+    organizerNotifier?.check(); // 主催者のスマホへの通知 (名前の申請・上限の 8 割・資格の期限)
   }, 30_000);
   leaseTimer.unref();
 
@@ -228,6 +235,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
     join,
     reviews,
     notifier,
+    organizerNotifier,
     port,
     close: async () => {
       clearInterval(leaseTimer);

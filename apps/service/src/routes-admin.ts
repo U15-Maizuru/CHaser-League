@@ -21,6 +21,7 @@ import { registerOperationRoutes } from './routes-admin-operations.js';
 import { registerPeopleRoutes } from './routes-admin-people.js';
 import type { ServerLedger } from './server-ledger.js';
 import type { AdminStatus } from '@league/invite';
+import { registerOrganizerAdminRoutes, type OrganizerAdminDeps } from './routes-admin-organizers.js';
 
 export interface AdminRouteDeps {
   codes: CodeAdmin;
@@ -36,6 +37,8 @@ export interface AdminRouteDeps {
   devices: DeviceRegistry;
   /** サーバーの状況 (admin-views.ts の buildStatus) */
   status: () => AdminStatus;
+  /** 主催者の管理 */
+  organizers: OrganizerAdminDeps;
   token: string;
   /** 保守プログラムからの報告 (メモリ) */
   agent: AgentState;
@@ -135,6 +138,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
   // ほかは、内容ごとのファイルに分けてある
   registerOperationRoutes(router, deps);
   registerPeopleRoutes(router, deps);
+  registerOrganizerAdminRoutes(router, deps.organizers);
 
   router.use((_req, res) => void res.status(404).json({ ok: false }));
   return router;
