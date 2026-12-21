@@ -3,17 +3,20 @@ import { PageHead } from '../components/Card';
 import { SubTabs } from '../components/SubTabs';
 import { GroupsPage } from './GroupsPage';
 import { IssuePage } from './IssuePage';
+import { OrganizersPage } from './OrganizersPage';
 
 const TABS = [
   { id: 'list', label: '一覧' },
   { id: 'issue', label: 'コードを発行' },
+  { id: 'organizers', label: '主催者' },
 ] as const;
 export type GroupsTab = (typeof TABS)[number]['id'];
 
 /**
  * グループ: 講習会・大会などの単位の管理 (一覧) と、そのグループへのコードの発行。
  * 講習会の準備は「グループを作る → コードを発行 → 印刷」と続くので、発行は、グループの中にある。
- * 発行したコードの再表示・期限の延長・印刷・失効は、「参加者」の一覧で行う。承認は、「申請」で行う
+ * 発行したコードの再表示・期限の延長・印刷・失効は、「参加者」の一覧で行う。名前の承認は、「確認待ち」で行う。
+ * 主催者: 講習会の主催者が、自分のグループを主催者の画面 (/organize) で運用する
  */
 export function GroupsSection({
   serverUrl,
@@ -51,6 +54,7 @@ export function GroupsSection({
         />
       ) : null}
       {tab === 'issue' ? <IssuePage serverUrl={serverUrl} presetGroup={preset} /> : null}
+      {tab === 'organizers' ? <OrganizersPage serverUrl={serverUrl} /> : null}
     </section>
   );
 }

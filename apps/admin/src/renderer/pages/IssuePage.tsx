@@ -8,6 +8,7 @@ import { CODE_SECRET_NOTE, candidatesText, expiryText, loginKeepText } from '../
 import { visibilitySummary } from './GroupVisibilityFields';
 import { useConfirm } from '../components/ConfirmProvider';
 import { parseLabels, tempLabels } from './issueLogic';
+import { OrganizerFromRequest } from './OrganizerFromRequest';
 
 export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string; presetGroup?: number | null }) {
   const confirm = useConfirm();
@@ -33,7 +34,7 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
   const [result, setResult] = useState<IssueResult | null>(null);
   const [showCards, setShowCards] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  /** 読み込んだ依頼ファイル (講習会の実施者が作ったもの)。dropped: 正しくなくて読み飛ばしたグループの設定 */
+  /** 読み込んだ依頼ファイル (主催者が作ったもの)。dropped: 正しくなくて読み飛ばしたグループの設定 */
   const [request, setRequest] = useState<{ request: IssueRequest; fileName: string; dropped: string[]; existingGroup: string | null } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -210,11 +211,12 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
           <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
             依頼ファイルを読み込む…
           </button>
-          <span className="muted small">講習会の実施者が作った依頼ファイル (.chaser-request.json) の中身を、下の入力欄に入れます</span>
+          <span className="muted small">主催者が作った依頼ファイル (.chaser-request.json) の中身を、下の入力欄に入れます</span>
           <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => void loadRequest(e)} aria-label="依頼ファイル" />
         </div>
       ) : null}
       {request ? <RequestSummary request={request.request} fileName={request.fileName} dropped={request.dropped} existingGroup={request.existingGroup} done={result !== null} onClear={result === null ? () => setRequest(null) : undefined} /> : null}
+      {request && result ? <OrganizerFromRequest name={request.request.requester.name} group={(groups ?? []).find((g) => g.name === usedGroup) ?? null} serverUrl={serverUrl} /> : null}
       {result === null ? (
         <form className="card no-print" onSubmit={submit}>
           <div className="row">
