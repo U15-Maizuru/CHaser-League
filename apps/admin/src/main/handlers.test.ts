@@ -661,3 +661,59 @@ describe('スマホの登録', () => {
     expect(t.calls.length).toBe(before);
   });
 });
+
+describe('主催者', () => {
+  const ORG = {
+    id: 'ab12',
+    name: '舞鶴講座',
+    createdAt: 1,
+    expiresAt: 2,
+    state: 'unregistered',
+    self: false,
+    keepInAdminQueue: false,
+    settings: { freeGroups: false, issueCap: 50 },
+    groups: [],
+    pendingGroups: [],
+    activeCount: 0,
+    passkeys: 0,
+    codeExpiresAt: 3,
+    lastLoginAt: null,
+    pushCount: 0,
+  };
+  const list = { organizers: [ORG], audit: [] };
+  const respond = (c: Call) => {
+    if (c.method === 'GET' && c.url.endsWith('/organizers')) return { json: { ok: true, ...list } };
+    if (c.method === 'POST' && c.url.endsWith('/organizers')) return { status: 201, json: { ok: true, code: { organizerId: 'ab12', code: 'AAAAA-BBBBB-CCCCC', expiresAt: 9 }, ...list } };
+    if (c.method === 'POST' && c.url.endsWith('/codes/expiry-lock')) return { json: { ok: true, changed: 2 } };
+    if (c.method === 'POST') return { json: { ok: true, ...list } };
+    return { status: 404, json: { ok: false } };
+  };
+
+  it('createOrganizer: 主催者コードを受け取る。余計な値は送らない', async () => {
+    const t = setup({ respond });
+    const r = await t.handlers.createOrganizer({ name: '舞鶴講座', settings: { issueCap: 30 }, groups: [3], extra: 'x' } as never);
+    expect(r).toEqual({ ok: true, value: { ...list, code: { organizerId: 'ab12', code: 'AAAAA-BBBBB-CCCCC', expiresAt: 9 } } });
+    expect(t.calls.at(-1)!.body).toEqual({ name: '舞鶴講座', settings: { issueCap: 30 }, groups: [3] });
+  });
+
+  it('ID・グループ・操作の形が違うものは、サーバーに送らない', async () => {
+    const t = setup({ respond });
+    expect((await t.handlers.organizerAction('ab12', 'stop')).ok).toBe(true);
+    expect(t.calls.at(-1)!.url).toMatch(/\/organizers\/ab12\/stop$/);
+    const before = t.calls.length;
+    expect((await t.handlers.organizerAction('../devices', 'stop')).ok).toBe(false);
+    expect((await t.handlers.organizerAction('ab12', 'code' as never)).ok).toBe(false);
+    expect((await t.handlers.assignOrganizerGroup('ab12', 0)).ok).toBe(false);
+    expect((await t.handlers.approveOrganizerGroup('1' as never)).ok).toBe(false);
+    expect((await t.handlers.updateOrganizer('ab12', { settings: { issueCap: '5' } } as never)).ok).toBe(false);
+    expect((await t.handlers.setGroupExpiryLock(3, 'yes' as never)).ok).toBe(false);
+    expect((await t.handlers.setExpiryLock([], true)).ok).toBe(false);
+    expect(t.calls.length).toBe(before);
+  });
+
+  it('setExpiryLock: 変えた数を返す', async () => {
+    const t = setup({ respond });
+    expect(await t.handlers.setExpiryLock([1, 2], true)).toEqual({ ok: true, value: 2 });
+    expect(t.calls.at(-1)!.body).toEqual({ serials: [1, 2], locked: true });
+  });
+});
