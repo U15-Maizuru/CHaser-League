@@ -13,7 +13,7 @@ import { applySavedTheme } from '@blockly-chaser-web/lib/theme';
 // Blockly CHaser と同じ設定 (画面の明るさ) を使う
 applySavedTheme();
 
-// 発行の依頼 (/league/request) は、講習会の実施者だけが使う、リンクのないページ。
+// 発行の依頼 (/league/request) は、主催者だけが使う、リンクのないページ。
 // サーバーにつながず (ログインの確認もしない)、メニューも出さない。ふだんの画面に読み込まないように、分けて読む
 const RequestPage = lazy(() => import('./routes/Request').then((m) => ({ default: m.RequestPage })));
 

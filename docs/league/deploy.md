@@ -18,6 +18,7 @@ Render (Web サービス + 永続ディスク)                  Docker の使え
 | Render のプラン | **Starter の Web サービス + 永続ディスク**を使う。無料の Web サービスには永続ディスクがなく、スピンダウン・再デプロイのたびに、提出・ランキング・棋譜・台帳が**消える**（[Render: Deploy for Free](https://render.com/docs/free)）。料金は [Render: Persistent Disks](https://render.com/docs/disks) と料金表で、契約前に確かめること |
 | 台数 | **1 台だけ**。永続ディスクのあるサービスは、台数を増やせない（[Persistent Disks](https://render.com/docs/disks)）。Blockly CHaser の部屋もメモリ上にあり、1 プロセス前提 |
 | 実行プログラム | Render ではなく、**Docker の使える別のマシン**（管理者の PC・VM など）。他人のプログラムを動かすので、Render の上では動かさない |
+| ドメイン | **主催者のパスキーは、作ったときのドメインに結びつく**（[organizer.md](organizer.md)）。あとで独自のドメインに移すと、主催者全員がパスキーを作り直す（管理者が主催者コードを出し直す）ことになる。独自のドメインにする見込みがあるなら、主催者を作る前に移す |
 | 再デプロイ | 永続ディスク付きは、再デプロイの間、短い停止が出る。進行中の Blockly CHaser の対戦は中断される。**GitHub に push するたびに、自動で再デプロイされる**（[自動デプロイ](#自動デプロイ)） |
 
 ## 1. 事前に作るもの（自分の PC で）
@@ -95,6 +96,7 @@ Build Filters の設定:
 | `LEAGUE_CODE_DAYS` | 新しいグループと一般参加のグループに発行するコードの、既定の有効日数（既定 30） |
 | `LEAGUE_APPLY_MODE` | 一般参加を常に受け付けるなら `manual`（既定 `off`: 管理アプリで時間を決めて開く）。`LEAGUE_ADMIN_TOKEN` が要る |
 | `LEAGUE_JOIN_MAX_PER_DAY` | 一般参加で入れる人数の、全体の 1 日の上限（既定 50） |
+| `LEAGUE_PUBLIC_ORIGIN` | 省略可。外から見た URL（例 `https://<サービス名>.onrender.com`。パスは付けない）。主催者の画面の送り元の確かめとパスキーに使う。省略すると、要求の Host から作る |
 | `NODE_ENV` | `production`（クッキーを https だけで送る）。Render が既定で入れる場合がある |
 | `ELECTRON_SKIP_BINARY_DOWNLOAD` | `1`（上の注意） |
 | `PORT` | Render が決めるので設定しない（コードは `PORT` を読む） |
@@ -155,7 +157,7 @@ pnpm --filter @league/runner start              # 起動 (Docker が動いてい
 ### 常時動かす（常設の PC・クラウドの VM など）
 
 - **Windows の常設 PC**: 保守プログラムと実行プログラムを 1 つにした、トレイ常駐のアプリがある（[station.md](station.md)）。Docker Desktop が要る。
-- **まとめて入れる（おすすめ）**: 保守プログラム（[watcher.md](watcher.md)）と実行プログラムを、1 つの tar.gz にして、`sudo sh install.sh` 1 回で入れられる。
+- **まとめて入れる（推奨）**: 保守プログラム（[watcher.md](watcher.md)）と実行プログラムを、1 つの tar.gz にして、`sudo sh install.sh` 1 回で入れられる。
   Docker と Node.js 22 以上がなければ、確認してから入れる（Debian / Ubuntu。Node.js は nodejs.org から `/opt/chaser-node` へ。ほかの Node.js には触れない）。
   URL と 2 つの合言葉は、その場で聞く（伏せ字）。`--only=watcher` / `--only=runner` で片方だけも可。
 
