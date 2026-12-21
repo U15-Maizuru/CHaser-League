@@ -2,7 +2,7 @@
 
 import type { Router } from 'express';
 import { PUBLIC_APPLY_GROUP } from '@league/invite';
-import { buildLeagueSettings, buildStatus } from './admin-views.js';
+import { buildLeagueSettings } from './admin-views.js';
 import { ACTIVE_DAYS_MAX, type Viewer } from './core.js';
 import { MAX_DEVICES } from './devices.js';
 import { UserError } from './errors.js';
@@ -12,12 +12,12 @@ import { TimedSwitch } from './runtime-settings.js';
 import { groupId } from './routes-admin-people.js';
 
 export function registerOperationRoutes(router: Router, deps: AdminRouteDeps): void {
-  const { codes, join, service, ledger, agent, devices } = deps;
+  const { join, service, ledger, agent, devices } = deps;
   const leagueSettings = () => buildLeagueSettings(service, join);
 
   // 管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う
   router.get('/status', (_req, res) => {
-    res.json({ ok: true, ...buildStatus({ service, join, ledger, codes, agent: agent }) });
+    res.json({ ok: true, ...deps.status() });
   });
 
   // リーグの設定 (対戦から外すまでの日数・一時停止・お知らせ・ランキングの公開・参加の受付)。変えた値は保存されて、再起動しても残る

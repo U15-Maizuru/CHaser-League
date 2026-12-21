@@ -46,6 +46,11 @@ export interface ServiceConfig {
   leagueWebDist: string;
   /** スマホの管理画面 (apps/manage-web) のビルドの場所 (/manage で配る) */
   manageWebDist: string;
+  /**
+   * このサービスの公開の URL の起点 (例 https://xxx.onrender.com)。主催者のパスキー (WebAuthn) の確かめに使う。
+   * なければ、要求の Host から作る (Render などのリバースプロキシの後ろでも、trust proxy で正しく見える)
+   */
+  publicOrigin: string | null;
   /** 通知 (Web Push) の配信元に渡す連絡先 (URL か mailto:)。個人を特定しない汎用の値が既定 */
   pushSubject: string;
   /** Blockly CHaser の Socket.io の CORS (通常は不要) */
@@ -65,6 +70,22 @@ function parseLanguages(text: string | undefined): BotLanguage[] {
   }
   if (list.length === 0) throw new ConfigError('LEAGUE_LANGUAGES が空です');
   return [...new Set(list)] as BotLanguage[];
+}
+
+/** LEAGUE_PUBLIC_ORIGIN を確かめる (https://ホスト[:ポート] の形だけ。http は手元の localhost だけ) */
+function parsePublicOrigin(raw: string | undefined): string | null {
+  if (!raw) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new ConfigError('LEAGUE_PUBLIC_ORIGIN は https://ホスト の形にしてください');
+  }
+  const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  if ((u.protocol !== 'https:' && !(local && u.protocol === 'http:')) || u.pathname !== '/' || u.search || u.hash) {
+    throw new ConfigError('LEAGUE_PUBLIC_ORIGIN は https://ホスト の形にしてください (パスは付けない)');
+  }
+  return u.origin;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig {
@@ -104,6 +125,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig 
     thinkBudgetMs: DEFAULT_THINK_BUDGET_MS,
     leagueWebDist: env.LEAGUE_WEB_DIST ? path.resolve(env.LEAGUE_WEB_DIST) : path.resolve(import.meta.dirname, '../../league-web/dist'),
     manageWebDist: env.MANAGE_WEB_DIST ? path.resolve(env.MANAGE_WEB_DIST) : path.resolve(import.meta.dirname, '../../manage-web/dist'),
+    publicOrigin: parsePublicOrigin(env.LEAGUE_PUBLIC_ORIGIN),
     pushSubject: env.LEAGUE_PUSH_SUBJECT || 'https://example.com',
     corsOrigin: env.CORS_ORIGIN,
     // 登録は残したまま、この日数 (ログインも提出もない) 過ぎたら対戦から外す。ログインか再提出で戻る

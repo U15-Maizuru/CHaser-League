@@ -23,8 +23,14 @@ export const BACKUP_VERSION = 1;
 const STATE_FILES = ['league.json', 'settings.json', 'profiles.json', 'invite-ledger.json', 'flags.json'] as const;
 /** スマホの管理のファイル。戻すときは、サーバーにスマホの登録 (devices.json) がまだないときだけ、2 つとも戻す。消すことはしない */
 export const DEVICE_FILES = ['devices.json', 'vapid.json'] as const;
+/**
+ * 主催者の台帳 (主催者・パスキーの公開鍵・主催者コードの HMAC・通知の宛先)。戻すときは、バックアップにあれば戻し、なければいまのものを残す。
+ * どちらでも、戻したあとは、主催者を全部「見直し待ち」(heldAfterRestore) にする: 戻した台帳では、グループの番号が巻き戻り、
+ * バックアップのあとで止めた・消した主催者や、解除したパスキーも戻るため。管理者が管理アプリで見直して再開する
+ */
+export const ORGANIZER_FILE = 'organizers.json';
 /** 置き場の直下にあるファイル (これだけを対象にする) */
-const ROOT_FILES = [...STATE_FILES, ...DEVICE_FILES] as const;
+const ROOT_FILES = [...STATE_FILES, ...DEVICE_FILES, ORGANIZER_FILE] as const;
 /** 1 ファイル 1 件で持つフォルダ */
 const DIRS = ['submissions', 'applications', 'pairs', 'anchors'] as const;
 type Dir = (typeof DIRS)[number];
@@ -97,6 +103,8 @@ export function parseBackup(input: unknown): Backup {
   const deviceProblem = devices === undefined ? null : checkDevicesShape(devices);
   if (deviceProblem) throw new UserError(`バックアップの、スマホの登録の形が正しくありません (${deviceProblem})`);
   if (vapid !== undefined && !isVapid(vapid)) throw new UserError('バックアップの、通知の鍵の形が正しくありません');
+  const organizers = b.files[ORGANIZER_FILE];
+  if (organizers !== undefined && !isOrganizers(organizers)) throw new UserError('バックアップの、主催者の台帳の形が正しくありません');
   // 古い形式の台帳 (グループの記録がない) は、自動では変換しない。戻すと、サーバーが台帳を読めなくなるので、戻す前に断る
   const ledger = b.files['invite-ledger.json'];
   const ledgerProblem = ledger === undefined ? null : checkLedgerShape(ledger);
@@ -111,6 +119,14 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 function isVapid(v: unknown): boolean {
   const k = v as { publicKey?: unknown; privateKey?: unknown } | null;
   return !!k && typeof k === 'object' && isStr(k.publicKey) && isStr(k.privateKey);
+}
+
+function isOrganizers(v: unknown): boolean {
+  const d = v as { version?: unknown; organizers?: unknown } | null;
+  if (!d || typeof d !== 'object' || d.version !== 1 || !Array.isArray(d.organizers)) return false;
+  return (d.organizers as Record<string, unknown>[]).every(
+    (o) => o && typeof o === 'object' && isStr(o.id) && isStr(o.name) && Array.isArray(o.groups) && Array.isArray(o.pendingGroups) && Array.isArray(o.passkeys) && Array.isArray(o.push) && isNum(o.expiresAt),
+  );
 }
 
 /** スマホの台帳の形を確かめる (戻したあと、そのまま読むので)。問題がなければ null */
@@ -159,11 +175,19 @@ export function restoreBackup(dir: string, b: Backup, now: number = Date.now()):
   try {
     for (const [key, value] of Object.entries(b.files)) {
       if (!restoreDevices && (DEVICE_FILES as readonly string[]).includes(key)) continue;
+      if (key === ORGANIZER_FILE) continue; // 下で、見直し待ちにして書く
       const target = path.join(dir, ...key.split('/'));
       fs.mkdirSync(path.dirname(target), { recursive: true });
       const tmp = `${target}.restore.tmp`;
       fs.writeFileSync(tmp, JSON.stringify(key === 'devices.json' ? holdDevices(value, now) : value), 'utf8');
       staged.push({ target, tmp });
+    }
+    // 主催者の台帳: バックアップのもの (なければ、いまのもの) を、全部「見直し待ち」にして書く
+    const organizers = (b.files[ORGANIZER_FILE] ?? readJson(path.join(dir, ORGANIZER_FILE))) as { version: 1; organizers: Record<string, unknown>[] } | undefined;
+    const target = path.join(dir, ORGANIZER_FILE);
+    if (organizers !== undefined) {
+      fs.writeFileSync(`${target}.restore.tmp`, JSON.stringify({ ...organizers, organizers: organizers.organizers.map((o) => ({ ...o, heldAfterRestore: now })) }), 'utf8');
+      staged.push({ target, tmp: `${target}.restore.tmp` });
     }
   } catch (e) {
     for (const s of staged) fs.rmSync(s.tmp, { force: true });

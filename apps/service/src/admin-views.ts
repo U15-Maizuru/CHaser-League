@@ -5,6 +5,7 @@ import type { AgentState } from './agent-state.js';
 import type { CodeAdmin } from './codes.js';
 import type { LeagueService } from './core.js';
 import type { JoinService } from './join.js';
+import type { NameRequests } from './name-requests.js';
 import type { TimedState } from './runtime-settings.js';
 import type { ServerLedger } from './server-ledger.js';
 
@@ -20,10 +21,14 @@ export interface StatusDeps {
   codes: CodeAdmin;
   /** 保守プログラムからの報告 (メモリ) */
   agent: AgentState;
+  /** 本人が出したニックネームの申請 (主催者にまかせているものは数えない) */
+  nameRequests: NameRequests;
+  /** 主催者が作って、承認を待っているグループの数 */
+  pendingGroupCount: () => number;
 }
 
 /** サーバーの状況。管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う */
-export function buildStatus({ service, join, ledger, codes, agent }: StatusDeps): AdminStatus {
+export function buildStatus({ service, join, ledger, codes, agent, nameRequests, pendingGroupCount }: StatusDeps): AdminStatus {
   const st = service.status();
   return {
     now: st.now,
@@ -31,7 +36,8 @@ export function buildStatus({ service, join, ledger, codes, agent }: StatusDeps)
     // 管理者が見る必要のある人だけ (強い警告で止めた人・管理者が許可を取り消した人)。一般参加で入って、自動の許可を待っている人は数えない
     reviewCount: ledger.reviewEntries().filter((e) => needsAdminLook(e.review!.cause)).length,
     joinWaitingCount: ledger.reviewEntries().filter((e) => !needsAdminLook(e.review!.cause)).length,
-    nameRequestCount: codes.nameRequestCount(),
+    nameRequestCount: nameRequests.pendingCount(),
+    pendingGroupCount: pendingGroupCount(),
     issuedCount: codes.issuedCount(),
     joinOpen: join.open,
     joinPausedUntil: join.pausedUntilNow(),
