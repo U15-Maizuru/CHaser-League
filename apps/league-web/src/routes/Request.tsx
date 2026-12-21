@@ -7,8 +7,12 @@ import {
   requestIsValid,
   requestLabels,
   serializeRequest,
+  REQUEST_DAYS_MAX,
   REQUEST_GROUP_NAME_MAX,
   REQUEST_MAX_PEOPLE,
+  REQUEST_NOTE_MAX,
+  REQUEST_PREFIX_MAX,
+  REQUEST_TEXT_MAX,
   CANDIDATES_MAX,
   type IssueRequestInput,
 } from '@league/invite/request';
@@ -24,15 +28,15 @@ import {
 
 /**
  * 発行の依頼 (/league/request)。講習会の実施者 (管理者でない人) が、一括発行と同じ入力をして、依頼ファイルを保存する。
- * 保存したファイルを、運営の人に送ってもらい、運営の人が管理アプリで読み込んで発行する ([docs/league/invite.md] の「講習会の実施者からの依頼」)。
+ * 保存したファイルを、管理者に送ってもらい、管理者が管理アプリで読み込んで発行する ([docs/league/invite.md] の「講習会の実施者からの依頼」)。
  *
- * - 公開しない: どこからもリンクしない。検索にも出さない (noindex)。URL は、運営の人が知り合いに直接伝える
+ * - 公開しない: どこからもリンクしない。検索にも出さない (noindex)。URL は、管理者が知り合いに直接伝える
  * - サーバーへは何も送らない (ログインも要らない。サーバーにつながらなくても使える)
  * - 大人が読むページなので、文は t() で包まない
  */
 
 const LOGIN_KEEP_OPTIONS: readonly { value: string; label: string }[] = [
-  { value: '', label: '決めない (ふつうの長さ)' },
+  { value: '', label: '決めない (既定の長さ)' },
   { value: 'browser', label: 'ブラウザを閉じるまで (共用のパソコン)' },
   { value: '1', label: '1 日' },
   { value: '3', label: '3 日' },
@@ -74,6 +78,34 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** 日数の入力と「期限なし」 (コードの期限・仮IDの期限) */
+function DaysField({
+  label,
+  hint,
+  days,
+  noExpiry,
+  onDays,
+  onNoExpiry,
+}: {
+  label: string;
+  hint?: ReactNode;
+  days: string;
+  noExpiry: boolean;
+  onDays: (v: string) => void;
+  onNoExpiry: (v: boolean) => void;
+}) {
+  return (
+    <div className="league-actions">
+      <Field label={label} hint={hint}>
+        <input className="input" type="number" min={1} max={REQUEST_DAYS_MAX} value={days} disabled={noExpiry} onChange={(e) => onDays(e.target.value)} />
+      </Field>
+      <label className="league-check">
+        <input type="checkbox" checked={noExpiry} onChange={(e) => onNoExpiry(e.target.checked)} /> 期限なし
+      </label>
+    </div>
+  );
+}
+
 function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="league-field">
@@ -101,7 +133,7 @@ export function RequestPage() {
   const [date, setDate] = useState('');
   const [note, setNote] = useState('');
   const [groupName, setGroupName] = useState('');
-  // 作り方: 仮ID (おすすめ。名前は、あとで本人が決める) / 名前の一覧
+  // 作り方: 仮ID (推奨。名前は、あとで本人が決める) / 名前の一覧
   const [mode, setMode] = useState<'temp' | 'names'>('temp');
   const [prefix, setPrefix] = useState('A-');
   const [count, setCount] = useState('30');
@@ -166,32 +198,32 @@ export function RequestPage() {
       <form className="page__scroll league-stack" onSubmit={submit} noValidate>
         <section className="card league-card">
           <p>
-            講習会で配る参加コードの発行を、運営の人に頼むための<strong>依頼ファイル</strong>を作ります。
-            ここで入れたものは、<strong>どこにも送られません</strong>。最後に保存したファイルを、運営の人にメールなどで送ってください。
+            講習会で配る参加コードの発行を、管理者に依頼するための<strong>依頼ファイル</strong>を作ります。
+            ここで入れたものは、<strong>どこにも送られません</strong>。最後に保存したファイルを、管理者にメールなどで送ってください。
           </p>
-          <p className="league-sub">運営の人が確かめて発行し、参加カード (印刷用) かコードの一覧を、下の連絡先に返します。このページの URL は、ほかの人に広めないでください。</p>
+          <p className="league-sub">管理者が確かめて発行し、参加カード (印刷用) かコードの一覧を、下の連絡先に返します。このページの URL は、ほかの人に広めないでください。</p>
         </section>
 
         <section className="card league-card league-form">
           <h2 className="league-h2">あなた (講習会の実施者)</h2>
           <Field label="お名前">
-            <input className="input" maxLength={100} value={requester} onChange={(e) => setRequester(e.target.value)} autoComplete="name" />
+            <input className="input" maxLength={REQUEST_TEXT_MAX} value={requester} onChange={(e) => setRequester(e.target.value)} autoComplete="name" />
           </Field>
           <Field label="連絡先 (メールアドレスなど)" hint="発行したコードを返す先です">
-            <input className="input" maxLength={100} value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" />
+            <input className="input" maxLength={REQUEST_TEXT_MAX} value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" />
           </Field>
         </section>
 
         <section className="card league-card league-form">
           <h2 className="league-h2">講習会</h2>
           <Field label="講習会の名前">
-            <input className="input" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例: 〇〇小 プログラミング講習会" />
+            <input className="input" maxLength={REQUEST_TEXT_MAX} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例: 〇〇小 プログラミング講習会" />
           </Field>
           <Field label="実施日">
             <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
-          <Field label="運営の人へのメモ (なくてもよい)">
-            <textarea className="input textarea" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Field label="管理者へのメモ (任意)">
+            <textarea className="input textarea" rows={3} maxLength={REQUEST_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         </section>
 
@@ -204,7 +236,7 @@ export function RequestPage() {
             <label className="league-check">
               <input type="radio" name="mode" checked={mode === 'temp'} onChange={() => setMode('temp')} />
               <span>
-                <strong>仮IDで作る (おすすめ)</strong> — A-01, A-02 … のような仮の名前でコードを作ります。ニックネームは、参加者があとで自分で決めます
+                <strong>仮IDで作る (推奨)</strong> — A-01, A-02 … のような仮の名前でコードを作ります。ニックネームは、参加者があとで自分で決めます
               </span>
             </label>
             <label className="league-check">
@@ -218,7 +250,7 @@ export function RequestPage() {
             <>
               <div className="league-actions">
                 <Field label="頭文字">
-                  <input className="input" maxLength={8} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
+                  <input className="input" maxLength={REQUEST_PREFIX_MAX} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
                 </Field>
                 <Field label="人数">
                   <input className="input" type="number" min={1} max={REQUEST_MAX_PEOPLE} value={count} onChange={(e) => setCount(e.target.value)} />
@@ -256,25 +288,18 @@ export function RequestPage() {
         </section>
 
         <details className="card league-card league-details">
-          <summary>期限とグループの設定 (ふだんは、このままで大丈夫です)</summary>
+          <summary>期限とグループの設定 (通常は、変更不要です)</summary>
           <div className="league-form">
-            <div className="league-actions">
-              <Field label="コードの期限 (発行から何日)">
-                <input className="input" type="number" min={1} max={3000} value={codeDays} disabled={codeNoExpiry} onChange={(e) => setCodeDays(e.target.value)} />
-              </Field>
-              <label className="league-check">
-                <input type="checkbox" checked={codeNoExpiry} onChange={(e) => setCodeNoExpiry(e.target.checked)} /> 期限なし
-              </label>
-            </div>
+            <DaysField label="コードの期限 (発行から何日)" days={codeDays} noExpiry={codeNoExpiry} onDays={setCodeDays} onNoExpiry={setCodeNoExpiry} />
             {mode === 'temp' ? (
-              <div className="league-actions">
-                <Field label="仮IDの期限 (発行から何日)" hint="この日までに、ニックネームを決めてもらいます。過ぎると、決めていない人はログインできなくなります (運営の人が延ばせます)">
-                  <input className="input" type="number" min={1} max={3000} value={tempDays} disabled={tempNoExpiry} onChange={(e) => setTempDays(e.target.value)} />
-                </Field>
-                <label className="league-check">
-                  <input type="checkbox" checked={tempNoExpiry} onChange={(e) => setTempNoExpiry(e.target.checked)} /> 期限なし
-                </label>
-              </div>
+              <DaysField
+                label="仮IDの期限 (発行から何日)"
+                hint="参加者は、この日までにニックネームを決めます。過ぎると、決めていない人はログインできなくなります (管理者が延ばせます)"
+                days={tempDays}
+                noExpiry={tempNoExpiry}
+                onDays={setTempDays}
+                onNoExpiry={setTempNoExpiry}
+              />
             ) : null}
             <Field label="ログインを残す長さ" hint="共用のパソコンを使う講習会では「ブラウザを閉じるまで」にしてください">
               <select className="input" value={loginKeep} onChange={(e) => setLoginKeep(e.target.value)}>
@@ -286,12 +311,12 @@ export function RequestPage() {
               </select>
             </Field>
             <label className="league-check">
-              <input type="checkbox" checked={showRanking} onChange={(e) => setShowRanking(e.target.checked)} /> 参加者に、グループの中の順位を見せる (比べさせたくない授業などでは外す)
+              <input type="checkbox" checked={showRanking} onChange={(e) => setShowRanking(e.target.checked)} /> 参加者に、グループの中の順位を見せる (順位で比べない授業などでは外す)
             </label>
             <label className="league-check">
               <input type="checkbox" checked={allowNickname} onChange={(e) => setAllowNickname(e.target.checked)} /> 参加者が、ニックネームを申し込める (外すと、自動でつく呼び名だけ)
             </label>
-            <Field label="代表の候補の数" hint="候補は、順位表にのせずに、組み込みの AI とだけ戦わせて試せるプログラムです (代表とは別に持てる数)">
+            <Field label="代表の候補の数" hint="候補は、順位表にのせずに、組み込みの AI とだけ対戦して試せるプログラムです (代表とは別に持てる数)">
               <select className="input" value={candidates} onChange={(e) => setCandidates(e.target.value)}>
                 <option value="">使わない (候補なし)</option>
                 {Array.from({ length: CANDIDATES_MAX }, (_, i) => i + 1).map((n) => (
@@ -352,7 +377,7 @@ export function RequestPage() {
           ) : null}
           {tried && check.lineErrors.length > 0 ? (
             <p className="notice notice--error" role="alert">
-              ✖ 直してほしい行があります ({check.lineErrors.length} 件。「参加する人」を見てください)
+              ✖ 直す必要のある行があります ({check.lineErrors.length} 件。「参加する人」を見てください)
             </p>
           ) : null}
           <div className="league-actions">
@@ -362,7 +387,7 @@ export function RequestPage() {
           </div>
           {saved ? (
             <p className="league-ok" role="status">
-              「{saved}」を保存しました。このファイルを、運営の人に送ってください。
+              「{saved}」を保存しました。このファイルを、管理者に送ってください。
             </p>
           ) : null}
         </section>

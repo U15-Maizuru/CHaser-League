@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
+import { FLAG_LEVEL_TEXT, NO_ENTRY_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
 import type { FlagView, ReviewView } from '../../shared/ipc';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner } from '../components/Card';
@@ -28,7 +28,7 @@ function Flags({ flags }: { flags: FlagView[] }) {
 }
 
 /**
- * 許可待ち: 強い警告で試合を止めた人・運営の人が許可を取り消した人 (運営の人が見る) と、一般参加で入って自動の許可を待っている人 (見なくてよい。たたんで出す)。
+ * 許可待ち: 強い警告で試合を止めた人・管理者が許可を取り消した人 (管理者が見る) と、一般参加で入って自動の許可を待っている人 (見なくてよい。たたんで出す)。
  * プログラムを読んで、よければ対戦を許可する (ほかの参加者とも対戦し、順位表にのる)。許可のあとで気になったら、「参加者」から取り消せる。
  * 「エラー」「警告」は、この画面 (管理アプリ) の中だけの言葉。参加者の画面には出ない
  */
@@ -46,7 +46,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
     setOpen({ serial: r.serial, ...which, source: null, error: null });
     try {
       const p = await unwrap(bridge.reviewSource(r.serial, entryId));
-      setOpen({ serial: r.serial, ...which, source: p?.source ?? '', error: p ? null : entryId ? 'この候補のプログラムは、もうありません' : 'まだエントリーしていません' });
+      setOpen({ serial: r.serial, ...which, source: p?.source ?? '', error: p ? null : entryId ? 'この候補のプログラムは、もうありません' : NO_ENTRY_TEXT });
     } catch (e) {
       setOpen({ serial: r.serial, ...which, source: null, error: errorText(e) });
     }
@@ -72,7 +72,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
     });
   };
 
-  /** 許可待ちの人の表 (運営の人の許可を待つ人と、自動の許可を待つ人で、同じ形) */
+  /** 許可待ちの人の表 (管理者の許可を待つ人と、自動の許可を待つ人で、同じ形) */
   const table = (rows: ReviewView[]) => (
     <div className="table-wrap">
       <table className="table">
@@ -109,10 +109,10 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
                       {r.candidates && r.candidates.length > 0 ? <div className="muted small">ほかに、代表の候補 {r.candidates.length} つ</div> : null}
                     </>
                   ) : (
-                    <span className="muted">まだエントリーしていません</span>
+                    <span className="muted">未エントリー</span>
                   )}
                 </td>
-                <td className="nowrap">{r.entry ? (r.entry.games > 0 ? `${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分` : 'まだ対戦していません') : '—'}</td>
+                <td className="nowrap">{r.entry ? (r.entry.games > 0 ? `${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分` : '対戦なし') : '—'}</td>
                 <td>
                   <Flags flags={r.flags} />
                 </td>
@@ -161,13 +161,13 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
     </div>
   );
 
-  // 運営の人が見る人 (強い警告で止めた人・運営の人が許可を取り消した人) と、一般参加で入って自動の許可を待っている人 (見なくてよい) に分ける
+  // 管理者が見る人 (強い警告で止めた人・管理者が許可を取り消した人) と、一般参加で入って自動の許可を待っている人 (見なくてよい) に分ける
   const { attention, waiting } = splitReviews(list ?? []);
 
   return (
     <>
       <p className="lead">
-        ここに来るのは、強い警告 (外とつながろうとした・別のプログラムを動かそうとした) が出て試合を止めた人と、運営の人が許可を取り消した人です。プログラムを読んで、よければ対戦を許可してください。 一般参加で入った人は、組み込みの AI
+        ここに来るのは、強い警告 (外とつながろうとした・別のプログラムを動かそうとした) が出て試合を止めた人と、管理者が許可を取り消した人です。プログラムを読んで、よければ対戦を許可してください。 一般参加で入った人は、組み込みの AI
         とだけ少なめに対戦し、入って {SELF_JOIN.autoOkAfterHours} 時間たち、AI と {SELF_JOIN.autoOkGames} 試合して強い警告が出なければ、自動で許可されます (見なくてかまいません)。
       </p>
       {error ? <Banner tone="error">{error}</Banner> : null}

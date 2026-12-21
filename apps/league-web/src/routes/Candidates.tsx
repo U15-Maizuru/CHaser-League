@@ -1,7 +1,7 @@
 // マイページの「代表の候補」の欄: 候補の成績・代表とのくらべ (同じ AI との勝ち負け)・代表にする・候補をやめる。
 //
 // 候補は、組み込みの AI とだけ戦い、順位表にのらない。改良した版を、代表のレーティングに触れずに試すためのもの。
-// 持てる数は、運営の人が決める (Me.candidateLimit)。0 の人には、候補が残っているときだけ、この欄を出す。
+// 持てる数は、管理者が決める (Me.candidateLimit)。0 の人には、候補が残っているときだけ、この欄を出す。
 
 import { useState } from 'react';
 import { Modal } from '@blockly-chaser-web/components/Modal';
@@ -61,7 +61,7 @@ export function Candidates({
         {t('代表の候補')}
       </h2>
       <p className="league-sub">{t('候補は、組み込みの AI とだけ戦います。順位表にはのりません。代表とくらべて、よかったら代表にしよう。')}</p>
-      <p className="league-sub">{limit > 0 ? tf('候補は {n} つまで持てます。', { n: limit }) : t('運営の人の設定で、いまは候補の試合をお休みしています。')}</p>
+      <p className="league-sub">{limit > 0 ? tf('候補は {n} つまで持てます。', { n: limit }) : t('管理者の設定で、いまは候補の試合をお休みしています。')}</p>
       {done ? (
         <p className="notice league-ok" role="status">
           {done}
@@ -86,14 +86,14 @@ export function Candidates({
                 </div>
                 <p className="league-sub">
                   {languageText(c.language)} · {dateTime(c.createdAt)}
-                  {c.proxy ? ` ${t('(運営の人が代わりにエントリー)')}` : ''}
+                  {c.proxy ? ` ${t('(管理者が代わりにエントリー)')}` : ''}
                 </p>
                 {c.suspendedReason ? (
                   <p className="notice" role="status">
                     {c.suspendedReason}
                   </p>
                 ) : c.benched && limit > 0 ? (
-                  <p className="league-sub">{t('運営の人の設定で、いまは試合をお休みしています。ほかの候補をやめると、また試合をします。')}</p>
+                  <p className="league-sub">{t('管理者の設定で、いまは試合をお休みしています。ほかの候補をやめると、また試合をします。')}</p>
                 ) : null}
                 <dl className="league-stats">
                   <div className="league-stat">

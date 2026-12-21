@@ -402,7 +402,7 @@ export class AdminClient {
 
   /**
    * 対戦とランキングから外す (true) / 戻す (false)。外している間は、提出し直しもできない。一覧を返す。
-   * 外すときに、運営の人だけのメモ (note) と、本人に見せる文 (message) を添えられる
+   * 外すときに、管理者だけのメモ (note) と、本人に見せる文 (message) を添えられる
    */
   async setParticipantExcluded(userId: string, excluded: boolean, texts: { note?: string; message?: string } = {}): Promise<ParticipantView[]> {
     return (await this.call<{ participants: ParticipantView[] }>('POST', `/participants/${encodeURIComponent(userId)}/excluded`, { excluded, ...texts })).participants;

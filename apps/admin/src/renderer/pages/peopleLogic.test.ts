@@ -84,7 +84,7 @@ describe('参加者の一覧: 絞り込み', () => {
     expect(names({ group: '2' })).toEqual(['いずみ']);
   });
 
-  it('コードの状態で絞る: 有効・期限切れ・失効済み・コードなし', () => {
+  it('コードの状態で絞る: 有効・期限切れ・失効・コードなし', () => {
     expect(names({ code: 'active' })).toEqual(['あきら']);
     expect(names({ code: 'expired' })).toEqual(['うらら']);
     expect(names({ code: 'revoked' })).toEqual(['いずみ']);
@@ -104,7 +104,7 @@ describe('参加者の一覧: 絞り込み', () => {
 
 describe('対戦の状態の文', () => {
   it('エントリーしていない人・外している人・対戦中・停止中・終了', () => {
-    expect(battleText(null)).toBe('まだエントリーしていません');
+    expect(battleText(null)).toBe('未エントリー');
     expect(battleText(person(1, { excluded: true }))).toBe('対戦から外しています');
     expect(battleText(person(1))).toBe('対戦中');
     expect(battleText(person(1, { underReview: true }))).toContain('許可待ち');

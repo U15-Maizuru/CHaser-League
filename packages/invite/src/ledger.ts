@@ -55,7 +55,7 @@ export interface LedgerEntry {
   sessionsSince?: number;
   /** 本人が「参加する」で入った (一般参加)。1 日に入れる人数を数えるのと、管理アプリの表示に使う */
   selfJoined?: true;
-  /** これがあるあいだは、組み込みの AI とだけ対戦する (運営の人が許可すると消える)。順位表にも、のせない */
+  /** これがあるあいだは、組み込みの AI とだけ対戦する (管理者が許可すると消える)。順位表にも、のせない */
   review?: { since: number; cause: ReviewCause };
 }
 

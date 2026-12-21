@@ -86,7 +86,7 @@ function CodeForm({ onLogin, joinOpen }: { onLogin: () => void; joinOpen: boolea
       <button className="btn league-btn-sm" type="submit" disabled={busy || code.trim().length === 0}>
         {t('はじめる')}
       </button>
-      {joinOpen ? null : <p className="league-sub">{t('参加コードは、運営の人からもらえます。自分だけのコードなので、ほかの人には教えないでね。')}</p>}
+      {joinOpen ? null : <p className="league-sub">{t('参加コードは、先生か管理者からもらえます。自分だけのコードなので、ほかの人には教えないでね。')}</p>}
     </form>
   );
 }

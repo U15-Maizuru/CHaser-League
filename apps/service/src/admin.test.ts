@@ -38,7 +38,7 @@ describe('管理 API の土台', () => {
     expect(r.json).toMatchObject({
       ok: true,
       now: now(),
-      reviewCount: 0, // 一般参加で入った人は、自動の許可を待つだけなので、運営の人の許可待ちには数えない
+      reviewCount: 0, // 一般参加で入った人は、自動の許可を待つだけなので、管理者の許可待ちには数えない
       joinWaitingCount: 1,
       issuedCount: 5, // テストの台帳に入っている 4 人と、一般参加の 1 人
       joinOpen: true,

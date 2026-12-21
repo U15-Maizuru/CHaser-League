@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { entryLanguageText as languageText, userIdOfSerial } from '@league/invite/client';
+import { NO_ENTRY_TEXT, entryLanguageText as languageText, userIdOfSerial } from '@league/invite/client';
 import { ActionMessages } from '../components/ActionMessages';
 import { Banner, Card } from '../components/Card';
 import { bridge, unwrap } from '../bridge';
@@ -25,7 +25,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done: bo
 /**
  * 代理エントリー: 本人の許可を得て預かったプログラムを、その人のエントリーとして登録する (ブラウザを使えない人など)。
  * ① だれのエントリーか (発行済みのコードと、エントリーのある参加者から、探して選ぶ) → ② プログラム (ファイルか貼り付け) → ③ 確認してエントリー。
- * ニックネーム・エントリーの検査・頻度の制限は、本人のエントリーと同じ。本人のマイページには、「(運営の人が代わりにエントリー)」と出る。
+ * ニックネーム・エントリーの検査・頻度の制限は、本人のエントリーと同じ。本人のマイページには、「(管理者が代わりにエントリー)」と出る。
  * initialUserId: 参加者の一覧の「代理でエントリー」から来たとき、最初から選んでおく人
  */
 export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
@@ -94,7 +94,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
       setConverted(program.converted);
       const guessed = program.language ?? guessLanguage(file.name, program.source, languages);
       if (guessed && languages.includes(guessed)) setLanguage(guessed);
-      else if (program.language !== null) setFileError(`${languageText(program.language)}のプログラムは、いまは受け付けていません (受け付けている言語: ${languages.map(languageText).join('、')})`);
+      else if (program.language !== null) setFileError(`${languageText(program.language)}のプログラムは、いまは受け付けない設定です (受け付ける言語: ${languages.map(languageText).join('、')})`);
     } catch (e) {
       setFileError(e instanceof ConvertError ? e.message : `ファイルを読めませんでした: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -172,7 +172,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
           </span>
         </div>
         {candidates.length === 0 ? (
-          <p className="muted">{issued.value === null ? '読み込んでいます…' : '参加コードを発行した人も、エントリーのある参加者も、まだいません。'}</p>
+          <p className="muted">{issued.value === null ? '読み込んでいます…' : '参加コードを発行した人も、エントリーのある参加者もいません。'}</p>
         ) : shown.length === 0 ? (
           <p className="muted">{query.trim() === '' ? 'このグループには、いません。' : `「${query}」に当てはまる人は、いません。`}</p>
         ) : (
@@ -196,7 +196,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
                   {c.serial !== null ? <span className="muted small"> 通し番号 {c.serial}</span> : null}
                 </span>
                 <span className="pick__meta muted small">
-                  {c.blocked ?? (c.participant ? `エントリーあり · レーティング ${c.participant.rating} (${c.participant.games} 試合)` : 'まだエントリーしていません')}
+                  {c.blocked ?? (c.participant ? `エントリーあり · レーティング ${c.participant.rating} (${c.participant.games} 試合)` : NO_ENTRY_TEXT)}
                 </span>
               </button>
             ))}
@@ -284,7 +284,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
       <Step n={3} title="確認して、エントリーします" done={false}>
         {usable && hasSource && lang !== '' ? (
           <p className="step__summary">
-            <strong>{target!.nickname}</strong> さんのエントリーとして、{languageText(lang)}のプログラム ({stats.lines} 行{converted ? '。ブロックのファイルから変換' : ''}) を登録します。本人のマイページには、「(運営の人が代わりにエントリー)」と出ます。
+            <strong>{target!.nickname}</strong> さんのエントリーとして、{languageText(lang)}のプログラム ({stats.lines} 行{converted ? '。ブロックのファイルから変換' : ''}) を登録します。本人のマイページには、「(管理者が代わりにエントリー)」と出ます。
           </p>
         ) : (
           <ul className="checklist">

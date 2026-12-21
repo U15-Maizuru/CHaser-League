@@ -29,7 +29,7 @@ export function Pair({ code, onPaired }: { code: string | null; onPaired: () => 
     return (
       <div className="pair">
         <h1>リーグ管理</h1>
-        <p>このスマホは、まだ登録されていません。</p>
+        <p>このスマホは未登録です。</p>
         <ol>
           <li>PC の管理アプリを開く</li>
           <li>「スマホ」から「登録コードを出す」を押す</li>

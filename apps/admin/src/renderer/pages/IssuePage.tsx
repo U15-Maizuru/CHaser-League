@@ -4,7 +4,7 @@ import { checkRequest, parseRequest, REQUEST_FILE_MAX_BYTES, type IssueRequest }
 import type { BatchIssueOptions, GroupView, IssueResult } from '../../shared/ipc';
 import { bridge, errorText, unwrap } from '../bridge';
 import { InviteCards } from '../components/InviteCards';
-import { candidatesText, expiryText, loginKeepText } from '../format';
+import { CODE_SECRET_NOTE, candidatesText, expiryText, loginKeepText } from '../format';
 import { visibilitySummary } from './GroupVisibilityFields';
 import { useConfirm } from '../components/ConfirmProvider';
 import { parseLabels, tempLabels } from './issueLogic';
@@ -263,7 +263,7 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
                 </label>
               </div>
               <p className="muted small">
-                {labels.length > 0 ? `${labels[0]} 〜 ${labels[labels.length - 1]} (${labels.length} 人)` : '人数と番号を入れてください'}。カードに「仮ID」と印刷されます。名前は、本人が決めます (承認は「申請」で)。
+                {labels.length > 0 ? `${labels[0]} 〜 ${labels[labels.length - 1]} (${labels.length} 人)` : '人数と番号を入れてください'}。カードに「仮ID」と印刷されます。名前は、本人が決めます (承認は「確認待ち」の〈名前の申請〉で)。
               </p>
             </>
           ) : (
@@ -324,7 +324,7 @@ export function IssuePage({ serverUrl, presetGroup = null }: { serverUrl: string
         <>
           <div className="card no-print">
             <p>
-              <strong>{result.entries.length} 件</strong> {usedGroup ? `グループ「${usedGroup}」に` : ''}発行しました。コードは本人にだけ渡してください (知っている人は、そのユーザーとして参加できます)。
+              <strong>{result.entries.length} 件</strong> {usedGroup ? `グループ「${usedGroup}」に` : ''}発行しました。{CODE_SECRET_NOTE}
               この画面を離れると、コードの一覧は消えます (あとから「参加者」の一覧で、1件ずつ見られます)。
             </p>
             {result.warnings.map((w) => (

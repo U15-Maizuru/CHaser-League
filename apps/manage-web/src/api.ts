@@ -47,7 +47,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
     () => null,
   );
   if (!res.ok || json?.ok === false) {
-    throw new ApiError(json?.error ?? (res.status === 401 ? 'このスマホは登録されていません' : `うまくいきませんでした (${res.status})`), res.status);
+    throw new ApiError(json?.error ?? (res.status === 401 ? 'このスマホは未登録です' : `処理できませんでした (${res.status})`), res.status);
   }
   return json as T;
 }

@@ -116,6 +116,8 @@ export interface RequestCheck {
   warnings: RequestLineProblem[];
 }
 
+/** 文字の数 (サロゲートペアの絵文字なども 1 文字と数える) */
+const charLength = (s: string): number => [...s].length;
 const cleanText = (s: string): string => s.normalize('NFC').replace(/[\x00-\x1F\x7F]/g, '').replace(/\s+/g, ' ').trim();
 const validDays = (v: number | null): boolean => v === null || (Number.isInteger(v) && v >= 1 && v <= REQUEST_DAYS_MAX);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -131,14 +133,14 @@ export function checkRequest(input: IssueRequestInput): RequestCheck {
 
   if (cleanText(input.requester.name) === '') errors.push('実施者の名前を入れてください');
   if (cleanText(input.requester.contact) === '') errors.push('連絡先 (コードを返す先) を入れてください');
-  if ([...input.requester.name].length > REQUEST_TEXT_MAX || [...input.requester.contact].length > REQUEST_TEXT_MAX) errors.push(`実施者の名前と連絡先は ${REQUEST_TEXT_MAX} 文字までにしてください`);
-  if ([...input.event.title].length > REQUEST_TEXT_MAX) errors.push(`講習会の名前は ${REQUEST_TEXT_MAX} 文字までにしてください`);
+  if (charLength(input.requester.name) > REQUEST_TEXT_MAX || charLength(input.requester.contact) > REQUEST_TEXT_MAX) errors.push(`実施者の名前と連絡先は ${REQUEST_TEXT_MAX} 文字までにしてください`);
+  if (charLength(input.event.title) > REQUEST_TEXT_MAX) errors.push(`講習会の名前は ${REQUEST_TEXT_MAX} 文字までにしてください`);
   if (input.event.date !== undefined && !DATE_RE.test(input.event.date)) errors.push('実施日の形式が正しくありません');
-  if (input.event.note !== undefined && [...input.event.note].length > REQUEST_NOTE_MAX) errors.push(`メモは ${REQUEST_NOTE_MAX} 文字までにしてください`);
+  if (input.event.note !== undefined && charLength(input.event.note) > REQUEST_NOTE_MAX) errors.push(`メモは ${REQUEST_NOTE_MAX} 文字までにしてください`);
 
   const groupName = cleanText(input.group.name);
   if (groupName === '') errors.push('グループの名前を入れてください');
-  else if ([...groupName].length > REQUEST_GROUP_NAME_MAX) errors.push(`グループの名前は ${REQUEST_GROUP_NAME_MAX} 文字までにしてください`);
+  else if (charLength(groupName) > REQUEST_GROUP_NAME_MAX) errors.push(`グループの名前は ${REQUEST_GROUP_NAME_MAX} 文字までにしてください`);
   if (input.group.loginKeep !== undefined && !isLoginKeep(input.group.loginKeep)) errors.push('ログインを残す長さの指定が正しくありません');
   if (input.group.candidates !== undefined && !isCandidateCount(input.group.candidates)) errors.push(`候補の数は 0〜${CANDIDATES_MAX} にしてください`);
   if (input.group.visibility !== undefined) {
@@ -150,7 +152,7 @@ export function checkRequest(input: IssueRequestInput): RequestCheck {
 
   const people = input.people;
   if (people.mode === 'temp') {
-    if ([...people.prefix].length > REQUEST_PREFIX_MAX) errors.push(`仮IDの頭文字は ${REQUEST_PREFIX_MAX} 文字までにしてください`);
+    if (charLength(people.prefix) > REQUEST_PREFIX_MAX) errors.push(`仮IDの頭文字は ${REQUEST_PREFIX_MAX} 文字までにしてください`);
     if (!Number.isInteger(people.count) || people.count < 1) errors.push('人数を入れてください');
     if (!Number.isInteger(people.start) || people.start < 0) errors.push('最初の番号は 0 以上にしてください');
     if (!validDays(people.provisionalDays)) errors.push(`仮IDの期限は 1〜${REQUEST_DAYS_MAX} 日にしてください`);

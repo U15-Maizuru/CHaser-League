@@ -1,9 +1,9 @@
-// 許可待ち: 強い警告で試合を止めた人・運営の人が許可を取り消した人 (運営の人が見る)。一般参加で入って、自動の許可を待っている人は、
+// 許可待ち: 強い警告で試合を止めた人・管理者が許可を取り消した人 (管理者が見る)。一般参加で入って、自動の許可を待っている人は、
 // 見なくてよいので、たたんで出す (開くと、同じ形で並び、先に許可できる。PC の管理アプリと同じ)。
 // プログラムを読んで、よければ対戦を許可する (ほかの参加者とも対戦し、順位表にのる)。「エラー」「警告」は、管理の画面の中だけの言葉。
 
 import { useState, type ReactNode } from 'react';
-import { FLAG_LEVEL_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
+import { FLAG_LEVEL_TEXT, NO_ENTRY_TEXT, REVIEW_CAUSE_TEXT, SELF_JOIN, entryLanguageText as languageText, hasWarningFlag, splitReviews } from '@league/invite/client';
 import { api, type ReviewView } from './api';
 import { agoText } from './format';
 import { Confirm, ErrorBox, Loading, Sheet, useAction, useLoad } from './ui';
@@ -18,7 +18,7 @@ export function Reviews({ onChanged }: { onChanged: () => void }): ReactNode {
 
   return (
     <>
-      <p className="muted small">強い警告で試合を止めた人と、運営の人が許可を取り消した人です。プログラムを読んで、よければ対戦を許可してください。</p>
+      <p className="muted small">強い警告で試合を止めた人と、管理者が許可を取り消した人です。プログラムを読んで、よければ対戦を許可してください。</p>
       <ErrorBox message={list.error} />
       {list.data ? (
         <p className="muted small">
@@ -73,7 +73,7 @@ function ReviewCard({ review: r, now, onRead, onApprove }: { review: ReviewView;
         {REVIEW_CAUSE_TEXT[r.cause]}・{agoText(r.since, now)}・{r.groupName}
       </div>
       <p className="small" style={{ margin: '6px 0' }}>
-        {r.entry ? `${languageText(r.entry.language)}・AI と ${r.entry.games} 試合 (${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分)` : 'まだエントリーしていません'}
+        {r.entry ? `${languageText(r.entry.language)}・AI と ${r.entry.games} 試合 (${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分)` : NO_ENTRY_TEXT}
         {r.candidates && r.candidates.length > 0 ? `・ほかに、代表の候補 ${r.candidates.length} つ` : ''}
       </p>
       {r.flags.slice(0, 3).map((f, i) => (
@@ -126,7 +126,7 @@ function SourceBody({ serial, entryId }: { serial: number; entryId: string | und
   return (
     <>
       <ErrorBox message={source.error} />
-      {!source.data ? source.error ? null : <Loading /> : <pre className="source">{source.data.program?.source ?? (entryId ? 'この候補のプログラムは、もうありません' : 'まだエントリーしていません')}</pre>}
+      {!source.data ? source.error ? null : <Loading /> : <pre className="source">{source.data.program?.source ?? (entryId ? 'この候補のプログラムは、もうありません' : NO_ENTRY_TEXT)}</pre>}
     </>
   );
 }

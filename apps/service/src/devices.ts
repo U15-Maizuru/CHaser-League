@@ -27,7 +27,7 @@ export interface DeviceView {
   lastSeenAt: number;
   /** 通知を受け取る設定になっているか */
   pushEnabled: boolean;
-  /** バックアップから戻したので、運営の人が再開するまで止めている */
+  /** バックアップから戻したので、管理者が再開するまで止めている */
   held: boolean;
 }
 
@@ -143,7 +143,7 @@ export class DeviceRegistry {
     return true;
   }
 
-  /** 戻したあとに止めていたスマホを、また使えるようにする (運営の人が見直したあと)。再開したかどうかを返す */
+  /** 戻したあとに止めていたスマホを、また使えるようにする (管理者が見直したあと)。再開したかどうかを返す */
   resume(id: string): boolean {
     const stored = this.store.loadDevices();
     const d = stored.devices.find((x) => x.id === id);

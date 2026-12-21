@@ -1,10 +1,11 @@
 // 参加者: 検索と、対戦・ランキングから外す／戻す。コードの再表示・失効・ニックネームの直しは、PC の管理アプリだけ。
 
+import { PARTICIPANT_STATUS_TEXT } from '@league/invite/client';
 import { useMemo, useState, type ReactNode } from 'react';
 import { api, type ParticipantView } from './api';
 import { Confirm, ErrorBox, Loading, useAction, useLoad } from './ui';
 
-const STATUS_TEXT: Record<ParticipantView['status'], string> = { active: '対戦中', suspended: '停止中', retired: '引退' };
+const STATUS_TEXT = PARTICIPANT_STATUS_TEXT;
 
 /** 検索 (ニックネームと公開用の呼び名。全角・半角の英字の大小は区別しない) */
 export function filterPeople(list: ParticipantView[], query: string): ParticipantView[] {
@@ -40,7 +41,7 @@ export function People(): ReactNode {
           <Loading />
         )
       ) : shown.length === 0 ? (
-        <p className="muted center">{query ? '見つかりません' : 'まだ参加者がいません'}</p>
+        <p className="muted center">{query ? '見つかりません' : '参加者はいません'}</p>
       ) : (
         <section className="card" style={{ padding: '4px 12px' }}>
           <p className="muted small" style={{ margin: '8px 0 0' }}>

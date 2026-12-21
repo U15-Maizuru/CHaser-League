@@ -80,7 +80,7 @@ export function PhonesSection() {
   return (
     <>
       <ActionMessages error={error ?? loadError} message={message} />
-      <Card title="スマホで管理する" description="登録したスマホで、申請の承認・状況の確認・試合の一時停止・参加者の対応・ランキングの確認ができ、新しい申請などの通知も届きます。管理の合言葉は、スマホには渡しません。">
+      <Card title="スマホで管理する" description="登録したスマホで、申請の承認・状況の確認・試合の一時停止・参加者の対応・ランキングの確認ができ、新しい申請などの通知も届きます。管理の合言葉は、スマホには送りません。">
         {pair ? (
           <>
             <PairCode
@@ -118,13 +118,13 @@ export function PhonesSection() {
       <Card title={`登録したスマホ (${devices.length}${value ? ` / ${value.max}` : ''} 台)`}>
         {devices.some((d) => d.held) ? (
           <Banner tone="warn">
-            サーバーのデータをバックアップから戻したので、戻したスマホを止めています。バックアップのあとで解除したスマホ (なくしたスマホ) が混ざっていないか確かめて、残してよいものは「再開」、そうでないものは「解除」してください。
+            サーバーのデータをバックアップから戻したので、戻したスマホを停止しています。バックアップのあとで解除したスマホ (なくしたスマホ) が混ざっていないか確かめて、残してよいものは「再開」、そうでないものは「解除」してください。
           </Banner>
         ) : null}
         {value === null ? (
           <p className="muted">読み込み中…</p>
         ) : devices.length === 0 ? (
-          <p className="muted">まだ、登録したスマホはありません</p>
+          <p className="muted">登録したスマホはありません</p>
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -143,9 +143,9 @@ export function PhonesSection() {
                     <td>
                       {d.name}
                       {d.held ? (
-                        <span className="warn" title="バックアップから戻したので止めています。残してよいスマホなら再開、なくしたスマホなら解除してください">
+                        <span className="warn" title="バックアップから戻したので停止しています。残してよいスマホなら再開、なくしたスマホなら解除してください">
                           <br />
-                          止めています (戻したため)
+                          停止中 (データを戻したため)
                         </span>
                       ) : null}
                     </td>
@@ -202,7 +202,7 @@ export function PhonesSection() {
 
       <Card title="スマホからの操作の記録" description="どのスマホが、いつ、何をしたか (新しい順に 50 件)。ニックネームや却下の理由は、記録に残りません。">
         {value === null ? null : value.audit.length === 0 ? (
-          <p className="muted">まだ、操作はありません</p>
+          <p className="muted">操作の記録はありません</p>
         ) : (
           <div className="table-wrap">
             <table className="table">

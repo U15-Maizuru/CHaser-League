@@ -93,14 +93,14 @@ describe('参加者の操作', () => {
     expect((await post(`/participants/${userId}/excluded`, { excluded: 'yes' })).status).toBe(400);
   });
 
-  it('外すときのメモは運営の人だけに、本人には決めた文 (なければ決まった文) だけを見せる', async () => {
+  it('外すときのメモは管理者だけに、本人には決めた文 (なければ決まった文) だけを見せる', async () => {
     await start();
     const { player, entryId } = await submitAs(101);
     const userId = entryId.split('.')[0]!;
     const mine = async () => (await player.req('GET', '/api/league/me')).json.entries[0] as { status: string; suspendedReason?: string };
     // 決まった文 (理由は言わない)
     await post(`/participants/${userId}/excluded`, { excluded: true, note: '名前がふざけている' });
-    expect(await mine()).toMatchObject({ status: 'suspended', suspendedReason: '運営の人が、対戦をお休みにしています' });
+    expect(await mine()).toMatchObject({ status: 'suspended', suspendedReason: '管理者が、対戦をお休みにしています' });
     expect(JSON.stringify((await player.req('GET', '/api/league/me')).json)).not.toContain('ふざけている');
     expect((await admin().req('GET', '/api/admin/participants')).json.participants[0]).toMatchObject({ excluded: true, excludedNote: '名前がふざけている' });
     // 本人に見せる文を決めたとき

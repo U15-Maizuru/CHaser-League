@@ -1,11 +1,11 @@
 // 許可待ち (組み込みの AI とだけ対戦している人) の、管理の操作。PC の管理アプリと、スマホの管理画面で共通。HTTP には依存しない。
 //
-//   一覧 (list) … 一般参加で入った人・強い警告で止めた人・運営の人が許可を取り消した人。プログラムと、AI との成績と、印を添える
+//   一覧 (list) … 一般参加で入った人・強い警告で止めた人・管理者が許可を取り消した人。プログラムと、AI との成績と、印を添える
 //   許可   (ok)   … ほかの参加者とも対戦し、順位表にのる
 //   取り消し (hold) … 組み込みの AI とだけ対戦する状態に戻す (許可のあとで、気になったとき)
-//   自動の許可 (autoApprove) … 一般参加で入った人 (join) が、条件を満たしたら、運営の人を待たずに許可する。
+//   自動の許可 (autoApprove) … 一般参加で入った人 (join) が、条件を満たしたら、管理者を待たずに許可する。
 //                人が一人ずつ読んでも、安全はほとんど増えない (プログラムは、読む前に AI との試合で動いている。
-//                守りは、Docker と、試合を動かす PC を分けること)。運営の人が見るのは、強い警告で止めた人だけにする
+//                守りは、Docker と、試合を動かす PC を分けること)。管理者が見るのは、強い警告で止めた人だけにする
 
 import { SELF_JOIN, userIdOf, type ReviewView } from '@league/invite';
 import type { LeagueService } from './core.js';
@@ -55,7 +55,7 @@ export class ReviewAdmin {
   }
 
   /**
-   * いまのプログラムの中身 (対戦を許可する前に、運営の人が読む)。まだエントリーしていなければ null。
+   * いまのプログラムの中身 (対戦を許可する前に、管理者が読む)。まだエントリーしていなければ null。
    * entryId を渡すと、その人のそのプログラム (候補を読むとき)。渡さなければ、いちばん新しい代表
    */
   source(raw: unknown, entryId?: unknown): { entryId: string; language: string; source: string } | null {
@@ -74,7 +74,7 @@ export class ReviewAdmin {
   /**
    * 一般参加の許可待ち (join) の人のうち、条件 (入って SELF_JOIN.autoOkAfterHours 時間・いまのプログラムで SELF_JOIN.autoOkGames 試合) を満たした人に、対戦を許可する。
    * 強い警告が出た人は、理由が warning に変わるので、ここには来ない。弱い警告 (印だけ) は、止めない。
-   * 運営の人が対戦から外した人には、出さない。許可した数を返す
+   * 管理者が対戦から外した人には、出さない。許可した数を返す
    */
   autoApprove(): number {
     const now = this.now();

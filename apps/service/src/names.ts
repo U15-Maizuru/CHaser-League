@@ -35,9 +35,9 @@ export interface PeopleDirectory {
   circleOf(userId: string): number | undefined;
   /** その人のグループの、順位表と名前を見せる範囲の決まり */
   visibilityOf(userId: string): GroupVisibility | undefined;
-  /** 許可待ちか (運営の人が許可するまで、順位表にのらない。止めている人も含む) */
+  /** 許可待ちか (管理者が許可するまで、順位表にのらない。止めている人も含む) */
   isUnderReview(userId: string): boolean;
-  /** 強い警告で、試合を全部止めているか (許可待ちのうち、運営の人の許可を待つ人) */
+  /** 強い警告で、試合を全部止めているか (許可待ちのうち、管理者の許可を待つ人) */
   isStopped(userId: string): boolean;
   /** 一般参加のグループの人か (お休みまでの日数が短い・お休みのあいだは順位表にのらない) */
   isSelfJoinGroup(userId: string): boolean;

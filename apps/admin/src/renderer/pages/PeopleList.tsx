@@ -7,7 +7,7 @@ import { Banner } from '../components/Card';
 import { useConfirm } from '../components/ConfirmProvider';
 import { InviteCards } from '../components/InviteCards';
 import { bridge, errorText, unwrap } from '../bridge';
-import { candidatesOfValue, expiryText, loginKeepOfValue } from '../format';
+import { CODE_SECRET_NOTE, candidatesOfValue, expiryText, loginKeepOfValue } from '../format';
 import { useAction } from '../hooks';
 import { ExcludeDialog, RevokeDialog } from './people/PeopleDialogs';
 import { PersonPanel } from './people/PersonPanel';
@@ -175,7 +175,7 @@ export function PeopleList({
         setShown(null);
         setSelected(new Set());
         await load();
-        const parts = [`${r.revoked} 件を失効させました`, `プログラム ${r.erasedPrograms} 件を消しました`];
+        const parts = [`${r.revoked} 件を失効にしました`, `プログラム ${r.erasedPrograms} 件を消しました`];
         if (leftovers > 0) parts.push(`(すでに失効していた ${leftovers} 件は、残っていたプログラムだけを消しました)`);
         return parts.join('。');
       });
@@ -235,24 +235,24 @@ export function PeopleList({
       return changed === 0 ? '選んだ人は、すでにその設定です' : `${changed} 人の、代表の候補の数を変えました`;
     });
 
-  /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま) */
+  /** 選んだ人のログインを解除する (コードもプログラムも、そのまま) */
   const cutSelected = () =>
     run(async () => {
       const targets = selectedCodes.filter((c) => c.status !== 'revoked');
       if (
         !(await confirm({
-          title: 'ログアウトさせますか？',
-          message: `選んだ ${targets.length} 人をログアウトさせます。その人たちは、いまのログインが使えなくなります (どの端末でも)。
+          title: 'ログインを解除しますか？',
+          message: `選んだ ${targets.length} 人のログインを解除します。その人たちは、いまのログインが使えなくなります (どの端末でも)。
 
 コードとプログラムは、そのままです。コードを入れ直せば、またログインできます。`,
-          confirmLabel: 'ログアウトさせる',
+          confirmLabel: 'ログインを解除',
         }))
       ) {
         return;
       }
       const cut = await unwrap(bridge.cutSessions(targets.map((c) => c.serial)));
       setSelected(new Set());
-      return `${cut} 人をログアウトさせました`;
+      return `${cut} 人のログインを解除しました`;
     });
 
   /** 選んだ人を、既存のグループへ移す */
@@ -346,7 +346,7 @@ export function PeopleList({
       <>
         <div className="card no-print">
           <p>
-            <strong>{cards.length} 枚</strong>の参加カードです。コードは本人にだけ渡してください (知っている人は、そのユーザーとして参加できます)。
+            <strong>{cards.length} 枚</strong>の参加カードです。{CODE_SECRET_NOTE}
           </p>
           <div className="inline">
             <button type="button" className="btn btn--primary" onClick={() => window.print()}>
@@ -407,7 +407,7 @@ export function PeopleList({
       <ActionMessages error={actionError} message={message} />
 
       {people === null ? null : people.length === 0 ? (
-        <p className="muted">まだ、コードを発行した人も、プログラムを出した人もいません。「グループ」の「コードを発行」から、コードを発行してください。</p>
+        <p className="muted">コードを発行した人も、プログラムを出した人もいません。「グループ」の「コードを発行」から、コードを発行してください。</p>
       ) : (
         <>
           <div className="inline no-print">
@@ -529,7 +529,7 @@ export function PeopleList({
                               row={r}
                               busy={busy === r.userId}
                               shownCode={shown?.userId === r.userId ? shown.view.code : null}
-                              onRename={(nickname) => act(r, () => unwrap(bridge.renameParticipant(r.userId, nickname)), `「${r.nickname}」を「${nickname.trim()}」に付け直しました`)}
+                              onRename={(nickname) => act(r, () => unwrap(bridge.renameParticipant(r.userId, nickname)), `「${r.nickname}」を「${nickname.trim()}」に直しました`)}
                               onShowCode={() => void show(r)}
                               onHideCode={() => setShown(null)}
                               onToggleHidden={() => p && void toggleHidden(r, p)}

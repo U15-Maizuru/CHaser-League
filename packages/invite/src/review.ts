@@ -1,20 +1,20 @@
 // 許可待ち (組み込みの AI とだけ対戦している状態) の理由。Node に依存しない (管理アプリの画面からも使う)
 
 /**
- * 許可待ちの理由 (運営の人が確かめるまで)。
+ * 許可待ちの理由 (管理者が確かめるまで)。
  *   join:    一般参加で入った。組み込みの AI とだけ、少なめに対戦する。条件を満たすと、自動で許可される
- *   warning: プログラムに強い警告が出た。試合を全部止めて、運営の人の許可を待つ (自動では許可されない)
- *   manual:  運営の人が許可を取り消した。組み込みの AI とだけ対戦する (自動では許可されない)
+ *   warning: プログラムに強い警告が出た。試合を全部止めて、管理者の許可を待つ (自動では許可されない)
+ *   manual:  管理者が許可を取り消した。組み込みの AI とだけ対戦する (自動では許可されない)
  */
 export type ReviewCause = 'join' | 'warning' | 'manual';
 export const REVIEW_CAUSES: readonly ReviewCause[] = ['join', 'warning', 'manual'];
 
-/** 運営の人が見る許可待ちか (一般参加で入って、自動の許可を待っている人は、見なくてよい) */
+/** 管理者が見る許可待ちか (一般参加で入って、自動の許可を待っている人は、見なくてよい) */
 export function needsAdminLook(cause: ReviewCause): boolean {
   return cause !== 'join';
 }
 
-/** 許可待ちを、運営の人が見る人 (attention) と、自動の許可を待つ人 (waiting) に分ける。並びはそのまま */
+/** 許可待ちを、管理者が見る人 (attention) と、自動の許可を待つ人 (waiting) に分ける。並びはそのまま */
 export function splitReviews<T extends { cause: ReviewCause }>(list: readonly T[]): { attention: T[]; waiting: T[] } {
   return { attention: list.filter((r) => needsAdminLook(r.cause)), waiting: list.filter((r) => !needsAdminLook(r.cause)) };
 }

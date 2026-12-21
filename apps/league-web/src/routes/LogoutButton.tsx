@@ -9,7 +9,7 @@ export const LogoutContext = createContext<(() => Promise<void>) | null>(null);
 
 /**
  * ログアウトのボタン。押すと、すぐにはログアウトせず、参加コードを見せて確かめる
- * (控えずにログアウトすると、戻ってこられないため。とくに一般参加の人は、運営の人に聞くこともできない)。
+ * (控えずにログアウトすると、戻ってこられないため。とくに一般参加の人は、管理者に聞くこともできない)。
  * small: 見出しの「〇〇 でログイン中」の横に置く、小さいボタン
  */
 export function LogoutButton({ name, small = false }: { name: string; small?: boolean }) {

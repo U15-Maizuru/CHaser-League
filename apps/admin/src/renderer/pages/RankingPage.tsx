@@ -121,7 +121,7 @@ export function RankingPage({ initialGroup = null, onJumpHandled }: { initialGro
           <h2>グループ「{chosen.name}」の中の順位</h2>
           <p className="muted small">
             対戦は全体の中で組むので、レーティングは全体の順位表と同じです。このグループの人だけで並べて、順位を付け直しています。
-            {chosen.fixed ? ' 一般参加のグループの人には、グループの中の順位は見せていません。' : chosen.hideRanking ? ' このグループの人には、グループの中の順位を見せていません (「グループ」の設定)。' : ''}
+            {chosen.fixed ? ' 一般参加のグループの人には、グループの中の順位を見せません。' : chosen.hideRanking ? ' このグループの人には、グループの中の順位を見せない設定です (「グループ」の設定)。' : ''}
           </p>
         </>
       ) : null}
@@ -130,7 +130,7 @@ export function RankingPage({ initialGroup = null, onJumpHandled }: { initialGro
       {value ? (
         <>
           <h3>順位</h3>
-          {value.ranked.length === 0 ? <p className="muted">まだ、順位がついた人がいません（最初の何試合かが終わると載ります）。</p> : <Rows rows={value.ranked} ranked grouped={grouped} />}
+          {value.ranked.length === 0 ? <p className="muted">順位がついた人はいません（最初の何試合かが終わると載ります）。</p> : <Rows rows={value.ranked} ranked grouped={grouped} />}
           {value.provisional.length > 0 ? (
             <>
               <h3>試合が足りない人（暫定）</h3>

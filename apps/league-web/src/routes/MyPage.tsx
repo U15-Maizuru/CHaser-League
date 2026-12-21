@@ -22,7 +22,7 @@ function unlistedNote(entry: MyEntry, ranking: RankingScope): string | null {
 
 /** 許可待ちの人に見せる文 (理由は言わない。いまどうなっているかだけ)。stopped: 試合を止めている */
 function ReviewNote({ stopped }: { stopped: boolean }) {
-  return <p className="league-sub">{stopped ? t('いまは、対戦をお休みしています。運営の人が確かめたら、また対戦します。') : t('いまは、組み込みの AI と対戦しています。ほかの人と対戦するまで、もう少し待ってね。')}</p>;
+  return <p className="league-sub">{stopped ? t('いまは、対戦をお休みしています。管理者が確かめたら、また対戦します。') : t('いまは、組み込みの AI と対戦しています。ほかの人と対戦するまで、もう少し待ってね。')}</p>;
 }
 
 /** 自分の参加コードを、もう一度見る (別のパソコンやタブレットで続けるとき)。押したときだけ取りに行く */
@@ -72,7 +72,7 @@ function Current({ entry, ranking, underReview, stopped, title }: { entry: MyEnt
       <p className="league-current__name">{entry.name}</p>
       <p className="league-sub">
         {languageText(entry.language)} · {dateTime(entry.createdAt)}
-        {entry.proxy ? ` ${t('(運営の人が代わりにエントリー)')}` : ''}
+        {entry.proxy ? ` ${t('(管理者が代わりにエントリー)')}` : ''}
       </p>
       {entry.suspendedReason ? (
         <p className="notice" role="status">
@@ -208,7 +208,7 @@ export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
               {t('ニックネームを決めよう')}
             </h2>
             <p className="league-sub">{t('ほかの人に見せる名前です。本名は入れないでください。')}</p>
-            <p className="league-sub">{tf('運営の人が確かめるまで、いまの名前 ({name}) のまま遊べます。', { name: me.nickname })}</p>
+            <p className="league-sub">{tf('先生か管理者が確かめるまで、いまの名前 ({name}) のまま参加できます。', { name: me.nickname })}</p>
             <NicknameForm me={me} onChange={onChange} />
           </section>
         ) : null}
@@ -332,7 +332,7 @@ export function MyPage({ me, onChange }: { me: Me; onChange: () => void }) {
             <>
               <h3 className="league-h3">{t('ニックネームを変える')}</h3>
               <p className="league-sub">
-                {t('いまのニックネーム')}: <strong>{me.nickname}</strong>。{t('運営の人が確かめると、変わります。')}
+                {t('いまのニックネーム')}: <strong>{me.nickname}</strong>。{t('管理者が確かめると、変わります。')}
               </p>
               <NicknameForm me={me} onChange={onChange} />
             </>

@@ -87,7 +87,7 @@ export interface Profile {
   hidden?: boolean;
   /** 管理者が、対戦とランキングから外している (外している間は、提出し直しもできない) */
   excluded?: true;
-  /** 外したときの、運営の人だけのメモ (本人には見せない) */
+  /** 外したときの、管理者だけのメモ (本人には見せない) */
   excludedNote?: string;
   /** 外したときに、本人に見せる文 (ないときは、決まった文) */
   excludedMessage?: string;
@@ -131,7 +131,7 @@ export interface DeviceRecord {
   /** 通知 (Web Push) の宛先 */
   push?: { endpoint: string; keys: { p256dh: string; auth: string } };
   /**
-   * バックアップから戻したときの時刻。あれば、運営の人が管理アプリで「再開」するまで使えない (通知も送らない)。
+   * バックアップから戻したときの時刻。あれば、管理者が管理アプリで「再開」するまで使えない (通知も送らない)。
    * バックアップのあとで解除したスマホ (なくしたスマホ) が、戻したことで、また使えるようにならないように
    */
   heldAfterRestore?: number;

@@ -4,7 +4,7 @@ import { t, tf } from '../i18n';
 
 /**
  * ニックネームを申し込む入力 (最初のニックネームを決めるときと、付け直したいとき)。
- * 申し込んでも、運営の人が確かめるまでは、いまの名前 (仮IDのままの人は、呼び名) のまま。承認待ちの間は、申し込み直すと置き換わる。
+ * 申し込んでも、管理者が確かめるまでは、いまの名前 (仮IDのままの人は、呼び名) のまま。承認待ちの間は、申し込み直すと置き換わる。
  */
 export function NicknameForm({ me, onChange }: { me: Me; onChange: () => void }) {
   const req = me.nameRequest;
@@ -46,7 +46,7 @@ export function NicknameForm({ me, onChange }: { me: Me; onChange: () => void })
     <form className="league-form" onSubmit={submit}>
       {req?.state === 'pending' ? (
         <p className="notice league-ok" role="status">
-          {tf('「{name}」を申し込みました。運営の人が確かめるまで、待ってください。', { name: req.nickname })}
+          {tf('「{name}」を申し込みました。先生か管理者が確かめるまで、待ってください。', { name: req.nickname })}
         </p>
       ) : null}
       {req?.state === 'rejected' ? (

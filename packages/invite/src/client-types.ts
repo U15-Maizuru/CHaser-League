@@ -158,9 +158,9 @@ export interface ParticipantView {
   publicName: string;
   /** 管理者が、対戦とランキングから外しているか */
   excluded: boolean;
-  /** 外したときの、運営の人だけのメモ */
+  /** 外したときの、管理者だけのメモ */
   excludedNote?: string;
-  /** 外したときに、本人に見せる文 (ないときは、決まった文「運営の人が、対戦をお休みにしています」) */
+  /** 外したときに、本人に見せる文 (ないときは、決まった文「管理者が、対戦をお休みにしています」) */
   excludedMessage?: string;
   /** 許可待ち (組み込みの AI とだけ対戦し、順位表にのらない) */
   underReview: boolean;
@@ -204,7 +204,7 @@ export interface AdminStatus {
   now: number;
   /** データの置き場の使用量 (バイト) */
   diskBytes: number;
-  /** 運営の人の許可を待っている人 (強い警告で試合を止めた人・運営の人が許可を取り消した人) の数。一般参加で入って、自動の許可を待っている人は入らない */
+  /** 管理者の許可を待っている人 (強い警告で試合を止めた人・管理者が許可を取り消した人) の数。一般参加で入って、自動の許可を待っている人は入らない */
   reviewCount: number;
   /** 一般参加で入って、自動の許可を待っている人 (組み込みの AI とだけ対戦している) の数 */
   joinWaitingCount: number;
@@ -481,7 +481,7 @@ export interface ReviewView {
   /** ニックネーム。仮ID のままなら null */
   nickname: string | null;
   groupName: string;
-  /** 許可待ちになった理由: join 一般参加 / warning 警告で自動で戻した / manual 運営の人が許可を取り消した */
+  /** 許可待ちになった理由: join 一般参加 / warning 警告で自動で戻した / manual 管理者が許可を取り消した */
   cause: ReviewCause;
   since: number;
   selfJoined: boolean;
