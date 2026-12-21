@@ -49,6 +49,8 @@ body {
     'Segoe UI',
     system-ui,
     sans-serif;
+  /* 文節の途中で改行しない (「試合が始ま / ります」のような切れ方をなくす) */
+  word-break: auto-phrase;
 }
 
 #root {
@@ -631,6 +633,11 @@ h3 {
   border: 0;
 }
 
+/* 表のすぐ下に続くカードとは、間をあける */
+.table-wrap + .card {
+  margin-top: 14px;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -645,6 +652,11 @@ h3 {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+}
+
+/* 表の中は、文節で折り返す。それでも入らないときだけ、語の途中で折り返す (表を横にはみ出させない) */
+.table td {
+  overflow-wrap: anywhere;
 }
 
 .table th {
