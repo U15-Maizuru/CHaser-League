@@ -51,6 +51,15 @@ export class CodeAdmin {
     private readonly now: () => number,
   ) {}
 
+  /** 主催者の台帳とのつなぎ (グループの担当を一覧に出す・グループを消したら担当から外す)。主催者の仕組みがないときは、何もしない */
+  private organizerOf: (group: number) => { id: string; name: string; pending: boolean } | undefined = () => undefined;
+  private groupDeleted: (group: number) => void = () => {};
+
+  useOrganizers(hooks: { organizerOf: (group: number) => { id: string; name: string; pending: boolean } | undefined; groupDeleted: (group: number) => void }): void {
+    this.organizerOf = hooks.organizerOf;
+    this.groupDeleted = hooks.groupDeleted;
+  }
+
   /** グループの名前を整える。使えなければ UserError */
   private vetGroupName(raw: unknown): string {
     if (typeof raw !== 'string') throw new UserError('グループの名前を入れてください');
@@ -205,7 +214,10 @@ export class CodeAdmin {
 
   /** グループの一覧 (一般参加のグループが先頭) */
   groups(): GroupView[] {
-    return this.ledger.groupList(this.config.codeDays);
+    return this.ledger.groupList(this.config.codeDays).map((g) => {
+      const organizer = this.organizerOf(g.id);
+      return organizer ? { ...g, organizer } : g;
+    });
   }
 
   private vetValidityDays(v: unknown): number | null {
@@ -286,6 +298,7 @@ export class CodeAdmin {
     if (r === 'not-found') throw new UserError('そのグループはありません', 404);
     if (r === 'fixed') throw new UserError('一般参加のグループは、消せません', 409);
     if (r === 'has-members') throw new UserError('このグループには、まだメンバーがいます (失効したコードも含みます)。先に、ほかのグループへ移してください', 409);
+    this.groupDeleted(gid);
     console.log(`[league] 管理 API で、グループ ${gid} を消しました`);
     return this.groups();
   }

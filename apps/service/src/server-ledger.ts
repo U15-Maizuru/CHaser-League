@@ -10,6 +10,7 @@ import {
   PUBLIC_APPLY_GROUP_NAME,
   SELF_JOIN,
   deriveCode,
+  expiryDayOf,
   expiryEndMs,
   formatCode,
   issue,
@@ -260,6 +261,7 @@ export class ServerLedger {
           ...(g.visibility && !fixed ? { visibility: { ...g.visibility } } : {}),
           ...(g.noNickname || fixed ? { noNickname: true as const } : {}),
           ...(g.candidates !== undefined ? { candidates: g.candidates } : {}),
+          ...(g.expiryLocked ? { expiryLocked: true as const } : {}),
         };
       });
   }
@@ -454,7 +456,10 @@ export class ServerLedger {
           touched = true;
         }
       }
-      if (touched) changed.push(e);
+      if (touched) {
+        delete e.stopped; // 止めていたコードも、延ばせば使えるようになる (止めた印は外す)
+        changed.push(e);
+      }
     }
     if (changed.length > 0) this.store.saveInviteLedger(this.ledger);
     return changed;
@@ -554,6 +559,87 @@ export class ServerLedger {
     return true;
   }
 
+  // ---------------------------------------------------------------- 主催者の操作のための部品 (organizers.ts)
+
+  /**
+   * コードを止める (漏れたカードなど。失効と違い、元に戻せる)。期限を昨日にして、ログインも切る。止める前の期限を残す。
+   * 失効した・もう止めている項目は、飛ばす。止めた数を返す。保存する
+   */
+  stopCodes(serials: readonly number[]): number {
+    const now = this.now();
+    const yesterday = expiryDayOf(now) - 1;
+    let n = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (!e || e.revokedAt !== undefined || e.stopped) continue;
+      e.stopped = { at: now, expiryDay: e.expiryDay, ...(e.provisionalExpiryDay !== undefined ? { provisionalExpiryDay: e.provisionalExpiryDay } : {}) };
+      e.expiryDay = yesterday;
+      if (e.provisionalExpiryDay !== undefined) e.provisionalExpiryDay = Math.min(e.provisionalExpiryDay, yesterday);
+      e.sessionsSince = now;
+      n += 1;
+    }
+    if (n > 0) this.store.saveInviteLedger(this.ledger);
+    return n;
+  }
+
+  /** 止めたコードを、止める前の期限に戻す。止めていない項目は、飛ばす。戻した数を返す。保存する */
+  unstopCodes(serials: readonly number[]): number {
+    let n = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (!e || e.revokedAt !== undefined || !e.stopped) continue;
+      e.expiryDay = e.stopped.expiryDay;
+      if (e.stopped.provisionalExpiryDay !== undefined) e.provisionalExpiryDay = e.stopped.provisionalExpiryDay;
+      delete e.stopped;
+      n += 1;
+    }
+    if (n > 0) this.store.saveInviteLedger(this.ledger);
+    return n;
+  }
+
+  /** 人の期限の固定を付ける・外す (管理者)。変えた数を返す。保存する */
+  setExpiryLock(serials: readonly number[], locked: boolean): number {
+    let n = 0;
+    for (const serial of new Set(serials)) {
+      const e = this.entries.get(serial);
+      if (!e || (e.expiryLocked === true) === locked) continue;
+      if (locked) e.expiryLocked = true;
+      else delete e.expiryLocked;
+      n += 1;
+    }
+    if (n > 0) this.store.saveInviteLedger(this.ledger);
+    return n;
+  }
+
+  /** グループの既定の有効日数の固定を付ける・外す (管理者)。グループがなければ false。保存する */
+  setGroupExpiryLock(id: number, locked: boolean): boolean {
+    const g = this.groupById(id);
+    if (!g || id === PUBLIC_APPLY_GROUP) return false;
+    if (locked) g.expiryLocked = true;
+    else delete g.expiryLocked;
+    this.store.saveInviteLedger(this.ledger);
+    return true;
+  }
+
+  /** ログインした日を残す (日付だけ。同じ日に何度ログインしても、書くのは 1 回) */
+  recordLogin(serial: number): void {
+    const e = this.entries.get(serial);
+    const today = expiryDayOf(this.now());
+    if (!e || e.lastLoginDay === today) return;
+    e.lastLoginDay = today;
+    this.store.saveInviteLedger(this.ledger);
+  }
+
+  /** このグループたちの項目 (失効したものも含む) */
+  entriesInGroups(groups: ReadonlySet<number>): LedgerEntry[] {
+    return this.ledger.entries.filter((e) => groups.has(e.group));
+  }
+
+  /** このグループたちの、期限が切れていない人の数 (止めた・期限の切れた・失効した人は数えない)。主催者の発行の上限に使う */
+  activeCountIn(groups: ReadonlySet<number>): number {
+    return this.ledger.entries.filter((e) => groups.has(e.group) && this.status(e) === 'active').length;
+  }
+
   revoke(serial: number): RevokeResult {
     if (!this.entries.has(serial)) return 'not-found';
     if (!revoke(this.ledger, serial, this.now())) return 'already-revoked';
@@ -635,6 +721,8 @@ export class ServerLedger {
         ...(e.candidates !== undefined ? { candidates: e.candidates } : {}),
         ...(e.provisional ? { provisional: true } : {}),
         ...(this.provisionalExpiresAt(e) !== null ? { provisionalExpiresAt: this.provisionalExpiresAt(e)! } : {}),
+        ...(e.expiryLocked ? { expiryLocked: true as const } : {}),
+        ...(e.stopped ? { stopped: true as const } : {}),
         status: this.status(e),
       }));
   }
