@@ -67,7 +67,7 @@ export function AccessSection({ settings, onChange }: SectionProps) {
         description={`「作る」で作ったプログラムを「リーグにエントリー」→「戦わせる」と押すだけで、だれでもその場で参加できるようにします (1 日の人数に上限があります)。入った人は呼び名だけで、組み込みの AI とだけ少なめに (1 日 ${SELF_JOIN.aiGamesPerDay} 試合まで) 対戦し、入って ${SELF_JOIN.autoOkAfterHours} 時間たち、AI と ${SELF_JOIN.autoOkGames} 試合して強い警告が出なければ、自動で許可されます。強い警告が出たら、その人の試合を止め、一般参加も ${SELF_JOIN.pauseHours} 時間止めます。時間が来ると、自動で閉じます (最長 30 日。前日に通知が出ます)。閉じても、もう入った人はそのまま遊べます。`}
         state={settings.join}
         alwaysText="環境変数 LEAGUE_APPLY_MODE=manual で、常に受け付けています（ここでは閉じられません）。"
-        labels={{ on: '受付中', off: '受け付けていません', start: '受け付ける', extend: '受付の期限を延ばす', stop: '受付を閉じる' }}
+        labels={{ on: '受付中', off: '受付停止中', start: '受け付ける', extend: '受付の期限を延ばす', stop: '受付を閉じる' }}
         confirm={(h) =>
           confirm({
             title: '一般参加を受け付けますか？',

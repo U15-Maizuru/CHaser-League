@@ -25,7 +25,7 @@ export function Settings({ me, onChanged, onSignedOut }: { me: Me; onChanged: ()
   const test = async (): Promise<void> => {
     setMessage(null);
     const r = await act.run(() => api.pushTest());
-    if (r) setMessage(r.ok ? 'テストの通知を送りました。まもなく届きます' : r.result === 'not-subscribed' ? '通知が登録されていません' : '送れませんでした。通知を、もう一度オンにしてみてください');
+    if (r) setMessage(r.ok ? 'テストの通知を送りました。まもなく届きます' : r.result === 'not-subscribed' ? '通知が未登録です' : '送れませんでした。通知を、もう一度オンにしてみてください');
   };
 
   return (

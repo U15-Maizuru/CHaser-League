@@ -124,7 +124,7 @@ export function PhonesSection() {
         {value === null ? (
           <p className="muted">読み込み中…</p>
         ) : devices.length === 0 ? (
-          <p className="muted">まだ、登録したスマホはありません</p>
+          <p className="muted">登録したスマホはありません</p>
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -202,7 +202,7 @@ export function PhonesSection() {
 
       <Card title="スマホからの操作の記録" description="どのスマホが、いつ、何をしたか (新しい順に 50 件)。ニックネームや却下の理由は、記録に残りません。">
         {value === null ? null : value.audit.length === 0 ? (
-          <p className="muted">まだ、操作はありません</p>
+          <p className="muted">操作の記録はありません</p>
         ) : (
           <div className="table-wrap">
             <table className="table">

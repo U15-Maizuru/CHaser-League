@@ -112,7 +112,7 @@ export function ReviewsPage({ refreshKey, onChanged }: { refreshKey: number; onC
                     <span className="muted">まだエントリーしていません</span>
                   )}
                 </td>
-                <td className="nowrap">{r.entry ? (r.entry.games > 0 ? `${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分` : 'まだ対戦していません') : '—'}</td>
+                <td className="nowrap">{r.entry ? (r.entry.games > 0 ? `${r.entry.wins} 勝 ${r.entry.losses} 敗 ${r.entry.draws} 分` : '対戦なし') : '—'}</td>
                 <td>
                   <Flags flags={r.flags} />
                 </td>

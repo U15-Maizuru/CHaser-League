@@ -94,7 +94,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
       setConverted(program.converted);
       const guessed = program.language ?? guessLanguage(file.name, program.source, languages);
       if (guessed && languages.includes(guessed)) setLanguage(guessed);
-      else if (program.language !== null) setFileError(`${languageText(program.language)}のプログラムは、いまは受け付けていません (受け付けている言語: ${languages.map(languageText).join('、')})`);
+      else if (program.language !== null) setFileError(`${languageText(program.language)}のプログラムは、いまは受け付けない設定です (受け付ける言語: ${languages.map(languageText).join('、')})`);
     } catch (e) {
       setFileError(e instanceof ConvertError ? e.message : `ファイルを読めませんでした: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -172,7 +172,7 @@ export function ProxySubmit({ initialUserId }: { initialUserId?: string }) {
           </span>
         </div>
         {candidates.length === 0 ? (
-          <p className="muted">{issued.value === null ? '読み込んでいます…' : '参加コードを発行した人も、エントリーのある参加者も、まだいません。'}</p>
+          <p className="muted">{issued.value === null ? '読み込んでいます…' : '参加コードを発行した人も、エントリーのある参加者もいません。'}</p>
         ) : shown.length === 0 ? (
           <p className="muted">{query.trim() === '' ? 'このグループには、いません。' : `「${query}」に当てはまる人は、いません。`}</p>
         ) : (

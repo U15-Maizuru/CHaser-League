@@ -40,7 +40,7 @@ export function Ranking(): ReactNode {
       <ErrorBox message={load.error} />
       <section className="card" style={{ padding: '4px 12px' }}>
         <h2 style={{ marginTop: 10 }}>順位 ({r.ranked.length} 人)</h2>
-        {r.ranked.length === 0 ? <p className="muted">まだ、順位のつく人がいません</p> : <Rows rows={r.ranked} ranked />}
+        {r.ranked.length === 0 ? <p className="muted">順位のつく人はいません</p> : <Rows rows={r.ranked} ranked />}
       </section>
       {r.provisional.length > 0 ? (
         <section className="card" style={{ padding: '4px 12px' }}>
