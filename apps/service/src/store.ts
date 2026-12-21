@@ -21,6 +21,7 @@ import type { BotLanguage } from '@league/driver';
 import { loadLedger, saveLedger, type FlagView, type LeagueContact, type Ledger, type NicknameScope, type RankingScope, type WatchSettings } from '@league/invite';
 import type { LeagueSnapshot } from '@league/league';
 import type { MatchRecord, MatchResult } from '@league/referee';
+import type { StoredOrganizers } from './organizers.js';
 
 export interface Submission {
   entryId: string;
@@ -149,6 +150,10 @@ export interface VapidKeys {
 
 const AUDIT_MAX_BYTES = 256 * 1024;
 const AUDIT_KEEP_LINES = 500;
+
+/** 主催者の操作の記録の大きさの上限と、超えたときに残す行の数 */
+const ORGANIZER_AUDIT_MAX_BYTES = 2 * 1024 * 1024;
+const ORGANIZER_AUDIT_KEEP_LINES = 10_000;
 
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -385,6 +390,40 @@ export class FileStore {
     try {
       const lines = fs.readFileSync(path.join(this.dir, 'mobile-audit.jsonl'), 'utf8').split('\n').filter(Boolean);
       return lines.slice(-limit).reverse();
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw e;
+    }
+  }
+
+  /** 主催者の台帳 (organizers.ts)。主催者・パスキーの公開鍵・主催者コードの HMAC・通知の宛先 */
+  loadOrganizers(): StoredOrganizers {
+    return this.read<StoredOrganizers>(path.join(this.dir, 'organizers.json')) ?? { version: 1, organizers: [] };
+  }
+
+  saveOrganizers(o: StoredOrganizers): void {
+    this.write(path.join(this.dir, 'organizers.json'), o);
+  }
+
+  /** organizers.json があるか (バックアップから戻したかを見分けるのには使わない。起動のときの確かめ用) */
+  hasOrganizers(): boolean {
+    return fs.existsSync(path.join(this.dir, 'organizers.json'));
+  }
+
+  /** 主催者の操作の記録 (1 行 1 件の JSON)。主催者ごとに見るので、スマホの記録より多く残す */
+  appendOrganizerAudit(line: string): void {
+    const file = path.join(this.dir, 'organizer-audit.jsonl');
+    fs.appendFileSync(file, `${line}\n`, 'utf8');
+    if (fs.statSync(file).size > ORGANIZER_AUDIT_MAX_BYTES) {
+      const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+      fs.writeFileSync(file, `${lines.slice(-ORGANIZER_AUDIT_KEEP_LINES).join('\n')}\n`, 'utf8');
+    }
+  }
+
+  /** 主催者の操作の記録 (古い順の、JSON の文字列。全部) */
+  organizerAudit(): string[] {
+    try {
+      return fs.readFileSync(path.join(this.dir, 'organizer-audit.jsonl'), 'utf8').split('\n').filter(Boolean);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw e;

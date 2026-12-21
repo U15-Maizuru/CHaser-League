@@ -1,5 +1,5 @@
-// 発行の依頼ファイル。講習会の実施者 (管理者でない人) が、一括発行と同じ入力をして保存し、管理者に送る。
-// 管理者は、管理アプリで読み込んで発行する (実施者は、自分では発行できない)。[docs/league/invite.md] の「講習会の実施者からの依頼」
+// 発行の依頼ファイル。講習会の主催者 (管理者でない人) が、一括発行と同じ入力をして保存し、管理者に送る。
+// 管理者は、管理アプリで読み込んで発行する (主催者は、依頼のページからは発行できない)。[docs/league/invite.md] の「主催者からの依頼」
 //
 // Node に依存しない (リーグの画面 /league/request と、管理アプリの画面から使う)。
 // コードは入らない。NG ワードと、すでにいる人との重複は、ここでは見ない (発行のときに、サーバーが見る)。
@@ -25,7 +25,7 @@ export const REQUEST_MAX_PEOPLE = 500;
 export const REQUEST_GROUP_NAME_MAX = 20;
 /** 期限の日数の上限 (apps/service/src/codes.ts の CODE_DAYS_MAX と同じ) */
 export const REQUEST_DAYS_MAX = 3000;
-/** 実施者の名前・連絡先・講習会の名前の長さの上限 */
+/** 主催者の名前・連絡先・講習会の名前の長さの上限 */
 export const REQUEST_TEXT_MAX = 100;
 /** メモの長さの上限 */
 export const REQUEST_NOTE_MAX = 1000;
@@ -67,7 +67,7 @@ export interface IssueRequest {
   version: number;
   /** 作った時刻 (ISO 8601) */
   createdAt: string;
-  /** 実施者 (返すとき用) */
+  /** 主催者 (返すとき用)。項目の名前は、保存したファイルと合わせるため、前のまま (requester) */
   requester: { name: string; contact: string };
   /** 講習会 */
   event: { title: string; date?: string; note?: string };
@@ -131,9 +131,9 @@ export function checkRequest(input: IssueRequestInput): RequestCheck {
   const lineErrors: RequestLineProblem[] = [];
   const warnings: RequestLineProblem[] = [];
 
-  if (cleanText(input.requester.name) === '') errors.push('実施者の名前を入れてください');
+  if (cleanText(input.requester.name) === '') errors.push('主催者の名前を入れてください');
   if (cleanText(input.requester.contact) === '') errors.push('連絡先 (コードを返す先) を入れてください');
-  if (charLength(input.requester.name) > REQUEST_TEXT_MAX || charLength(input.requester.contact) > REQUEST_TEXT_MAX) errors.push(`実施者の名前と連絡先は ${REQUEST_TEXT_MAX} 文字までにしてください`);
+  if (charLength(input.requester.name) > REQUEST_TEXT_MAX || charLength(input.requester.contact) > REQUEST_TEXT_MAX) errors.push(`主催者の名前と連絡先は ${REQUEST_TEXT_MAX} 文字までにしてください`);
   if (charLength(input.event.title) > REQUEST_TEXT_MAX) errors.push(`講習会の名前は ${REQUEST_TEXT_MAX} 文字までにしてください`);
   if (input.event.date !== undefined && !DATE_RE.test(input.event.date)) errors.push('実施日の形式が正しくありません');
   if (input.event.note !== undefined && charLength(input.event.note) > REQUEST_NOTE_MAX) errors.push(`メモは ${REQUEST_NOTE_MAX} 文字までにしてください`);
@@ -250,7 +250,7 @@ export function parseRequest(text: string): ParsedRequest {
 
   const broken = (what: string): ParsedRequest => ({ ok: false, message: `依頼ファイルの「${what}」が正しくありません` });
   const requester = raw.requester;
-  if (!isObject(requester) || str(requester.name) === undefined || str(requester.contact) === undefined) return broken('実施者');
+  if (!isObject(requester) || str(requester.name) === undefined || str(requester.contact) === undefined) return broken('主催者');
   const event = raw.event;
   if (!isObject(event) || str(event.title) === undefined) return broken('講習会');
   if (event.date !== undefined && str(event.date) === undefined) return broken('実施日');

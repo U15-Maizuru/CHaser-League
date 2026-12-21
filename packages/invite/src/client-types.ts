@@ -69,6 +69,10 @@ export interface GroupView {
   noNickname?: true;
   /** このグループの人が持てる、代表の候補の数 (一人ずつの設定がなければ、これ)。ないときは、既定 (CANDIDATES_DEFAULT。候補なし)。一般参加のグループでも決められる */
   candidates?: number;
+  /** 管理者が、既定の有効日数を固定している (主催者は変えられない) */
+  expiryLocked?: true;
+  /** 担当の主催者 (いなければ付かない)。pending: 承認待ち */
+  organizer?: { id: string; name: string; pending: boolean };
 }
 
 /** グループの設定の変更 (管理 API の POST /groups/:id)。ないものは、変えない。null は「決めない」に戻す */
@@ -97,6 +101,10 @@ export interface IssuedView {
   /** 仮IDの期限 (ms)。仮IDのあいだだけ。コードの期限とは別で、早いほうが効く */
   provisionalExpiresAt?: number;
   revokedAt?: number;
+  /** 管理者が期限を固定している (主催者は変えられない) */
+  expiryLocked?: true;
+  /** 主催者が「このコードを止める」で止めている */
+  stopped?: true;
   status: IssuedStatus;
   /** 提出したプログラムが、サーバーに残っているか (失効させると消える) */
   hasProgram: boolean;
@@ -207,8 +215,10 @@ export interface AdminStatus {
   reviewCount: number;
   /** 一般参加で入って、自動の許可を待っている人 (組み込みの AI とだけ対戦している) の数 */
   joinWaitingCount: number;
-  /** 承認待ちの、ニックネームの申請 (本人が出したもの) の数 */
+  /** 承認待ちの、ニックネームの申請 (本人が出したもの) の数。主催者にまかせているグループのものは入らない */
   nameRequestCount: number;
+  /** 主催者が作って、管理者の承認を待っている講座 (グループ) の数 */
+  pendingGroupCount: number;
   /** 発行したコードの数 (失効・期限切れも含む) */
   issuedCount: number;
   /** 一般参加を受け付けているか (受付を開いていて、強い警告で止めていない) */
@@ -567,4 +577,133 @@ export interface PairCodeView {
   expiresAt: number;
   /** スマホで開く、登録のアドレス (コードは # の後ろに入る。サーバーには送られない) */
   url: string;
+}
+
+// ---------------------------------------------------------------- 主催者 (docs/league/organizer.md)
+
+/** 主催者ごとの設定 (管理者が決める) */
+export interface OrganizerSettingsView {
+  /** グループを自由に作れる (G3)。false なら、作ったグループは管理者の承認を待つ (G2) */
+  freeGroups: boolean;
+  /** 発行できる人数の上限 (担当のグループの合計。期限が切れていない人だけを数える) */
+  issueCap: number;
+}
+
+/** 管理アプリに見せる、主催者 1 人 */
+export interface OrganizerAdminView {
+  id: string;
+  name: string;
+  createdAt: number;
+  /** 資格の期限 (ms) */
+  expiresAt: number;
+  /** active: 使える / unregistered: まだパスキーを登録していない / stopped: 止めた / expired: 資格の期限切れ / held: バックアップから戻したので、見直し待ち */
+  state: 'active' | 'unregistered' | 'stopped' | 'expired' | 'held';
+  /** 管理者自身 */
+  self: boolean;
+  /** (管理者自身のとき) 名前の申請を、確認待ちにも残す */
+  keepInAdminQueue: boolean;
+  settings: OrganizerSettingsView;
+  groups: { id: number; name: string }[];
+  /** 承認を待っているグループ (G2) */
+  pendingGroups: { id: number; name: string }[];
+  /** 担当のグループの、期限が切れていない人の数 (上限と比べる) */
+  activeCount: number;
+  passkeys: number;
+  /** 出したまま使われていない主催者コードの期限 (ms)。なければ null */
+  codeExpiresAt: number | null;
+  lastLoginAt: number | null;
+  pushCount: number;
+}
+
+/** 主催者の操作の記録 1 件 (ニックネームや理由は入らない) */
+export interface OrganizerAuditEntry {
+  at: number;
+  organizer: string;
+  name: string;
+  action: string;
+  /** 対象 (グループの ID・通し番号など) */
+  target: string;
+  detail: string;
+}
+
+/** 主催者の一覧と、承認待ちのグループの数・最近の記録 */
+export interface OrganizersView {
+  organizers: OrganizerAdminView[];
+  audit: OrganizerAuditEntry[];
+}
+
+/** 出した主催者コード (この時しか見られない) */
+export interface OrganizerCodeView {
+  organizerId: string;
+  code: string;
+  expiresAt: number;
+}
+
+/** 主催者の画面に見せる、グループ 1 つ */
+export interface OrganizerGroupView {
+  id: number;
+  name: string;
+  /** 管理者の承認を待っている (発行できない) */
+  pending: boolean;
+  createdAt: number;
+  /** 既定の有効日数 (null: 期限なし) */
+  validityDays: number | null;
+  /** 管理者が既定の有効日数を固定している */
+  expiryLocked: boolean;
+  loginKeep: LoginKeep | null;
+  showRanking: boolean;
+  visibility: GroupVisibility;
+  allowNickname: boolean;
+  candidates: number | null;
+  /** 人数 (失効した人を除く) */
+  members: number;
+  /** 期限が切れていない人の数 */
+  activeMembers: number;
+  /** 承認待ちの名前の申請 */
+  nameRequests: number;
+}
+
+/** 主催者の画面に見せる、参加者 1 人 (5 章の「見せる」だけ) */
+export interface OrganizerPersonView {
+  serial: number;
+  /** ニックネーム (仮IDのときは、配った仮ID) */
+  nickname: string;
+  provisional: boolean;
+  codename: string;
+  group: number;
+  /** active / expired / stopped (主催者が止めた) / revoked */
+  status: 'active' | 'expired' | 'stopped' | 'revoked';
+  expiresAt: number | null;
+  provisionalExpiresAt: number | null;
+  /** 管理者が期限を固定している */
+  expiryLocked: boolean;
+  /** 最後にログインした日の始まり (ms)。なければ null */
+  lastLoginAt: number | null;
+  loginKeep: LoginKeep | null;
+  candidates: number | null;
+  /** 本人が選んだ見せる範囲 */
+  rankingScope: RankingScope;
+  nicknameScope: NicknameScope;
+  /** 承認待ちの名前の申請 */
+  nameRequest: { nickname: string; warnings: string[]; at: number; renameCount: number } | null;
+  /** エントリー (なければ null) */
+  entry: { language: string | null; rating: number; games: number; wins: number; draws: number; losses: number; groupRank: number | null } | null;
+  /** 対戦の状態 (本人の画面と同じ文) */
+  playText: string;
+}
+
+/** 主催者の画面の、自分の情報 */
+export interface OrganizerMeView {
+  name: string;
+  expiresAt: number;
+  settings: OrganizerSettingsView;
+  activeCount: number;
+  groups: OrganizerGroupView[];
+  /** kind: 保存場所の名前 (「Windows Hello」など。わからなければ null) */
+  passkeys: { id: string; name: string; kind: string | null; createdAt: number; lastUsedAt: number }[];
+  pushCount: number;
+  vapidPublicKey: string;
+  /** その場の確かめ直しが効いているか */
+  stepUp: boolean;
+  now: number;
 }

@@ -137,6 +137,11 @@ export class MobileNotifier {
     return { keys: new Set(causes.keys()), causes };
   }
 
+  /** 管理者のスマホ (登録済みの端末すべて) に送る。主催者の仕組みからの知らせ (主催者の登録・講座の承認待ち・上限の 8 割) に使う */
+  notifyAdmins(payload: PushPayload, urgent: boolean): void {
+    this.broadcast(payload, urgent);
+  }
+
   /** 登録済みの端末すべてに送る */
   private broadcast(payload: PushPayload, urgent: boolean): void {
     for (const { id, push } of this.d.devices.pushTargets()) void this.deliver(id, push, payload, urgent);
