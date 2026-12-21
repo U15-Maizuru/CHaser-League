@@ -27,10 +27,10 @@ import {
 } from '@league/invite/visibility';
 
 /**
- * 発行の依頼 (/league/request)。講習会の実施者 (管理者でない人) が、一括発行と同じ入力をして、依頼ファイルを保存する。
- * 保存したファイルを、管理者に送ってもらい、管理者が管理アプリで読み込んで発行する ([docs/league/invite.md] の「講習会の実施者からの依頼」)。
+ * 発行の依頼 (/league/request)。主催者 (管理者でない人) が、一括発行と同じ入力をして、依頼ファイルを保存する。
+ * 保存したファイルを、管理者に送ってもらい、管理者が管理アプリで読み込んで発行する ([docs/league/invite.md] の「主催者からの依頼」)。
  *
- * - 公開しない: どこからもリンクしない。検索にも出さない (noindex)。URL は、管理者が知り合いに直接伝える
+ * - 公開しない: どこからもリンクしない。検索にも出さない (noindex)。URL は、管理者が主催者に直接伝える (主催者は、ほかの人に教えない)
  * - サーバーへは何も送らない (ログインも要らない。サーバーにつながらなくても使える)
  * - 大人が読むページなので、文は t() で包まない
  */
@@ -201,11 +201,11 @@ export function RequestPage() {
             講習会で配る参加コードの発行を、管理者に依頼するための<strong>依頼ファイル</strong>を作ります。
             ここで入れたものは、<strong>どこにも送られません</strong>。最後に保存したファイルを、管理者にメールなどで送ってください。
           </p>
-          <p className="league-sub">管理者が確かめて発行し、参加カード (印刷用) かコードの一覧を、下の連絡先に返します。このページの URL は、ほかの人に広めないでください。</p>
+          <p className="league-sub">管理者が確かめて発行し、参加カード (印刷用) かコードの一覧を、下の連絡先に返します。このページの URL は、ほかの人に教えないでください (使いたい人がいたら、管理者を紹介してください)。</p>
         </section>
 
         <section className="card league-card league-form">
-          <h2 className="league-h2">あなた (講習会の実施者)</h2>
+          <h2 className="league-h2">主催者 (講習会を開く人)</h2>
           <Field label="お名前">
             <input className="input" maxLength={REQUEST_TEXT_MAX} value={requester} onChange={(e) => setRequester(e.target.value)} autoComplete="name" />
           </Field>
