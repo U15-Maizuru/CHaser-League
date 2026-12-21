@@ -76,6 +76,7 @@ export function makeConfig(over: Partial<ServiceConfig> = {}): ServiceConfig {
     thinkBudgetMs: 200_000,
     leagueWebDist: path.join(dataDir, 'no-web'),
     manageWebDist: path.join(dataDir, 'no-manage-web'),
+    organizeWebDist: path.join(dataDir, 'no-organize-web'),
     publicOrigin: null,
     pushSubject: 'https://example.com',
     corsOrigin: undefined,
