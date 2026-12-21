@@ -111,8 +111,8 @@ async function boot(): Promise<void> {
       agentAlert.update(status.agent, status.now); // 保守プログラムの報告が途絶えたことと、戻ったことを、1 回ずつ知らせる
       runnerAlert.update(status.runner, status.now); // 実行プログラムの止まったことと、戻ったことを、1 回ずつ知らせる
       expiryAlert.update(status.expires, status.now); // 公開と受付の期限の 1 日前を、1 回ずつ知らせる
-      // 確認待ち = 許可待ちの人 + 本人が出した、ニックネームの申請 (メニューのバッジ・トレイ・通知に使う)
-      return status.reviewCount + (status.nameRequestCount ?? 0);
+      // 確認待ち = 許可待ちの人 + 本人が出した、ニックネームの申請 + 主催者が作った講座 (承認待ち)。メニューのバッジ・トレイ・通知に使う
+      return status.reviewCount + (status.nameRequestCount ?? 0) + (status.pendingGroupCount ?? 0);
     },
     onCount: (count) => {
       lastCount = count;

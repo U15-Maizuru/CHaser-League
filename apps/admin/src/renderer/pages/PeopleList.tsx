@@ -499,6 +499,8 @@ export function PeopleList({
                           {c ? (
                             <>
                               <span className={`status status--${c.status}`}>{CODE_STATUS_TEXT[c.status]}</span>
+                              {c.stopped ? <span className="warn small"> 止めている</span> : null}
+                              {c.expiryLocked ? <span className="muted small"> 固定</span> : null}
                               <div className="muted small">{c.provisionalExpiresAt !== undefined ? `仮ID ${expiryText(c.provisionalExpiresAt)}` : expiryText(c.expiresAt)}</div>
                             </>
                           ) : (
@@ -536,6 +538,20 @@ export function PeopleList({
                               onToggleReview={() => p && void toggleReview(r, p)}
                               onToggleExcluded={() => p && void toggleExcluded(r, p)}
                               onProxy={() => onProxy(r.userId)}
+                              onToggleExpiryLock={() => {
+                                if (!c) return;
+                                const locked = c.expiryLocked !== true;
+                                void run(async () => {
+                                  setBusy(r.userId);
+                                  try {
+                                    await unwrap(bridge.setExpiryLock([c.serial], locked));
+                                    await load();
+                                    return locked ? `「${r.nickname}」の期限を固定しました` : `「${r.nickname}」の期限の固定を外しました`;
+                                  } finally {
+                                    setBusy(null);
+                                  }
+                                });
+                              }}
                             />
                           </td>
                         </tr>
