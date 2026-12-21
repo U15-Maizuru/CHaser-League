@@ -538,6 +538,8 @@ export interface DeviceView {
   lastSeenAt: number;
   /** 通知を受け取る設定になっているか */
   pushEnabled: boolean;
+  /** バックアップから戻したので、再開するまで止めている (なくしたスマホが、戻したことで使えるようにならないように) */
+  held: boolean;
 }
 
 /** スマホからの管理操作の記録 1 件 (どの端末が、何をしたか。ニックネームや理由は入らない) */

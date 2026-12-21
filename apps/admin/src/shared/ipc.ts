@@ -234,6 +234,8 @@ export interface AdminBridge {
   devices(): Promise<Result<DevicesView>>;
   /** スマホの登録を解除する (そのスマホは、すぐに使えなくなる)。残りの一覧を返す */
   deleteDevice(id: string): Promise<Result<DeviceView[]>>;
+  /** バックアップから戻したあとに止めていたスマホを、再開する */
+  resumeDevice(id: string): Promise<Result<DeviceView[]>>;
   /**
    * 順位表。group: そのグループの人だけにして、順位を付け直す (行に、全体の順位が付く)。
    * posting: 掲示用 (参加者が見るのと同じ。順位表にのせていない人を除き、名前も、その範囲の参加者に見せるもの)。ないときは、全員とニックネーム
@@ -329,6 +331,7 @@ export const METHODS = [
   'pairCode',
   'devices',
   'deleteDevice',
+  'resumeDevice',
   'ranking',
   'saveRankingCsv',
   'saveCsv',

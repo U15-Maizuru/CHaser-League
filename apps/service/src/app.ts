@@ -26,6 +26,7 @@ import { LeagueService } from './core.js';
 import { DeviceRegistry } from './devices.js';
 import { MobileNotifier, createWebPushSender, type PushSender } from './push.js';
 import { mobileRouter } from './routes-mobile.js';
+import { adminPageSecurity } from './page-security.js';
 import { adminRouter } from './routes-admin.js';
 import { NameRequests } from './name-requests.js';
 import { NicknameRules } from './nicknames.js';
@@ -155,6 +156,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   // スマホの管理画面 (apps/manage-web のビルド)。Service Worker (通知) も、このフォルダから配る
   const manageIndex = path.join(config.manageWebDist, 'index.html');
   if (config.adminToken && fs.existsSync(manageIndex)) {
+    app.use('/manage', adminPageSecurity()); // CSP・枠に入れさせない など (page-security.ts)
     app.use(
       '/manage',
       express.static(config.manageWebDist, {
