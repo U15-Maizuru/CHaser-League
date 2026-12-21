@@ -24,12 +24,13 @@ Blockly CHaser の旧版 (Express+EJS+jQuery): `..\blockly-chaser-maizuru-legacy
 - `apps/service` — Web サービス。Blockly CHaser を同じ http サーバーに取り付け、リーグの API (`/api/league`)・実行プログラムへの試合の受け渡し (`/api/runner`)・管理 API (`/api/admin`) を足す
 - `apps/league-web` — リーグの画面 (`/league`。ログイン・提出・ランキング・対戦の記録の再生)。Blockly CHaser の画面の部品 (`apps/web`) を読み込んで使う
 - `apps/runner` — 試合の実行プログラム。Docker の使えるマシンで動き、Web サービスから試合を取りに行って、結果を返す
-- `apps/admin` — 管理アプリ (Electron)。管理者の PC で動き、Web サービスの管理 API につないで、コードの発行・申請の承認・参加者の対応・グループ・ランキング・運営の設定 (公開と受付・一時停止・お知らせ) を行い、確認待ちなどを通知する
+- `apps/admin` — 管理アプリ (Electron)。管理者の PC で動き、Web サービスの管理 API につないで、コードの発行・申請の承認・参加者の対応・グループ・主催者・ランキング・運営の設定 (公開と受付・一時停止・お知らせ) を行い、確認待ちなどを通知する
 - `apps/manage-web` — スマホの管理画面 (`/manage`。PWA)。管理アプリのうち、外出先で要るもの (申請の承認・状況・一時停止・参加者・ランキング) と、通知。PC の管理アプリで登録 (QR) したスマホだけが使える。Web サービスが配る
+- `apps/organize-web` — 主催者の画面 (`/organize`)。講習会の主催者が、主催者コードで登録したパスキーでログインして、自分の担当のグループの発行・設定・名前の承認・人への対応をする。Web サービスが配る (守りは docs/league/organizer.md)
 - `apps/watcher` — 保守プログラム。常設の PC (画面なし) で動いて、バックアップ・自動復元・状態の報告をし、管理アプリからの復元の依頼を受ける
 - `apps/station` — 常設の Windows PC 用アプリ (Electron)。トレイに常駐して、保守プログラムと実行プログラムを動かし、見張る
 - `docs/league` — リーグの仕様と運用
-- `docs/manual` — 使う人向けの説明書 (参加コードをもらった人・自分で参加する人・講習会をする人・運営の人)
+- `docs/manual` — 使う人向けの説明書 (参加コードをもらった人・自分で参加する人・講習会をする人・管理者)
 
 ## ルール
 - TypeScript strict。コメントは日本語。
