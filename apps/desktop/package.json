@@ -1,6 +1,6 @@
 {
   "name": "@blockly-chaser/desktop",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "description": "Blockly CHaser (デスクトップ版)。サーバーと画面を同梱し、他の端末からも接続できる",

@@ -1,6 +1,6 @@
 {
   "name": "@league/ops",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "description": "運営の決まり (バックアップ・自動復元・停止や期限の知らせ)。管理アプリ (画面のある PC) と、保守プログラム (常設の PC) から使う。Electron に依存しない",
