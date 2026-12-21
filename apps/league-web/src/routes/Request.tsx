@@ -24,9 +24,9 @@ import {
 
 /**
  * 発行の依頼 (/league/request)。講習会の実施者 (管理者でない人) が、一括発行と同じ入力をして、依頼ファイルを保存する。
- * 保存したファイルを、運営の人に送ってもらい、運営の人が管理アプリで読み込んで発行する ([docs/league/invite.md] の「講習会の実施者からの依頼」)。
+ * 保存したファイルを、管理者に送ってもらい、管理者が管理アプリで読み込んで発行する ([docs/league/invite.md] の「講習会の実施者からの依頼」)。
  *
- * - 公開しない: どこからもリンクしない。検索にも出さない (noindex)。URL は、運営の人が知り合いに直接伝える
+ * - 公開しない: どこからもリンクしない。検索にも出さない (noindex)。URL は、管理者が知り合いに直接伝える
  * - サーバーへは何も送らない (ログインも要らない。サーバーにつながらなくても使える)
  * - 大人が読むページなので、文は t() で包まない
  */
@@ -166,10 +166,10 @@ export function RequestPage() {
       <form className="page__scroll league-stack" onSubmit={submit} noValidate>
         <section className="card league-card">
           <p>
-            講習会で配る参加コードの発行を、運営の人に頼むための<strong>依頼ファイル</strong>を作ります。
-            ここで入れたものは、<strong>どこにも送られません</strong>。最後に保存したファイルを、運営の人にメールなどで送ってください。
+            講習会で配る参加コードの発行を、管理者に依頼するための<strong>依頼ファイル</strong>を作ります。
+            ここで入れたものは、<strong>どこにも送られません</strong>。最後に保存したファイルを、管理者にメールなどで送ってください。
           </p>
-          <p className="league-sub">運営の人が確かめて発行し、参加カード (印刷用) かコードの一覧を、下の連絡先に返します。このページの URL は、ほかの人に広めないでください。</p>
+          <p className="league-sub">管理者が確かめて発行し、参加カード (印刷用) かコードの一覧を、下の連絡先に返します。このページの URL は、ほかの人に広めないでください。</p>
         </section>
 
         <section className="card league-card league-form">
@@ -190,7 +190,7 @@ export function RequestPage() {
           <Field label="実施日">
             <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
-          <Field label="運営の人へのメモ (なくてもよい)">
+          <Field label="管理者へのメモ (任意)">
             <textarea className="input textarea" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         </section>
@@ -268,7 +268,7 @@ export function RequestPage() {
             </div>
             {mode === 'temp' ? (
               <div className="league-actions">
-                <Field label="仮IDの期限 (発行から何日)" hint="この日までに、ニックネームを決めてもらいます。過ぎると、決めていない人はログインできなくなります (運営の人が延ばせます)">
+                <Field label="仮IDの期限 (発行から何日)" hint="この日までに、ニックネームを決めてもらいます。過ぎると、決めていない人はログインできなくなります (管理者が延ばせます)">
                   <input className="input" type="number" min={1} max={3000} value={tempDays} disabled={tempNoExpiry} onChange={(e) => setTempDays(e.target.value)} />
                 </Field>
                 <label className="league-check">
@@ -362,7 +362,7 @@ export function RequestPage() {
           </div>
           {saved ? (
             <p className="league-ok" role="status">
-              「{saved}」を保存しました。このファイルを、運営の人に送ってください。
+              「{saved}」を保存しました。このファイルを、管理者に送ってください。
             </p>
           ) : null}
         </section>

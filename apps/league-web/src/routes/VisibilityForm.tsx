@@ -1,4 +1,4 @@
-// マイページの「順位表にのせる範囲」と「ニックネームを見せる人」。選べるのは、運営の人が決めた上限まで (サーバーが profile.*Choices で返す)
+// マイページの「順位表にのせる範囲」と「ニックネームを見せる人」。選べるのは、管理者が決めた上限まで (サーバーが profile.*Choices で返す)
 import type { NicknameScope, Profile, RankingScope } from '../api';
 import { t } from '../i18n';
 
@@ -17,7 +17,7 @@ export function VisibilityForm({ profile, groupRanking, showNickname, onPick }: 
     all: t('参加コードをもらった参加者みんな'),
     public: t('だれでも (公開の順位表でも)'),
   };
-  // いま効いているものは、選べる中になくても見せる (運営の人の設定が変わったときなど)
+  // いま効いているものは、選べる中になくても見せる (管理者の設定が変わったときなど)
   const rankings = profile.rankingChoices.filter((s) => s !== 'group' || groupRanking || profile.ranking === 'group');
   const limited = profile.rankingChoices.length < 4 || profile.nicknameChoices.length < 3;
   return (
@@ -41,10 +41,10 @@ export function VisibilityForm({ profile, groupRanking, showNickname, onPick }: 
             <span>{nicknameText[s]}</span>
           </label>
         ))}
-        {profile.hidden ? <p className="league-sub">{t('運営の人の設定で、いまは、公開の順位表では呼び名になります。')}</p> : null}
+        {profile.hidden ? <p className="league-sub">{t('管理者の設定で、いまは、公開の順位表では呼び名になります。')}</p> : null}
       </fieldset>
       ) : null}
-      {limited ? <p className="league-sub">{t('運営の人の設定で、選べるのはここまでです。')}</p> : null}
+      {limited ? <p className="league-sub">{t('管理者の設定で、選べるのはここまでです。')}</p> : null}
     </>
   );
 }

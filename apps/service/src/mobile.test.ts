@@ -256,7 +256,7 @@ describe('スマホの管理画面', () => {
       const list = (await c.req('GET', '/api/mobile/reviews')).json.reviews as { serial: number; cause: string }[];
       expect(list.map((r) => r.serial).sort()).toEqual([a, b].sort());
       expect(list.every((r) => r.cause === 'join')).toBe(true);
-      // 一般参加で入った人は、自動の許可を待つだけなので、運営の人の許可待ち (reviewCount) には数えない
+      // 一般参加で入った人は、自動の許可を待つだけなので、管理者の許可待ち (reviewCount) には数えない
       expect((await c.req('GET', '/api/mobile/status')).json.status).toMatchObject({ reviewCount: 0, joinWaitingCount: 2 });
       expect((await c.req('GET', `/api/mobile/reviews/${a}/source`)).json.program).toBeNull(); // まだエントリーしていない
 

@@ -28,7 +28,7 @@ export function buildStatus({ service, join, ledger, codes, agent }: StatusDeps)
   return {
     now: st.now,
     diskBytes: st.diskBytes,
-    // 運営の人が見る必要のある人だけ (強い警告で止めた人・運営の人が許可を取り消した人)。一般参加で入って、自動の許可を待っている人は数えない
+    // 管理者が見る必要のある人だけ (強い警告で止めた人・管理者が許可を取り消した人)。一般参加で入って、自動の許可を待っている人は数えない
     reviewCount: ledger.reviewEntries().filter((e) => needsAdminLook(e.review!.cause)).length,
     joinWaitingCount: ledger.reviewEntries().filter((e) => !needsAdminLook(e.review!.cause)).length,
     nameRequestCount: codes.nameRequestCount(),

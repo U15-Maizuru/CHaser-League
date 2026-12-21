@@ -142,7 +142,7 @@ export class ServerLedger {
     return this.entries.get(serial)?.group === PUBLIC_APPLY_GROUP;
   }
 
-  /** ニックネームを申し込めるか。一般参加のグループと、運営の人が「ニックネームを使わない」にしたグループの人は、申し込めない */
+  /** ニックネームを申し込めるか。一般参加のグループと、管理者が「ニックネームを使わない」にしたグループの人は、申し込めない */
   nicknameAllowed(serial: number): boolean {
     const id = this.groupOf(serial);
     if (id === undefined || id === PUBLIC_APPLY_GROUP) return false;
@@ -170,14 +170,14 @@ export class ServerLedger {
     return this.entries.get(serial)?.review;
   }
 
-  /** 強い警告で、試合を全部止めているか (運営の人の許可を待つ) */
+  /** 強い警告で、試合を全部止めているか (管理者の許可を待つ) */
   isStopped(serial: number): boolean {
     return this.entries.get(serial)?.review?.cause === 'warning';
   }
 
   /**
-   * 強い警告が出たので、試合を全部止めて、運営の人の許可を待つ。保存する。変わったら true。
-   * 一般参加の許可待ち (join) や、運営の人が許可を取り消した人 (manual) も、止める側に変える (もう止めていれば、何もしない)
+   * 強い警告が出たので、試合を全部止めて、管理者の許可を待つ。保存する。変わったら true。
+   * 一般参加の許可待ち (join) や、管理者が許可を取り消した人 (manual) も、止める側に変える (もう止めていれば、何もしない)
    */
   stopForWarning(serial: number, now: number): boolean {
     const e = this.entries.get(serial);
@@ -188,7 +188,7 @@ export class ServerLedger {
   }
 
   /**
-   * 許可待ちにする (cause) か、外す (null。運営の人の許可)。保存する。変わったら true。
+   * 許可待ちにする (cause) か、外す (null。管理者の許可)。保存する。変わったら true。
    * すでに許可待ちの人を、もう一度許可待ちにするときは、理由と時刻を変えない (最初の理由を残す)
    */
   setReview(serial: number, cause: ReviewCause | null, now: number): boolean {
@@ -349,8 +349,8 @@ export class ServerLedger {
 
   /**
    * 選んだ項目を、グループへ移す (呼び出し側が、通し番号とグループの有無を確かめてから呼ぶ)。移した数を返す。保存する。
-   * 一般参加のグループから講習会などのグループへ移した人は、運営の人が誰か知っている人なので、一般参加の許可待ち (join) を外す
-   * (強い警告で止めている人・運営の人が許可を取り消した人は、そのまま)
+   * 一般参加のグループから講習会などのグループへ移した人は、管理者が誰か知っている人なので、一般参加の許可待ち (join) を外す
+   * (強い警告で止めている人・管理者が許可を取り消した人は、そのまま)
    */
   moveEntries(serials: readonly number[], group: number): number {
     let moved = 0;

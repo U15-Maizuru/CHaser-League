@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api, type Activity } from '../api';
-import { PixelIcon } from '@blockly-chaser-web/components/PixelIcon';
 import { t, tf } from '../i18n';
 
 /**
@@ -86,7 +85,7 @@ function CodeForm({ onLogin, joinOpen }: { onLogin: () => void; joinOpen: boolea
       <button className="btn league-btn-sm" type="submit" disabled={busy || code.trim().length === 0}>
         {t('はじめる')}
       </button>
-      {joinOpen ? null : <p className="league-sub">{t('参加コードは、運営の人からもらえます。自分だけのコードなので、ほかの人には教えないでね。')}</p>}
+      {joinOpen ? null : <p className="league-sub">{t('参加コードは、先生か管理者からもらえます。自分だけのコードなので、ほかの人には教えないでね。')}</p>}
     </form>
   );
 }

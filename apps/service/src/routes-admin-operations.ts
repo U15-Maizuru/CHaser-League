@@ -152,7 +152,7 @@ export function registerOperationRoutes(router: Router, deps: AdminRouteDeps): v
     }),
   );
 
-  // バックアップから戻したあとに止めていたスマホを、再開する (運営の人が、残してよいスマホか見直したあと)
+  // バックアップから戻したあとに止めていたスマホを、再開する (管理者が、残してよいスマホか見直したあと)
   router.post(
     '/devices/:id/resume',
     requireJson,

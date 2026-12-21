@@ -9,7 +9,7 @@
 // 登録し直しなしで使えるようにするため。ほかのファイルと違い、戻すときは「このサーバーに、スマホの登録がまだないとき」だけ戻す:
 // 古いバックアップで戻したときに、そのあとで解除したスマホ (なくしたスマホ) が、また使えるようになってしまわないように。
 // 登録がないときに戻したスマホも、そのままでは使わせない: バックアップのあとで解除したものが混ざりうるので、
-// 全部を「戻したので止めている」にして、運営の人が管理アプリで見直して再開する (heldAfterRestore)。
+// 全部を「戻したので止めている」にして、管理者が管理アプリで見直して再開する (heldAfterRestore)。
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -127,7 +127,7 @@ function checkDevicesShape(v: unknown): string | null {
   return null;
 }
 
-/** 戻すスマホの登録を、全部「戻したので止めている」にする (運営の人が再開するまで使えない) */
+/** 戻すスマホの登録を、全部「戻したので止めている」にする (管理者が再開するまで使えない) */
 function holdDevices(value: unknown, now: number): unknown {
   const d = value as { version: 1; devices: Record<string, unknown>[] };
   return { ...d, devices: d.devices.map((x) => ({ ...x, heldAfterRestore: now })) };
