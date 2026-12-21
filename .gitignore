@@ -14,3 +14,7 @@ test-results/
 e2e/test-results/
 __pycache__/
 *.pyc
+
+# 手引きの PDF は、Markdown から作る (scripts/handbook-pdf.mjs)。リポジトリには入れない
+docs/handbook/pdf/
+docs/handbook/**/*.pdf
