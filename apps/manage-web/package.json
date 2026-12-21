@@ -1,6 +1,6 @@
 {
   "name": "@league/manage-web",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
   "type": "module",
   "description": "スマホの管理画面 (/manage)。申請の承認・状況・一時停止・参加者・ランキングと、通知。PC の管理アプリで登録したスマホだけが使える",

@@ -1,6 +1,6 @@
 {
   "name": "@league/service",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
   "type": "module",
   "description": "Web サービスの本体。Blockly CHaser (部屋・対戦・観戦・画面) を組み込み、リーグの API と、試合の実行プログラムへの受け渡しを足す",
