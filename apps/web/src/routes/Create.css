@@ -7,6 +7,14 @@
   --split-bottom: 1fr;
 }
 
+/* 横向きのタブレット (左右に並ぶ幅のうち狭いほう): 右の列 (盤面) を細くして、ブロックの作業場を広くする。
+   grid では幅の決まった列が先に最大まで広がるので、最大のほうを下げる (900px 以下は上下に並ぶ。layout.css)。同じ幅の区切りを learn.css でも使う (変えるときは両方) */
+@media (min-width: 901px) and (max-width: 1279px) {
+  .create {
+    --side: minmax(260px, 300px);
+  }
+}
+
 .create__bar {
   flex-wrap: wrap;
 }

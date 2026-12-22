@@ -130,6 +130,10 @@
   color: var(--c-text-sub);
   background: var(--c-surface-2);
   box-shadow: none;
+  /* 盤面の列が細いとき (横向きのタブレット) も、「出 / ます」のように文の途中で折り返さず、「、」の後で折り返す
+     (auto-phrase は Safari にないので keep-all。入りきらないときだけ、どこでも折り返す) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .cell {
