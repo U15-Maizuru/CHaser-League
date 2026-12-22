@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { inFlyout } from './blockly';
 
 // 音の再生を記録するために、Audio を差し替える (実際には鳴らさない)
 const SPY = () => {
@@ -26,6 +27,32 @@ test('設定: 項目が並び、ナビから開ける', async ({ page }) => {
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('heading', { name: '音', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'データのリセット' })).toBeVisible();
+});
+
+test('設定: ブロックの見た目は Scratch風が最初で、クラシックに切り替えられる', async ({ page }) => {
+  // Scratch風: 分類は色の丸で、ブロックの一覧がいつも開いている (形は zelos)
+  await page.goto('/create');
+  await page.locator('.blocklySvg').first().waitFor();
+  await expect(page.locator('.categoryBubble').first()).toBeVisible();
+  await expect(inFlyout(page, '自分のターンを待つ')).toBeVisible();
+  await expect(page.locator('.zelos-renderer').first()).toBeAttached();
+
+  await page.goto('/settings');
+  const look = page.getByRole('radiogroup', { name: 'ブロックの見た目' });
+  await expect(look.getByRole('radio', { name: 'Scratch風' })).toHaveAttribute('aria-checked', 'true');
+  await look.getByRole('radio', { name: 'クラシック' }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('blockly-chaser.settings.v1') ?? '{}'));
+  expect(saved.blockLook).toBe('classic');
+
+  // クラシック: 分類を押すまで、ブロックの一覧は開かない (形は geras)
+  await page.goto('/create');
+  await page.locator('.blocklySvg').first().waitFor();
+  await expect(page.locator('.categoryBubble')).toHaveCount(0);
+  await expect(page.locator('.geras-renderer').first()).toBeAttached();
+  await expect(page.locator('.zelos-renderer')).toHaveCount(0);
+  await expect(inFlyout(page, '自分のターンを待つ')).toHaveCount(0);
+  await page.locator('.blocklyToolboxCategory').first().click();
+  await expect(inFlyout(page, '自分のターンを待つ')).toBeVisible();
 });
 
 test('設定: 音の設定は保存され、読み込み直しても残る', async ({ page }) => {

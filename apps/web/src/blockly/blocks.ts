@@ -47,7 +47,7 @@ export const setRoomOptions = (opts: Opt[]): void => {
   roomOptions = opts;
 };
 
-// ブロックの色は、色の名前 (STYLE) だけを決める。実際の色は、テーマが持つ (setup.ts)
+// ブロックの色は、色の名前 (STYLE) だけを決める。実際の色は、ブロックの見た目ごとのテーマが持つ (looks.ts)
 
 type BlockThis = Blockly.Block & Record<string, any>;
 type Def = { init: (this: BlockThis) => void; getDeveloperVariables?: () => string[] };
@@ -155,6 +155,18 @@ function listBlock(type: string, label: string): void {
       this.setStyle(STYLE.list);
     },
   });
+}
+
+// 「もし」のブロックを、色の名前 chaser_if にする (Scratch風では、Scratch と同じく制御の色にしたい。比べるブロックは論理の色のまま)。
+// 標準のブロックは言語を変えても定義し直されないので、読み込んだときに 1 回だけ包む
+for (const type of ['controls_if', 'controls_if_if', 'controls_if_elseif', 'controls_if_else']) {
+  const def = (Blockly.Blocks as Record<string, Def>)[type];
+  if (!def) continue;
+  const init = def.init;
+  def.init = function (this: BlockThis) {
+    init.call(this);
+    this.setStyle(STYLE.if);
+  };
 }
 
 export function registerChaserBlocks(): void {

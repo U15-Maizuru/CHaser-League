@@ -429,6 +429,9 @@ importers:
       '@blockly-chaser/tutorial':
         specifier: workspace:*
         version: link:../../packages/tutorial
+      '@blockly/continuous-toolbox':
+        specifier: 13.5.1
+        version: 13.5.1(blockly@13.5.1(jsdom@25.0.1))
       '@codemirror/commands':
         specifier: ^6.11.1
         version: 6.11.1
@@ -763,6 +766,11 @@ packages:
   '@babel/runtime@7.29.10':
     resolution: {integrity: sha512-NpugTzbKgGrNe45Ui32cN8vCFFMxVtP/9rtfwv0nP5FRDAjvYBxJcLVpYA9mr1jxP6cnIT7x9LUzuDTbWYYNRA==}
     engines: {node: '>=6.9.0'}
+
+  '@blockly/continuous-toolbox@13.5.1':
+    resolution: {integrity: sha512-FQ6eqsUL2ymb31BXmW95EHpS7PxAbvffeKVjFMoVC+0Df4cBY5s4d1DEy77LZRgq9wL43Uy2Elf9tznZVzNx4Q==}
+    peerDependencies:
+      blockly: ^13.5.1
 
   '@codemirror/autocomplete@6.20.4':
     resolution: {integrity: sha512-yF8RhOf2SXlg00+qtupzLhrglcas61boqaONiNcbPIebHCpJocpqTBA6dyrtUrQO47hqyTdeob/3XnYilT7TaQ==}
@@ -3801,6 +3809,10 @@ snapshots:
       lru-cache: 10.4.3
 
   '@babel/runtime@7.29.10': {}
+
+  '@blockly/continuous-toolbox@13.5.1(blockly@13.5.1(jsdom@25.0.1))':
+    dependencies:
+      blockly: 13.5.1(jsdom@25.0.1)
 
   '@codemirror/autocomplete@6.20.4':
     dependencies:

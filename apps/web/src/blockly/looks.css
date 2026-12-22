@@ -1,0 +1,53 @@
+/* Scratch風のブロックの一覧 (分類を色の丸と名前で縦に並べる)。
+   作業面の入れ物に bc-look-scratch が付いているときだけ効かせる (クラシックの見た目は変えない)。
+   @blockly/continuous-toolbox の registerContinuousToolbox() が全部の画面に入れる CSS の代わり */
+
+.bc-look-scratch .blocklyToolbox {
+  padding: 6px 0;
+}
+
+.bc-look-scratch .blocklyToolboxCategoryContainer {
+  margin: 0;
+}
+
+.bc-look-scratch .blocklyToolboxCategory {
+  height: auto;
+  line-height: 1.2;
+  margin: 0;
+  padding: 6px 4px;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.bc-look-scratch .blocklyTreeRowContentContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.bc-look-scratch .categoryBubble {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / 0.18);
+}
+
+.bc-look-scratch .blocklyToolboxCategoryLabel {
+  margin: 0;
+  padding: 0;
+  font-size: 0.72rem;
+  text-align: center;
+  color: inherit;
+}
+
+/* 選んだ分類。部品が行に直接 gray を入れるので、!important で、ライトでもダークでも見える色にする */
+.bc-look-scratch .blocklyToolboxCategory.blocklyToolboxSelected {
+  background-color: rgb(127 127 127 / 0.22) !important;
+}
+
+/* Blockly は選んだ分類の文字を白 (#fff) にするので、ここでも inherit を書く (上の規則だけでは、Blockly の規則に負ける) */
+.bc-look-scratch .blocklyToolboxSelected .blocklyToolboxCategoryLabel {
+  color: inherit;
+  font-weight: 700;
+}
