@@ -11,7 +11,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { t } from '../i18n';
 import { workspaceToPython } from './generators-py';
 
-export const APP_VERSION = '3.2.0';
+export const APP_VERSION = '3.3.0';
 
 /**
  * program.js が使える関数と変数 (実行 API) の版。docs/blch-format.md の一覧に関数が増えたり、
