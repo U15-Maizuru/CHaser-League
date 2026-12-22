@@ -427,6 +427,17 @@
   color: var(--c-hot);
 }
 
+/* 横向きのタブレットでは右の列が細い (Create.css) ので、「0 / 20」が折り返さないよう、列の割合と余白を詰める */
+@media (min-width: 901px) and (max-width: 1279px) {
+  .stagefacts {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 0.9fr);
+  }
+
+  .fact {
+    padding: var(--sp-2);
+  }
+}
+
 /* クリアのときの絵 */
 .overlay__img {
   max-width: 100%;
