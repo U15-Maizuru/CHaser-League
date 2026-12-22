@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { dragToWorkspace, inFlyout, onWorkspace } from './blockly';
+
+// 作業面に置いたブロックの文字 (ブロックの一覧の中のブロックは数えない。Scratch風では一覧がいつも開いている)
 
 // 「CPU対戦に参加して、毎ターンランダムに動く」プログラム (Blockly の JSON 保存形式)
 const PROGRAM = {
@@ -43,7 +46,7 @@ test('ホーム → つくる: ブロックを読み込んで実行し、盤面�
   const file = path.join(os.tmpdir(), `blockly-chaser-e2e-${testInfo.project.name}.json`);
   fs.writeFileSync(file, JSON.stringify(PROGRAM));
   await page.locator('input[type=file]').setInputFiles(file);
-  await expect(page.locator('.blocklyDraggable .blocklyText', { hasText: '自分のターンを待つ' }).first()).toBeVisible();
+  await expect(onWorkspace(page, '自分のターンを待つ').first()).toBeVisible();
 
   await page.screenshot({ path: testInfo.outputPath('before-run.png') });
 
@@ -68,7 +71,7 @@ test('保存した .blch を読み込み直せる', async ({ page }, testInfo) =
   const file = path.join(os.tmpdir(), `blockly-chaser-e2e-save-${testInfo.project.name}.json`);
   fs.writeFileSync(file, JSON.stringify(PROGRAM));
   await page.locator('input[type=file]').setInputFiles(file);
-  await expect(page.locator('.blocklyText', { hasText: '自分のターンを待つ' }).first()).toBeVisible();
+  await expect(onWorkspace(page, '自分のターンを待つ').first()).toBeVisible();
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -84,9 +87,9 @@ test('保存した .blch を読み込み直せる', async ({ page }, testInfo) =
   // いったん全部消してから、保存したファイルを読み込む
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: '全部消す' }).click();
-  await expect(page.locator('.blocklyText', { hasText: '自分のターンを待つ' })).toHaveCount(0);
+  await expect(onWorkspace(page, '自分のターンを待つ')).toHaveCount(0);
   await page.locator('input[type=file]').setInputFiles(saved);
-  await expect(page.locator('.blocklyText', { hasText: '自分のターンを待つ' }).first()).toBeVisible();
+  await expect(onWorkspace(page, '自分のターンを待つ').first()).toBeVisible();
 });
 
 function programFile(testInfo: import('@playwright/test').TestInfo): string {
@@ -104,7 +107,7 @@ test('ブロック → Python: Python で見る → コピー用のコードが�
   await expect(page.getByRole('alert')).toContainText('ブロックがありません');
 
   await page.locator('input[type=file]').setInputFiles(programFile(testInfo));
-  await expect(page.locator('.blocklyDraggable .blocklyText', { hasText: '自分のターンを待つ' }).first()).toBeVisible();
+  await expect(onWorkspace(page, '自分のターンを待つ').first()).toBeVisible();
   await page.getByRole('button', { name: /Python で見る/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Python のコード' });
   await expect(dialog).toBeVisible();
@@ -189,4 +192,47 @@ test('ブロック → Python: 日本語の変数名は、辞書 (kuromoji) で�
   const saved = await page.evaluate(() => localStorage.getItem('blockly-chaser.python.code') ?? '');
   expect(saved).toMatch(/^ +teki_noka_zu = 3$/m);
   expect(saved).not.toMatch(/_E3_81/); // 16 進の名前にならない
+});
+
+test('Scratch風: 関数を置いてブロックの一覧が作り直されても、一覧は崩れない', async ({ page }) => {
+  await page.goto('/create');
+  await page.locator('.blocklySvg').first().waitFor();
+  await expect(inFlyout(page, '何かする')).toHaveCount(2);
+
+  // 関数の分類を開いて、関数の定義を作業面にドラッグする
+  await page.locator('.blocklyToolboxCategory', { hasText: '関数' }).click();
+  await page.waitForTimeout(800);
+  await dragToWorkspace(page, inFlyout(page, '関数').first(), 150, 120);
+  // 作業場が狭いと、ブロックを置いたところで一覧が閉じるので、もう一度開く (閉じている間は作り直さず、開くときに作り直す)
+  await page.locator('.blocklyToolboxCategory', { hasText: '関数' }).click();
+
+  // 一覧が作り直され、呼び出しのブロックが増える。ほかのブロックは、それぞれ 1 つずつのまま
+  // (前は、テンプレートの先頭のコメントブロックが、下のプログラムごと「コメント文」の場所で使い回され、一覧が重なって崩れた)
+  await expect(inFlyout(page, '何かする')).toHaveCount(3);
+  await expect(inFlyout(page, 'コメント文')).toHaveCount(1);
+  await expect(inFlyout(page, 'アイテム発見')).toHaveCount(1);
+});
+
+test('Scratch風: 作業場が狭いと、ブロックの一覧は開け閉めになる (分類で開き、置くと閉じる)', async ({ page }) => {
+  const flyout = page.locator('.blocklyFlyout').first();
+  // 横向きの iPad の大きさ (作業場は 700px より狭い): 最初は閉じている
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/create');
+  await page.locator('.blocklySvg').first().waitFor();
+  await expect(flyout).toBeHidden();
+  await expect(page.locator('.blocklyToolboxSelected')).toHaveCount(0);
+
+  // 分類を押すと、その分類が選ばれて開く
+  await page.locator('.blocklyToolboxCategory', { hasText: '繰り返し' }).click();
+  await expect(flyout).toBeVisible();
+  await expect(page.locator('.blocklyToolboxSelected')).toHaveText('繰り返し');
+
+  // ブロックを作業面に置くと、閉じる
+  await dragToWorkspace(page, inFlyout(page, 'ずっと繰り返す').first(), 120, 150, { x: 5, y: 5 });
+  await expect(onWorkspace(page, 'ずっと繰り返す')).toHaveCount(1);
+  await expect(flyout).toBeHidden();
+
+  // 広い画面にすると、いつも開いている
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(flyout).toBeVisible();
 });

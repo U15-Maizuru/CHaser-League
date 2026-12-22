@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { changeLang, LANG_LABEL, t, tf, type Lang } from '../i18n';
 import { resetData, type ResetKind } from '../lib/dataReset';
 import { loadSettings, saveSettings, type Settings, type Theme } from '../lib/settings';
+import type { BlockLook } from '../blockly/setup';
 import { applyTheme } from '../lib/theme';
 import { downloadBlob, LoadError } from '../blockly/files';
 import { programFileToPython } from '../blockly/headless';
@@ -30,6 +31,11 @@ const THEMES: { id: Theme; label: string }[] = [
   { id: 'dark', label: t('ダーク') },
   { id: 'light', label: t('ライト') },
   { id: 'system', label: t('端末に合わせる') },
+];
+
+const BLOCK_LOOKS: { id: BlockLook; label: string }[] = [
+  { id: 'scratch', label: t('Scratch風') },
+  { id: 'classic', label: t('クラシック') },
 ];
 
 const RESETS: { kind: ResetKind; title: string; note: string; confirm: string }[] = [
@@ -114,6 +120,17 @@ export function SettingsPage() {
             ))}
           </div>
           <small className="settings__note">{t('「端末に合わせる」は、パソコンやタブレットの設定 (ダークモード) に合わせて切り替わります。')}</small>
+          <div className="settings__item">
+            <span className="settings__label">{t('ブロックの見た目')}</span>
+            <div className="seg" role="radiogroup" aria-label={t('ブロックの見た目')}>
+              {BLOCK_LOOKS.map((l) => (
+                <button key={l.id} className="seg__btn" role="radio" aria-checked={settings.blockLook === l.id} onClick={() => update({ blockLook: l.id })}>
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <small className="settings__note">{t('ブロックの形と色、ブロックの一覧の並び方が変わります。作ったプログラムは、どちらでもそのまま使えます。')}</small>
         </section>
 
         <section className="card settings__group" aria-labelledby="set-system">

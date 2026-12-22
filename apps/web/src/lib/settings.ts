@@ -1,7 +1,7 @@
 // 設定の保存 (localStorage)。保存できない環境 (プライベートモード等) でも動くよう、読み書きは握りつぶす。
 // 旧版は言語を cookie "lng"、その他を個別の localStorage キーに持っていたので、初回だけ旧い値を引き継ぐ。
 
-import type { Lang } from '../blockly/setup';
+import type { BlockLook, Lang } from '../blockly/setup';
 
 const KEY = 'blockly-chaser.settings.v1';
 
@@ -11,6 +11,8 @@ export type Theme = 'system' | 'light' | 'dark';
 export interface Settings {
   lang: Lang;
   theme: Theme;
+  /** ブロックの見た目 (Scratch風 / クラシック)。保存がない人 (これまで使っていた人も) は Scratch風 */
+  blockLook: BlockLook;
   /** 自動保存 (実行時に直前のプログラムを覚えておく) */
   autoSave: boolean;
   /** 低速モード (1ステップずつ実行して、動くブロックを目で追う) */
@@ -25,7 +27,7 @@ export interface Settings {
   resultBgm: string;
 }
 
-export const DEFAULT_SETTINGS: Settings = { lang: 'ja', theme: 'system', autoSave: true, slowMode: false, sound: true, volume: 50, gameBgm: '', resultBgm: '' };
+export const DEFAULT_SETTINGS: Settings = { lang: 'ja', theme: 'system', blockLook: 'scratch', autoSave: true, slowMode: false, sound: true, volume: 50, gameBgm: '', resultBgm: '' };
 
 function legacyLang(): Lang | null {
   try {
@@ -70,6 +72,7 @@ export function sanitizeSettings(raw: unknown): Partial<Settings> {
   const out: Partial<Settings> = {};
   if (r.lang === 'ja' || r.lang === 'ja-k') out.lang = r.lang;
   if (r.theme === 'system' || r.theme === 'light' || r.theme === 'dark') out.theme = r.theme;
+  if (r.blockLook === 'scratch' || r.blockLook === 'classic') out.blockLook = r.blockLook;
   for (const k of ['autoSave', 'slowMode', 'sound'] as const) if (typeof r[k] === 'boolean') out[k] = r[k];
   if (typeof r.volume === 'number' && r.volume >= 1 && r.volume <= 100) out.volume = Math.round(r.volume);
   for (const k of ['gameBgm', 'resultBgm'] as const) if (typeof r[k] === 'string') out[k] = r[k];
