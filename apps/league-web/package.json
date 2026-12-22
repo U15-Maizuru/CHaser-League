@@ -15,7 +15,7 @@
     "@blockly-chaser/runtime": "workspace:*",
     "@league/invite": "workspace:*",
     "@league/referee": "workspace:*",
-    "blockly": "11.2.2",
+    "blockly": "13.5.1",
     "fflate": "0.8.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
