@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Blockly from 'blockly/core';
-import { createWorkspace, followColorScheme, initBlockly, type Lang, type Mode } from './setup';
+import { createWorkspace, followColorScheme, initBlockly, resizeWorkspace, type Lang, type Mode } from './setup';
 import { t } from '../i18n';
 import { loadSettings } from '../lib/settings';
 
@@ -42,7 +42,7 @@ export function useWorkspace(
     setWorkspace(ws);
     readyRef.current?.(ws, fresh);
 
-    const observer = new ResizeObserver(() => Blockly.svgResize(ws));
+    const observer = new ResizeObserver(() => resizeWorkspace(ws));
     observer.observe(el);
     const stopFollow = followColorScheme(ws, look);
 

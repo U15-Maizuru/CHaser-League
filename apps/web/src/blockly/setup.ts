@@ -5,7 +5,7 @@ import 'blockly/blocks';
 import { javascriptGenerator } from 'blockly/javascript';
 import * as BlocklyJa from 'blockly/msg/ja';
 import { registerChaserBlocks, setRoomOptions } from './blocks';
-import { LOOK_STYLES, lookInjectOptions, startScaleFor, type BlockLook } from './looks';
+import { fitFlyoutToWidth, LOOK_STYLES, lookInjectOptions, startScaleFor, type BlockLook } from './looks';
 import { registerJavascriptGenerators } from './generators-js';
 import { registerPythonGenerators } from './generators-py';
 import { MSG_JA, MSG_JA_K } from '../i18n/blockly';
@@ -100,7 +100,7 @@ export function followColorScheme(ws: Blockly.WorkspaceSvg, look: BlockLook): ()
 export function createWorkspace(container: HTMLElement, mode: Mode, look: BlockLook, toolboxXml?: string): Blockly.WorkspaceSvg {
   // Scratch風の CSS (looks.css) は、この印のある入れ物の中だけに効く
   container.classList.toggle('bc-look-scratch', look === 'scratch');
-  return Blockly.inject(container, {
+  const ws = Blockly.inject(container, {
     ...lookInjectOptions(look, toolboxXml ?? (mode === 'expert' ? expertToolbox : basicToolbox)),
     theme: currentTheme(look),
     // ゴミ箱・拡大縮小のアイコン (sprites.svg) の置き場。既定は外部サイト (blockly.com) なので、同梱の複製を使う
@@ -113,6 +113,14 @@ export function createWorkspace(container: HTMLElement, mode: Mode, look: BlockL
     move: { scrollbars: true, drag: true, wheel: true },
     sounds: false,
   });
+  fitFlyoutToWidth(ws);
+  return ws;
+}
+
+/** 作業面の入れ物の大きさが変わったときに呼ぶ (Blockly の大きさの合わせ直しと、ブロックの一覧の開け閉めの切り替え) */
+export function resizeWorkspace(ws: Blockly.WorkspaceSvg): void {
+  Blockly.svgResize(ws);
+  fitFlyoutToWidth(ws);
 }
 
 /** 実行用のコードを作る。ブロックごとに highlightBlock(id) を差し込み、実行中のブロックを光らせられるようにする */

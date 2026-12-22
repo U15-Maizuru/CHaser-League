@@ -111,6 +111,12 @@ const SCRATCH_METRICS = 'ScratchMetrics';
 const FLYOUT_SCALE_RATIO = 0.85;
 /** ブロックの一覧の幅の上限 (作業面の入れ物の幅に対する割合) */
 const FLYOUT_MAX_WIDTH_RATIO = 0.45;
+/**
+ * 作業場 (作業面の入れ物) がこれより狭いときは、ブロックの一覧を開け閉めにする (分類を押すと開き、ブロックを置くか作業面を押すと閉じる)。
+ * いつも開いていると、置ける場所がほとんど残らないため (iPad の横・Galaxy Tab の横・タブレットの縦・幅 1280 の PC が 564〜690px。
+ * iPad Air の横からは 720px 以上で、いつも開いたままにする)
+ */
+const NARROW_WIDTH = 700;
 
 class ScratchFlyout extends ContinuousFlyout {
   constructor(options: Blockly.Options) {
@@ -199,6 +205,34 @@ class ScratchToolbox extends ContinuousToolbox {
       .join('\n');
   }
 
+  // 一覧のスクロールの位置から分類を選ぶ (プラグイン)。閉じた一覧でも動いて、閉じているのに分類が選ばれたままになるので、閉じているときは選ばない
+  override selectCategoryByName(name: string): void {
+    if (!this.getFlyout().isVisible()) return;
+    super.selectCategoryByName(name);
+  }
+
+  /** 一覧を開け閉めにするか (狭い作業場)、いつも開いておくか */
+  setOverlay(on: boolean): void {
+    const flyout = this.getFlyout();
+    if (flyout.autoClose === on) return;
+    flyout.autoClose = on;
+    // 開け閉めにするときは閉じる (選んだ分類を外すと、プラグインが閉じる)。いつも開くときは、最初の分類を選んで開く
+    if (on) this.clearSelection();
+    else this.selectItemByPosition(0);
+    Blockly.svgResize(this.getWorkspace());
+  }
+
+  // 閉じていた一覧を開いたときは、開いたあとで、選んだ分類の場所まで移す (プラグインは開く前に移すので、開くと先頭に戻ってしまう)。
+  // ちょうど分類の境目に止めると、プラグインがスクロールの位置から分類を選び直すときの四捨五入で、1 つ前の分類になることがあるので、1 だけ先に止める
+  override updateFlyout_(oldItem: Blockly.ISelectableToolboxItem | null, newItem: Blockly.ISelectableToolboxItem | null): void {
+    const flyout = this.getFlyout();
+    const wasHidden = !flyout.isVisible();
+    super.updateFlyout_(oldItem, newItem);
+    if (!newItem || !wasHidden) return;
+    const position = flyout.getCategoryScrollPosition(newItem.getName());
+    if (position !== null) flyout.scrollTo(position + 1);
+  }
+
   // プラグインは、作業面でブロックが増減・変化するたびに一覧を全部作り直す。ひと続きの一覧はテンプレートを含めて数百のブロックがあり、
   // タブレットでは重い。作り直す意味があるのは、変数・関数の分類の中身が変わったとき (変数を作った・関数を置いた) だけなので、そのときだけにする
   override refreshSelection(): void {
@@ -222,13 +256,37 @@ class ScratchToolbox extends ContinuousToolbox {
   }
 }
 
+class ScratchMetrics extends ContinuousMetrics {
+  // プラグインの計算は、一覧がいつも開いている前提で、作業面の幅から一覧の幅を引く。
+  // 開け閉めにしたとき (狭い作業場) は、一覧は作業面の上に重なって開くので、Blockly 本来の計算 (分類の列の幅だけ引く) に戻す
+  private overlay(): boolean {
+    return !!this.workspace_.getToolbox()?.getFlyout()?.autoClose;
+  }
+
+  override getViewMetrics(getWorkspaceCoordinates = false): Blockly.MetricsManager.ContainerRegion {
+    if (this.overlay()) return Blockly.MetricsManager.prototype.getViewMetrics.call(this, getWorkspaceCoordinates);
+    return super.getViewMetrics(getWorkspaceCoordinates);
+  }
+
+  override getAbsoluteMetrics(): Blockly.MetricsManager.AbsoluteMetrics {
+    if (this.overlay()) return Blockly.MetricsManager.prototype.getAbsoluteMetrics.call(this);
+    return super.getAbsoluteMetrics();
+  }
+}
+
+/** 作業場の幅に合わせて、ブロックの一覧をいつも開いておくか、開け閉めにするかを決める (作ったときと、大きさが変わったときに呼ぶ) */
+export function fitFlyoutToWidth(ws: Blockly.WorkspaceSvg): void {
+  const toolbox = ws.getToolbox();
+  if (toolbox instanceof ScratchToolbox) toolbox.setOverlay(ws.getInjectionDiv().clientWidth < NARROW_WIDTH);
+}
+
 // Scratch風の部品は別の名前で登録するので、クラシックの見た目には効かない
 {
   const { register, Type } = Blockly.registry;
   register(Type.TOOLBOX_ITEM, SCRATCH_CATEGORY_KIND, ContinuousCategory);
   register(Type.FLYOUTS_VERTICAL_TOOLBOX, SCRATCH_FLYOUT, ScratchFlyout);
   register(Type.TOOLBOX, SCRATCH_TOOLBOX, ScratchToolbox);
-  register(Type.METRICS_MANAGER, SCRATCH_METRICS, ContinuousMetrics);
+  register(Type.METRICS_MANAGER, SCRATCH_METRICS, ScratchMetrics);
 }
 
 type ToolboxItem = Blockly.utils.toolbox.ToolboxItemInfo & Record<string, unknown>;

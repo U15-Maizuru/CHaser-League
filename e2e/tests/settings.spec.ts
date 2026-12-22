@@ -30,10 +30,12 @@ test('設定: 項目が並び、ナビから開ける', async ({ page }) => {
 });
 
 test('設定: ブロックの見た目は Scratch風が最初で、クラシックに切り替えられる', async ({ page }) => {
-  // Scratch風: 分類は色の丸で、ブロックの一覧がいつも開いている (形は zelos)
+  // Scratch風: 分類は色の丸で、ブロックの一覧はひと続き (形は zelos)。
+  // 作業場が狭いと (横向きのタブレット) 一覧は閉じているので、分類を押して開く (広いときは、押しても開いたまま)
   await page.goto('/create');
   await page.locator('.blocklySvg').first().waitFor();
   await expect(page.locator('.categoryBubble').first()).toBeVisible();
+  await page.locator('.blocklyToolboxCategory').first().click();
   await expect(inFlyout(page, '自分のターンを待つ')).toBeVisible();
   await expect(page.locator('.zelos-renderer').first()).toBeAttached();
 
