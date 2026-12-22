@@ -5,6 +5,7 @@
 import * as Blockly from 'blockly/core';
 import { t } from '../i18n';
 import { loops as loopBlocks } from 'blockly/blocks';
+import { STYLE } from './styleNames';
 
 type Opt = [string, string];
 
@@ -46,12 +47,7 @@ export const setRoomOptions = (opts: Opt[]): void => {
   roomOptions = opts;
 };
 
-const COLOUR_GAME = 195;
-const COLOUR_ACTION = 90;
-const COLOUR_VALUE = 260;
-const COLOUR_COND = 225;
-const COLOUR_POS = 150;
-const COLOUR_LIST = 290;
+// ブロックの色は、色の名前 (STYLE) だけを決める。実際の色は、テーマが持つ (setup.ts)
 
 type BlockThis = Blockly.Block & Record<string, any>;
 type Def = { init: (this: BlockThis) => void; getDeveloperVariables?: () => string[] };
@@ -68,14 +64,14 @@ function actionBlock(type: string, field: string, suffixMsg: string, devVars?: s
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
-      this.setColour(COLOUR_ACTION);
+      this.setStyle(STYLE.action);
     },
     ...(devVars ? { getDeveloperVariables: () => devVars } : {}),
   });
 }
 
 /** 周辺情報の値を取り出す値ブロック (基本編: 位置をプルダウンで選ぶ) */
-function readBlock(type: string, labelMsg: string, positions: () => Opt[], suffix: string, output: string, colour: number, tail = ''): void {
+function readBlock(type: string, labelMsg: string, positions: () => Opt[], suffix: string, output: string, style: string, tail = ''): void {
   define(type, {
     init() {
       this.appendDummyInput()
@@ -84,7 +80,7 @@ function readBlock(type: string, labelMsg: string, positions: () => Opt[], suffi
         .appendField(suffix + msg('MAP_VALUE_INFO') + tail);
       this.setInputsInline(true);
       this.setOutput(true, output);
-      this.setColour(colour);
+      this.setStyle(style);
     },
   });
 }
@@ -101,7 +97,7 @@ function condBlock(type: string, labelMsg: string, positions: () => Opt[], suffi
         .appendField(t('なら'));
       this.setInputsInline(true);
       this.setOutput(true, 'Boolean');
-      this.setColour(COLOUR_COND);
+      this.setStyle(STYLE.cond);
     },
   });
 }
@@ -115,7 +111,7 @@ function actionBlockExp(type: string, input: string, suffixMsg: string, devVars?
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
-      this.setColour(COLOUR_ACTION);
+      this.setStyle(STYLE.action);
     },
     ...(devVars ? { getDeveloperVariables: () => devVars } : {}),
   });
@@ -130,7 +126,7 @@ function readBlockExp(type: string, labelMsg: string, posCheck: string): void {
       this.appendDummyInput().appendField(msg('MAP_VALUE_INFO'));
       this.setInputsInline(true);
       this.setOutput(true, 'Item4');
-      this.setColour(COLOUR_VALUE);
+      this.setStyle(STYLE.value);
     },
   });
 }
@@ -145,7 +141,7 @@ function condBlockExp(type: string, labelMsg: string, posCheck: string): void {
       this.appendDummyInput().appendField(t('なら'));
       this.setInputsInline(true);
       this.setOutput(true, 'Boolean');
-      this.setColour(COLOUR_COND);
+      this.setStyle(STYLE.cond);
     },
   });
 }
@@ -156,7 +152,7 @@ function listBlock(type: string, label: string): void {
       this.appendDummyInput().appendField(label);
       this.setInputsInline(true);
       this.setOutput(true, 'Array');
-      this.setColour(COLOUR_LIST);
+      this.setStyle(STYLE.list);
     },
   });
 }
@@ -168,7 +164,7 @@ export function registerChaserBlocks(): void {
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
-      this.setColour(COLOUR_GAME);
+      this.setStyle(STYLE.game);
     },
   });
 
@@ -199,7 +195,7 @@ export function registerChaserBlocks(): void {
         .appendField(msg('SERVER_JOIN_AFTER'));
       this.appendStatementInput('main_loop_content').setCheck(null);
       this.setInputsInline(true);
-      this.setColour(COLOUR_GAME);
+      this.setStyle(STYLE.game);
     },
     getDeveloperVariables: () => ['player'],
   });
@@ -210,7 +206,7 @@ export function registerChaserBlocks(): void {
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
-      this.setColour(COLOUR_GAME);
+      this.setStyle(STYLE.game);
     },
     getDeveloperVariables: () => ['map_info'],
   });
@@ -227,14 +223,14 @@ export function registerChaserBlocks(): void {
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
-      this.setColour(COLOUR_ACTION);
+      this.setStyle(STYLE.action);
       this.setTooltip(t('ブロックを避けてランダムに移動する'));
     },
   });
 
-  readBlock('get_value', 'MYSELF', posOptions, t('の'), 'Number', COLOUR_VALUE);
-  readBlock('get_look_value', 'LOOK_VAL', posOptions, t('の'), 'Number', COLOUR_VALUE);
-  readBlock('get_search_value', 'SEARCH_VAL', numOptions, t('番目の'), 'Number', COLOUR_VALUE);
+  readBlock('get_value', 'MYSELF', posOptions, t('の'), 'Number', STYLE.value);
+  readBlock('get_look_value', 'LOOK_VAL', posOptions, t('の'), 'Number', STYLE.value);
+  readBlock('get_search_value', 'SEARCH_VAL', numOptions, t('番目の'), 'Number', STYLE.value);
   // 旧版は get_value 系の見出しが「自分の」+ 位置 + 「の」+ マス、search だけ「N番目の」+ マス。上の呼び出しで再現している
   condBlock('if_value', 'MYSELF', posOptions, t('の'));
   condBlock('if_look_value', 'LOOK_VAL', posOptions, t('の'));
@@ -246,7 +242,7 @@ export function registerChaserBlocks(): void {
       this.appendStatementInput('infinite_loop_content').setCheck(null);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
-      this.setColour(120);
+      this.setStyle(STYLE.loop);
     },
   });
   // 無限ループもループとして扱う (ループ内でのみ使える break / continue を置けるようにする)
@@ -257,7 +253,7 @@ export function registerChaserBlocks(): void {
       const options: Opt[] = Array.from({ length: 11 }, (_, i): Opt => [String(i), String(i)]);
       this.appendDummyInput().appendField(new Blockly.FieldDropdown(options), 'NUM');
       this.setOutput(true, 'Number');
-      this.setColour(230);
+      this.setStyle(STYLE.number);
     },
   });
 
@@ -267,7 +263,7 @@ export function registerChaserBlocks(): void {
       this.appendDummyInput().appendField(new Blockly.FieldDropdown(dirOptions()), 'direction_value').appendField(t('方向'));
       this.setInputsInline(true);
       this.setOutput(true, 'Direction4');
-      this.setColour(COLOUR_ACTION);
+      this.setStyle(STYLE.action);
     },
   });
   define('position9_value', {
@@ -275,7 +271,7 @@ export function registerChaserBlocks(): void {
       this.appendDummyInput().appendField(new Blockly.FieldDropdown(posOptions()), 'position_value').appendField(t('の'));
       this.setInputsInline(true);
       this.setOutput(true, 'Position9');
-      this.setColour(COLOUR_POS);
+      this.setStyle(STYLE.pos);
     },
   });
   define('position9_num_value', {
@@ -283,7 +279,7 @@ export function registerChaserBlocks(): void {
       this.appendDummyInput().appendField(new Blockly.FieldDropdown(numOptions()), 'position_num_value').appendField(t('番目の'));
       this.setInputsInline(true);
       this.setOutput(true, 'Position9_num');
-      this.setColour(COLOUR_POS);
+      this.setStyle(STYLE.pos);
     },
   });
   define('item4_value', {
@@ -291,7 +287,7 @@ export function registerChaserBlocks(): void {
       this.appendDummyInput().appendField(new Blockly.FieldDropdown(itemOptions()), 'item_value');
       this.setInputsInline(true);
       this.setOutput(true, 'Item4');
-      this.setColour(COLOUR_COND);
+      this.setStyle(STYLE.cond);
     },
   });
 
@@ -314,7 +310,7 @@ export function registerChaserBlocks(): void {
   define('comment_block', {
     init() {
       this.appendDummyInput().appendField(new Blockly.FieldTextInput('コメント'), 'COMMENT');
-      this.setColour('#FFF9C4');
+      this.setStyle(STYLE.comment);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setTooltip(t('コードには影響しないコメントブロック'));

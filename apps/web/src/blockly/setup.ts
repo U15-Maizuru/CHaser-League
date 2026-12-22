@@ -5,6 +5,7 @@ import 'blockly/blocks';
 import { javascriptGenerator } from 'blockly/javascript';
 import * as BlocklyJa from 'blockly/msg/ja';
 import { registerChaserBlocks, setRoomOptions } from './blocks';
+import { STYLE } from './styleNames';
 import { registerJavascriptGenerators } from './generators-js';
 import { registerPythonGenerators } from './generators-py';
 import { MSG_JA, MSG_JA_K } from '../i18n/blockly';
@@ -41,6 +42,22 @@ export function setRoomsForJoinBlock(rooms: { id: string; name: string; cpu: unk
 
 // ブロックの色は Classic のまま (ライトでもダークでも同じ色。ブロックの区切りが見やすい)。
 // 作業面・分類の一覧・ブロックの一覧の色だけ、画面の明るさ (styles/tokens.css) に合わせる。点の背景の色は Create.css
+
+// 自作のブロックの色。ブロックの定義では色の名前 (setStyle) だけを決め、実際の色はテーマに持たせる。
+// setColour(色相) と、テーマの { colourPrimary: '色相' } は、Blockly の中で同じ計算 (validatedBlockStyle_) を通るので、色は変わらない
+const hue = (h: number) => ({ colourPrimary: String(h) });
+const BLOCK_STYLES = {
+  [STYLE.game]: hue(195),
+  [STYLE.action]: hue(90),
+  [STYLE.value]: hue(260),
+  [STYLE.cond]: hue(225),
+  [STYLE.pos]: hue(150),
+  [STYLE.list]: hue(290),
+  [STYLE.loop]: hue(120),
+  [STYLE.number]: hue(230),
+  [STYLE.comment]: { colourPrimary: '#FFF9C4' },
+};
+
 const lightTheme = Blockly.Theme.defineTheme('chaser', {
   name: 'chaser',
   base: Blockly.Themes.Classic,
@@ -53,6 +70,7 @@ const lightTheme = Blockly.Theme.defineTheme('chaser', {
     flyoutOpacity: 1,
     scrollbarColour: '#9aa0c4',
   },
+  blockStyles: BLOCK_STYLES,
 });
 
 const darkTheme = Blockly.Theme.defineTheme('chaser-dark', {
@@ -69,6 +87,7 @@ const darkTheme = Blockly.Theme.defineTheme('chaser-dark', {
     insertionMarkerColour: '#ffffff',
     cursorColour: '#ffd23f',
   },
+  blockStyles: BLOCK_STYLES,
 });
 
 /** いまの画面がダークか (tokens.css の color-scheme で決まる。端末の設定と「画面の明るさ」の両方が効く) */
