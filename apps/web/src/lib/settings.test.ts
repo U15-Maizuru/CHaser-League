@@ -28,6 +28,13 @@ describe('設定', () => {
     expect(sanitizeSettings({ theme: 'dark' })).toEqual({ theme: 'dark' });
     expect(sanitizeSettings({ theme: 'blue' })).toEqual({});
   });
+
+  it('ブロックの見た目は、Scratch風かクラシック。保存がなければ (これまで使っていた人も) Scratch風', () => {
+    expect(DEFAULT_SETTINGS.blockLook).toBe('scratch');
+    expect(sanitizeSettings({ blockLook: 'classic' })).toEqual({ blockLook: 'classic' });
+    expect(sanitizeSettings({ blockLook: 'zelos' })).toEqual({});
+    expect({ ...DEFAULT_SETTINGS, ...sanitizeSettings({ theme: 'dark' }) }.blockLook).toBe('scratch');
+  });
 });
 
 describe('曲の場所', () => {

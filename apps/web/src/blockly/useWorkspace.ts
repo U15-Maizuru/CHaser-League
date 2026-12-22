@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Blockly from 'blockly/core';
 import { createWorkspace, followColorScheme, initBlockly, type Lang, type Mode } from './setup';
 import { t } from '../i18n';
+import { loadSettings } from '../lib/settings';
 
 /**
  * Blockly のワークスペースを div に作って、画面サイズの変化に追従させる。
@@ -26,7 +27,9 @@ export function useWorkspace(
     const el = containerRef.current;
     if (!el || !enabled) return;
     initBlockly(lang);
-    const ws = createWorkspace(el, mode, toolboxXml);
+    // ブロックの見た目は設定の画面で変える (この画面を開いている間は変わらない) ので、作るときに読めばよい
+    const look = loadSettings().blockLook;
+    const ws = createWorkspace(el, mode, look, toolboxXml);
     const fresh = carry.current === null;
     if (carry.current) {
       try {
@@ -41,7 +44,7 @@ export function useWorkspace(
 
     const observer = new ResizeObserver(() => Blockly.svgResize(ws));
     observer.observe(el);
-    const stopFollow = followColorScheme(ws);
+    const stopFollow = followColorScheme(ws, look);
 
     return () => {
       observer.disconnect();
