@@ -203,10 +203,36 @@ test('Scratch風: 関数を置いてブロックの一覧が作り直されて�
   await page.locator('.blocklyToolboxCategory', { hasText: '関数' }).click();
   await page.waitForTimeout(800);
   await dragToWorkspace(page, inFlyout(page, '関数').first(), 150, 120);
+  // 作業場が狭いと、ブロックを置いたところで一覧が閉じるので、もう一度開く (閉じている間は作り直さず、開くときに作り直す)
+  await page.locator('.blocklyToolboxCategory', { hasText: '関数' }).click();
 
   // 一覧が作り直され、呼び出しのブロックが増える。ほかのブロックは、それぞれ 1 つずつのまま
   // (前は、テンプレートの先頭のコメントブロックが、下のプログラムごと「コメント文」の場所で使い回され、一覧が重なって崩れた)
   await expect(inFlyout(page, '何かする')).toHaveCount(3);
   await expect(inFlyout(page, 'コメント文')).toHaveCount(1);
   await expect(inFlyout(page, 'アイテム発見')).toHaveCount(1);
+});
+
+test('Scratch風: 作業場が狭いと、ブロックの一覧は開け閉めになる (分類で開き、置くと閉じる)', async ({ page }) => {
+  const flyout = page.locator('.blocklyFlyout').first();
+  // 横向きの iPad の大きさ (作業場は 700px より狭い): 最初は閉じている
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/create');
+  await page.locator('.blocklySvg').first().waitFor();
+  await expect(flyout).toBeHidden();
+  await expect(page.locator('.blocklyToolboxSelected')).toHaveCount(0);
+
+  // 分類を押すと、その分類が選ばれて開く
+  await page.locator('.blocklyToolboxCategory', { hasText: '繰り返し' }).click();
+  await expect(flyout).toBeVisible();
+  await expect(page.locator('.blocklyToolboxSelected')).toHaveText('繰り返し');
+
+  // ブロックを作業面に置くと、閉じる
+  await dragToWorkspace(page, inFlyout(page, 'ずっと繰り返す').first(), 120, 150, { x: 5, y: 5 });
+  await expect(onWorkspace(page, 'ずっと繰り返す')).toHaveCount(1);
+  await expect(flyout).toBeHidden();
+
+  // 広い画面にすると、いつも開いている
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(flyout).toBeVisible();
 });
