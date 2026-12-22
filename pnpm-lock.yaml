@@ -32,8 +32,8 @@ importers:
         specifier: ^6.1.2
         version: 6.1.2(vite@8.3.5(@types/node@22.20.5)(esbuild@0.21.5)(tsx@4.23.15))
       blockly:
-        specifier: 11.2.2
-        version: 11.2.2
+        specifier: 13.5.1
+        version: 13.5.1(jsdom@25.0.1)
       electron:
         specifier: ^33.0.2
         version: 33.4.11
@@ -105,8 +105,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/referee
       blockly:
-        specifier: 11.2.2
-        version: 11.2.2
+        specifier: 13.5.1
+        version: 13.5.1(jsdom@25.0.1)
       fflate:
         specifier: 0.8.2
         version: 0.8.2
@@ -454,8 +454,8 @@ importers:
         specifier: ^1.2.5
         version: 1.2.5
       blockly:
-        specifier: 11.2.2
-        version: 11.2.2
+        specifier: 13.5.1
+        version: 13.5.1(jsdom@25.0.1)
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -1810,9 +1810,11 @@ packages:
   bl@4.1.0:
     resolution: {integrity: sha512-1W07cM9gS6DcLperZfFSj+bWLtaPGSOHWhPiGzXmvVJbRLdG82sH/Kn8EtW1VqWVA54AKf2h5k5BbnIbwF3h6w==}
 
-  blockly@11.2.2:
-    resolution: {integrity: sha512-YJW9jMz4qoBXzOOUqxWBOHL35QhOOTAg2a6sVAFJh+/uNTXW0z506JS7qkqZI4PQ9fnUhDqmhF8a0qWSTL1tjg==}
-    engines: {node: '>=18'}
+  blockly@13.5.1:
+    resolution: {integrity: sha512-rZ2ZT2y3D6LUyt2ZdmgWQ95FQBBWPObnl/kyZVT2UPdInc6ZJioyn4+nWbU90fjKCW296Qug5g+GletnvXBavA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      jsdom: '>=27.4.0 <32.0.0'
 
   bluebird-lst@1.0.9:
     resolution: {integrity: sha512-7B1Rtx82hjnSD4PGLAjVWeYH3tHAcVUmChh85a3lltKQm6FresXh9ErQo6oAv6CqxttczC3/kEg8SY5NluPuUw==}
@@ -4787,14 +4789,9 @@ snapshots:
       inherits: 2.0.4
       readable-stream: 3.6.2
 
-  blockly@11.2.2:
+  blockly@13.5.1(jsdom@25.0.1):
     dependencies:
       jsdom: 25.0.1
-    transitivePeerDependencies:
-      - bufferutil
-      - canvas
-      - supports-color
-      - utf-8-validate
 
   bluebird-lst@1.0.9:
     dependencies:

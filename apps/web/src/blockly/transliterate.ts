@@ -81,7 +81,7 @@ async function romanize(raw: string): Promise<string> {
 /** ワークスペースの変数名・関数名を集める */
 function namesIn(workspace: Blockly.Workspace): string[] {
   const names: string[] = [];
-  for (const v of Blockly.Variables.allUsedVarModels(workspace) ?? []) names.push(v.name);
+  for (const v of Blockly.Variables.allUsedVarModels(workspace) ?? []) names.push(v.getName());
   for (const n of Blockly.Variables.allDeveloperVariables(workspace)) names.push(n);
   const [noReturn, withReturn] = Blockly.Procedures.allProcedures(workspace);
   for (const p of [...noReturn, ...withReturn]) names.push(p[0]);

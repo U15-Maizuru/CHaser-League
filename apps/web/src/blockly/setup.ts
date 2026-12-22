@@ -99,7 +99,9 @@ export function createWorkspace(container: HTMLElement, mode: Mode, toolboxXml?:
   return Blockly.inject(container, {
     toolbox: Blockly.utils.xml.textToDom(toolboxXml ?? (mode === 'expert' ? expertToolbox : basicToolbox)),
     theme: currentTheme(),
-    // ゴミ箱・拡大縮小のアイコン (sprites.png) の置き場。既定は外部サイト (blockly-demo.appspot.com) なので、同梱の複製を使う
+    // ブロックの形。Blockly 13 で既定が thrasos に変わったので、11 までの既定 (geras) を明示する
+    renderer: 'geras',
+    // ゴミ箱・拡大縮小のアイコン (sprites.svg) の置き場。既定は外部サイト (blockly-demo.appspot.com) なので、同梱の複製を使う
     media: import.meta.env.BASE_URL + 'blockly-media/',
     grid: { spacing: 25, length: 3, colour: '#c5c9e3', snap: true },
     trashcan: true,
