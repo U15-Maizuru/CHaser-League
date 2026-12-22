@@ -1,6 +1,6 @@
 {
   "name": "@league/station",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "private": true,
   "type": "module",
   "description": "常設の PC (Windows) 用アプリ。トレイに常駐して、保守プログラムと実行プログラムを動かす・見張る",
