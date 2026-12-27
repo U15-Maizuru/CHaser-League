@@ -20,6 +20,8 @@ export interface Entry {
   candidate?: true;
   /** 前の版で順位がついていた人が、プログラムを入れ替えたもの。配置試合 (placementGames) を待たずに、順位表に残す */
   keepsRank?: true;
+  /** 組み込みの AI だけ: いまのプログラムの印 (中身から作る値)。変わったら、測り直す。前の版の保存には、ない */
+  program?: string;
   status: EntryStatus;
   suspendedReason?: string;
   createdAt: number;
