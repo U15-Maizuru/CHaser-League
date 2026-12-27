@@ -204,4 +204,38 @@ describe('控え', () => {
     expect(all).not.toContain(cand.id);
     expect(userIdOf(101)).toBe(cand.id.split('.')[0]);
   });
+
+  it('順位の状態と「新しいプログラム」の印: はじめてはあと何試合か、入れ替えても順位が残って印がつく。最後の試合の時刻に、控えの試合は数えない', async () => {
+    await h.start({ anchors: [ANCHORS.find((a) => a.id === 'wallhug')!], anchorsEnabled: true });
+    await setGroup(1);
+    const player = await login(101);
+    const rep = (await entry(player)).json.entry;
+    expect(rep.progress).toEqual({ state: 'placement', gamesLeft: 10 });
+    const ranking = async () => (await player.req('GET', '/api/league/ranking')).json;
+    expect((await ranking()).lastPairAt).toBeNull();
+
+    const league = h.s!.service.league;
+    const anchorId = league.allEntries().find((e) => e.fixed)!.id;
+    let n = 0;
+    const play = (id: string) => {
+      clock.ms += 60_000;
+      const game = (cool: string, hot: string): GameOutcome => ({ cool, hot, winner: 'cool', reason: 'score', durationMs: 1000 });
+      league.applyPairResult({ pairId: `q${++n}`, a: id, b: anchorId, seed: n, estimatedSeconds: 10 }, [game(id, anchorId), game(anchorId, id)], clock.ms);
+    };
+    for (let i = 0; i < 5; i++) play(rep.id);
+    const at = clock.ms;
+    const mine = async (id: string) => (await player.req('GET', '/api/league/me')).json.entries.find((e: { id: string }) => e.id === id);
+    expect((await mine(rep.id)).progress.state).toBe('moving');
+    expect((await ranking()).lastPairAt).toBe(at);
+    expect((await ranking()).ranked[0].fresh).toBeUndefined();
+
+    const cand = (await entry(player, true)).json.entry;
+    play(cand.id);
+    expect((await ranking()).lastPairAt).toBe(at);
+
+    const next = (await entry(player)).json.entry;
+    expect(next.progress).toEqual({ state: 'fresh', gamesLeft: 10 });
+    expect((await ranking()).ranked).toEqual([expect.objectContaining({ id: next.id, rank: 1, fresh: true })]);
+    expect((await mine(rep.id)).progress).toBeUndefined(); // 入れ替え済みには付けない
+  });
 });

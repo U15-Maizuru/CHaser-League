@@ -8,7 +8,7 @@
 
 import { SELF_JOIN, rankingCovers, type FlagView, type RankingScope } from '@league/invite';
 import { checkBotSource, type BotLanguage } from '@league/driver';
-import { DAY_MS, League, type Entry, type RankingResult } from '@league/league';
+import { DAY_MS, League, type Entry, type EntryProgress, type RankingResult } from '@league/league';
 import type { ClaimResponse } from '@league/runner-protocol';
 import { Anchors, type AnchorRankingRow } from './anchors.js';
 import type { ServiceConfig } from './config.js';
@@ -48,6 +48,8 @@ export type PublicEntry = Pick<Entry, 'id' | 'name' | 'rating' | 'rd' | 'status'
   candidate?: true;
   /** 控えの数の上限を超えているので、試合をお休みしている控え */
   benched?: true;
+  /** 順位の状態 (動いているプログラムだけ)。控えでは、落ち着いたか (AI との試合が十分か) を見る */
+  progress?: EntryProgress;
 };
 
 /** 組み込みの AI 1 体との成績 (残っている試合の記録から。代表と控えを、同じ相手で比べるため) */
@@ -77,6 +79,8 @@ export interface ServiceRanking {
   provisional: PublicRow[];
   /** 組み込みの AI (順位はつけない。段階・戦い方・説明つき) */
   anchors: AnchorRankingRow[];
+  /** 最後の試合の時刻 (ms)。順位表にのらない控えの試合は数えない。なければ null */
+  lastPairAt: number | null;
 }
 
 export type { PeopleDirectory, ProfileView, Viewer } from './names.js';
@@ -207,6 +211,7 @@ export class LeagueService {
       ...(sub?.proxy ? { proxy: true as const } : {}),
       ...(e.candidate ? { candidate: true as const } : {}),
       ...(benched.has(e.id) ? { benched: true as const } : {}),
+      ...(e.status === 'active' ? { progress: this.league.progressOf(e.id, this.now()) } : {}),
     };
   }
 
@@ -513,7 +518,14 @@ export class LeagueService {
       ranked: r.ranked.filter(listed).map((row, i) => ({ ...strip(row), rank: i + 1, ...(overall ? { overallRank: overall.get(row.id) ?? 0 } : {}) })),
       provisional: r.provisional.filter(listed).map((row) => ({ ...strip(row), ...(overall ? { overallRank: 0 } : {}) })),
       anchors: this.anchors.rankingRows(r.anchors),
+      lastPairAt: this.lastPairAt(),
     };
+  }
+
+  /** 最後の試合の時刻。控えの試合は除く (順位表に関係がなく、本人のほかには見せないので) */
+  private lastPairAt(): number | null {
+    const isCandidate = (id: string): boolean => this.league.entry(id)?.candidate === true;
+    return this.league.allPairs().findLast((p) => !isCandidate(p.a) && !isCandidate(p.b))?.at ?? null;
   }
 
   /**

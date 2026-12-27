@@ -18,6 +18,8 @@ export interface Entry {
    * 控えの試合では、相手の組み込みの AI のレーティング・成績は動かさない。ないときは代表 (前の版の保存には、ない)
    */
   candidate?: true;
+  /** 前の版で順位がついていた人が、プログラムを入れ替えたもの。配置試合 (placementGames) を待たずに、順位表に残す */
+  keepsRank?: true;
   status: EntryStatus;
   suspendedReason?: string;
   createdAt: number;
@@ -72,6 +74,15 @@ export interface PairPlan {
   estimatedSeconds: number;
 }
 
+/**
+ * 順位の状態。placement: はじめてで、まだ順位がつかない / fresh: 入れ替えたばかり / moving: まだ動く / settled: 落ち着いた。
+ * gamesLeft: 配置試合まで、あと何試合か (placement と fresh のときだけ、1 以上)
+ */
+export interface EntryProgress {
+  state: 'placement' | 'fresh' | 'moving' | 'settled';
+  gamesLeft: number;
+}
+
 export type IdleReason = 'no-entries' | 'satisfied' | 'budget' | 'daily-cap' | 'backoff';
 
 export type PlanResult =
@@ -93,6 +104,8 @@ export interface RankingRow {
   wins: number;
   draws: number;
   losses: number;
+  /** 入れ替えたばかりのプログラム (まだ配置試合に足りない)。順位は、前の版のレーティングを引き継いだもの */
+  fresh?: true;
 }
 
 export interface RankingResult {

@@ -34,8 +34,13 @@ export interface LeagueConfig {
   // ---- 対戦の選び方 ----
   /** この試合数に達するまでは「新人」として優先して対戦させる */
   placementGames: number;
-  /** この RD 以下になったら、レーティングは収束したとみなして、それ以上は増やさない */
+  /**
+   * この RD 以下になったら、レーティングは落ち着いたとみなす。落ち着いたプログラムのためには、もう試合をしない。
+   * 新しいプログラムの相手はするが、その試合では、落ち着いた側のレーティングは動かさない
+   */
   rdTarget: number;
+  /** 順位表にのらないもの (控え・許可待ちの人) の、落ち着いたとみなす RD。だいたいの強さがわかればよいので、ゆるくする */
+  trialRdTarget: number;
   /** 優先度の重み */
   weights: { placement: number; uncertainty: number };
   /** 相手の候補は、レーティングが近い順にこの人数まで見る (人数が多いときの計算量の上限) */
@@ -47,7 +52,7 @@ export interface LeagueConfig {
   initialRating: number;
   initialRd: number;
   rdMin: number;
-  /** 試合をしない1日あたりの、RD の増え方 (Glicko の c) */
+  /** 試合をしない1日あたりの、RD の増え方 (Glicko の c)。プログラムの強さは、入れ替えないかぎり変わらないので、既定は 0 (増やさない) */
   rdGrowthPerDay: number;
   /** 提出を更新したとき、前のレーティングを引き継いで、RD をこの値に戻す */
   newVersionRd: number;
@@ -88,7 +93,8 @@ export const DEFAULT_CONFIG: LeagueConfig = {
   initialGameSeconds: 10,
 
   placementGames: 10,
-  rdTarget: 80,
+  rdTarget: 50,
+  trialRdTarget: 80,
   weights: { placement: 1, uncertainty: 0.8 },
   neighborWindow: 24,
   seedBase: 20_260_101,
@@ -96,8 +102,8 @@ export const DEFAULT_CONFIG: LeagueConfig = {
   initialRating: 1500,
   initialRd: 350,
   rdMin: 30,
-  rdGrowthPerDay: 34.6,
-  newVersionRd: 200,
+  rdGrowthPerDay: 0,
+  newVersionRd: 120,
 
   suspendAfterFailures: 6,
   backoffBaseMs: 60_000,
