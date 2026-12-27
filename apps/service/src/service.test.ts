@@ -168,11 +168,22 @@ describe('Web サービス', () => {
     expect((await claimRaw(s)).json).toMatchObject({ job: null, reason: 'backoff' });
   }, 60_000);
 
+  it('同じ実行プログラムが途中で問い合わせ直したら (PC をつけ直したなど)、その試合を取り消して、すぐ次を渡す。続けて何度もなら、不具合とみなす', async () => {
+    clock.ms += 10 * 60_000;
+    const first = (await claimRaw(s)).json!.job!;
+    expect((await claimRaw(s, undefined, 'other-pc')).json).toMatchObject({ job: null, reason: 'busy' }); // ほかの実行プログラムには渡さない
+    const second = (await claimRaw(s)).json!.job!;
+    expect(second.jobId).not.toBe(first.jobId);
+    expect((await reportRaw(s, first.jobId, { ok: false, error: 'late' })).status).toBe(409); // 取り消した試合の結果は、受け付けない
+    expect((await claimRaw(s)).json!.job).not.toBeNull();
+    expect((await claimRaw(s)).json).toMatchObject({ job: null, reason: 'backoff' });
+    clock.ms += 60 * 60_000;
+  });
+
   it('実行プログラムが期限までに返さないと取り消し、あとから届いた結果は受け付けない', async () => {
     clock.ms += 10 * 60_000; // 前のテストの待ち時間を過ぎる
     const job = (await claimRaw(s)).json!.job!;
     expect(job).not.toBeNull();
-    expect((await claimRaw(s)).json).toMatchObject({ job: null, reason: 'busy' });
     clock.ms += config.leaseMs + 1;
     expect((await claimRaw(s)).json).toMatchObject({ job: null, reason: 'backoff' });
     expect((await reportRaw(s, job.jobId, { ok: false, error: 'late' })).status).toBe(409);

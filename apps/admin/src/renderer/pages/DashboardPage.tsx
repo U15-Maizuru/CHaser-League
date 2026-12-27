@@ -1,49 +1,63 @@
 import type { AdminStatus, LeagueSettings } from '../../shared/ipc';
+import { elapsedText, isBackupOld, matchesText, pcState, type PcState } from '@league/invite/client';
 import { Banner, PageHead } from '../components/Card';
 import { useLeagueSettings, useServerStatus } from '../hooks';
 import { bytesText, dateTime } from '../format';
 import type { Dest } from '../nav';
 
-/** 試合の実行プログラムとの通信が、これ以上なければ、途絶えたとみなす (分)。管理アプリの通知と同じ値 */
-export const RUNNER_STALE_MINUTES = 10;
-
-const ageText = (ms: number): string => {
-  const m = Math.floor(ms / 60_000);
-  if (m < 1) return 'たったいま';
-  if (m < 60) return `${m} 分前`;
-  return `${Math.floor(m / 60)} 時間${m % 60} 分前`;
-};
-
-/** 保守プログラム (常設の PC) の状態 (ok: 報告がある / stale: 途絶えている / none: まだ報告がない) */
-export function agentState(status: AdminStatus): { tone: 'ok' | 'stale' | 'none'; text: string; since: string | null } {
-  const last = status.agent.lastSeenAt;
-  if (last === null) return { tone: 'none', text: '報告なし', since: null };
-  const since = ageText(status.now - last);
-  return status.now - last >= RUNNER_STALE_MINUTES * 60_000 ? { tone: 'stale', text: `報告が途絶えています (最後の報告は ${since})`, since } : { tone: 'ok', text: `報告があります (最後の報告は ${since})`, since };
+/** PC の状態と、画面に出す文・最後に通信した時刻 (「3 分前」)。動かせるときだけの設定かどうかは、使う側で見る */
+type Seen = { tone: PcState; text: string; since: string | null };
+function seenOf(what: '報告' | '通信', last: number | null, now: number): Seen {
+  const tone = pcState(last, now);
+  if (last === null) return { tone, text: `${what}なし`, since: null };
+  const since = elapsedText(now - last);
+  return { tone, text: `${what}が${tone === 'stale' ? '途絶えています' : 'あります'} (最後の${what}は ${since})`, since };
 }
 
-/** 試合の実行プログラムとの通信の状態 (ok: 通信がある / stale: 途絶えている / none: まだ通信がない) */
-export function runnerState(status: AdminStatus): { tone: 'ok' | 'stale' | 'none'; text: string; since: string | null } {
-  const last = status.runner.lastSeenAt;
-  if (last === null) return { tone: 'none', text: '通信なし', since: null };
-  const since = ageText(status.now - last);
-  return status.now - last >= RUNNER_STALE_MINUTES * 60_000 ? { tone: 'stale', text: `通信が途絶えています (最後の通信は ${since})`, since } : { tone: 'ok', text: `通信があります (最後の通信は ${since})`, since };
-}
+/** 保守プログラム (常設の PC) の状態 */
+const agentState = (status: AdminStatus): Seen => seenOf('報告', status.agent.lastSeenAt, status.now);
+/** 試合の実行プログラム (試合をする PC) の状態 */
+const runnerState = (status: AdminStatus): Seen => seenOf('通信', status.runner.lastSeenAt, status.now);
 
 type Card = { label: string; value: string; sub: string; tone: 'ok' | 'warn' | 'dim' };
 
 /** ホームのカード: 試合をする PC (実行プログラム)。試合が進むかどうかに関わる */
 export function runnerCard(status: AdminStatus, r: ReturnType<typeof runnerState>): Card {
   const label = '試合をする PC';
+  // 動かせるときだけ動かす設定なら、止まっているのはふつうのこと (警告にしない)
+  if (status.matchPc === 'whenever' && r.tone !== 'ok') {
+    const last = r.since === null ? '' : `最後の通信: ${r.since}。`;
+    const waiting = status.matches?.waiting ?? 0;
+    return { label, value: '停止中', sub: waiting > 0 ? `${last}動かすと、残りの試合を進めます` : `${last}待っている試合はありません`, tone: 'dim' };
+  }
   if (r.tone === 'none') return { label, value: '未接続', sub: '実行プログラムを動かすと、試合が始まります', tone: 'dim' };
   if (r.tone === 'stale') return { label, value: '応答なし', sub: `最後の通信: ${r.since}。試合が進みません`, tone: 'warn' };
   return { label, value: status.runner.busy ? '試合中' : '待機中', sub: `最後の通信: ${r.since}`, tone: 'ok' };
 }
 
+/** ホームのカード: 残りの試合。前の版のサーバーは返さないので、そのときは出さない */
+export function matchesCard(status: AdminStatus): Card | null {
+  const m = status.matches;
+  if (!m) return null;
+  const text = matchesText(m);
+  const last = m.lastPairAt === null ? '' : `。最後の試合: ${elapsedText(status.now - m.lastPairAt)}`;
+  return { label: '残りの試合', value: text.value, sub: `${text.sub}${last}`, tone: m.state === 'done' ? 'ok' : 'dim' };
+}
+
+/** ホームのカード: 最後のバックアップ (常設の PC・管理アプリのどれで取っても) */
+export function backupCard(status: AdminStatus): Card | null {
+  const at = status.lastBackupAt;
+  if (at === undefined) return null;
+  const label = '最後のバックアップ';
+  if (at === null) return { label, value: '記録なし', sub: 'まだ取っていないか、わかりません', tone: 'dim' };
+  return isBackupOld(at, status.now) ? { label, value: elapsedText(status.now - at), sub: `${dateTime(at)}。新しく取ってください`, tone: 'warn' } : { label, value: elapsedText(status.now - at), sub: dateTime(at), tone: 'ok' };
+}
+
 /** ホームのカード: 常設の PC (保守プログラム)。バックアップと自動復元をする。使わなくても、この PC の管理アプリでバックアップを取れる */
-export function agentCard(a: ReturnType<typeof agentState>): Card {
+export function agentCard(a: ReturnType<typeof agentState>, whenever = false): Card {
   const label = '常設の PC (バックアップ)';
   if (a.tone === 'none') return { label, value: '未使用', sub: 'この PC の管理アプリでも、バックアップを取れます', tone: 'dim' };
+  if (a.tone === 'stale' && whenever) return { label, value: '停止中', sub: `最後の報告: ${a.since}。止まっているあいだは、この PC の管理アプリでバックアップを取れます`, tone: 'dim' };
   if (a.tone === 'stale') return { label, value: '応答なし', sub: `最後の報告: ${a.since}。バックアップが止まっているかもしれません`, tone: 'warn' };
   return { label, value: '稼働中', sub: `最後の報告: ${a.since}`, tone: 'ok' };
 }
@@ -76,10 +90,11 @@ function Alerts({ status, settings, go }: { status: AdminStatus; settings: Leagu
     return ` あと約 ${Math.ceil((until - status.now) / 3_600_000)} 時間で終わります。続けるなら、「サーバー」で期限を延ばしてください。`;
   };
   const agent = agentState(status);
+  const whenever = status.matchPc === 'whenever';
   return (
     <>
-      {agent.tone === 'stale' ? <Banner tone="warn">保守プログラム (常設の PC) の{agent.text}。バックアップと自動復元が止まっているかもしれません。</Banner> : null}
-      {runner.tone === 'stale' ? <Banner tone="warn">試合の実行プログラム (試合をするマシン) との{runner.text}。試合が進んでいないかもしれません。</Banner> : null}
+      {agent.tone === 'stale' && !whenever ? <Banner tone="warn">保守プログラム (常設の PC) の{agent.text}。バックアップと自動復元が止まっているかもしれません。</Banner> : null}
+      {runner.tone === 'stale' && !whenever ? <Banner tone="warn">試合の実行プログラム (試合をするマシン) との{runner.text}。試合が進んでいないかもしれません。</Banner> : null}
       {status.paused ? <Banner tone="warn">試合を一時停止しています。実行プログラムには、新しい試合を割り当てません（「サーバー」→「試合」で再開）。</Banner> : null}
       {settings?.publicRanking.active ? (
         <Banner tone="warn">
@@ -115,6 +130,8 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
   const s = status.value;
   const runner = s ? runnerState(s) : null;
   const agent = s ? agentState(s) : null;
+  const matches = s ? matchesCard(s) : null;
+  const backup = s ? backupCard(s) : null;
 
   return (
     <section>
@@ -150,8 +167,10 @@ export function DashboardPage({ refreshKey, go }: { refreshKey: number; go: (p: 
               tone={pendingTotal(s) > 0 ? 'warn' : undefined}
               onOpen={() => go(requestsDest(s))}
             />
+            {matches ? <Stat {...matches} /> : null}
             <Stat {...runnerCard(s, runner!)} onOpen={() => go('server')} />
-            <Stat {...agentCard(agent!)} onOpen={() => go('server')} />
+            <Stat {...agentCard(agent!, s.matchPc === 'whenever')} onOpen={() => go('server')} />
+            {backup ? <Stat {...backup} onOpen={() => go('server')} /> : null}
             <Stat label="今日の試合" value={`${s.load.gamesToday} 試合`} sub={`稼働率 ${(s.load.dutyToday * 100).toFixed(1)}% / 平均 ${s.load.avgGameSeconds.toFixed(1)} 秒`} />
             <Stat label="対戦の対象" value={`${s.load.activeEntries} 人`} sub="対戦から外れていない参加者" onOpen={() => go('people')} />
             <Stat label="発行済みのコード" value={`${s.issuedCount} 件`} onOpen={() => go('people')} />

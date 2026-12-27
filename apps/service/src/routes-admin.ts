@@ -59,7 +59,10 @@ export function adminRouter(deps: AdminRouteDeps): Router {
   });
   // 完全バックアップ (戻せる形式)。ニックネーム・プログラムが入る。pairs=1 で棋譜も入れる
   router.get('/backup', (req, res) => {
-    sendCompressedJson(req, res, { ok: true, backup: createBackup(deps.dataDir, deps.now(), { includePairs: req.query.pairs === '1' }) });
+    const now = deps.now();
+    const backup = createBackup(deps.dataDir, now, { includePairs: req.query.pairs === '1' });
+    service.operations.markBackup(now);
+    sendCompressedJson(req, res, { ok: true, backup });
   });
 
   // 復元。ほかより大きな本文を受けるので、小さい上限の JSON の解析より先に置く。confirm がなければ、中身を確かめて返すだけ。
@@ -76,6 +79,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       fs.writeFileSync(path.join(deps.dataDir, 'pre-restore.json'), JSON.stringify(createBackup(deps.dataDir, deps.now(), { includePairs: true })), 'utf8');
       // latest: いちばん新しいバックアップだと、呼ぶ側が伝えたとき (戻したスマホと主催者を止めない)。伝えなければ、止める
       restoreBackup(deps.dataDir, backup, deps.now(), { latest: body.latest === true });
+      service.operations.markBackup(deps.now()); // 戻した中身は、バックアップにあるもの
       console.log(`[league] 管理アプリの操作で、${new Date(backup.createdAt).toISOString()} のバックアップから復元しました (復元前の状態は pre-restore.json)`);
       res.json({ ok: true, restored: true, summary, restarting: deps.onRestored !== undefined });
       if (deps.onRestored) res.once('finish', () => setTimeout(deps.onRestored!, 200));

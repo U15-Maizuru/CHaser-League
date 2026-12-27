@@ -251,6 +251,29 @@ export interface AdminStatus {
   expires: { publicRanking: number | null; join: number | null };
   /** 最後に資格を取り上げた時刻 (スマホの解除・主催者の停止や担当の変更など。ms)。サーバーが起動してからなければ null。変わったら、すぐにバックアップを取り直す。前の版のサーバーは返さない */
   accessRevokedAt?: number | null;
+  /** 残りの試合の状態 (前の版のサーバーは返さない) */
+  matches?: MatchesView;
+  /** 試合をする PC を、いつも動かすか、動かせるときだけか (前の版のサーバーは返さない。そのときは always とみなす) */
+  matchPc?: MatchPc;
+  /** 最後に、完全バックアップを取った (か、バックアップから戻した) 時刻 (ms)。わからなければ null */
+  lastBackupAt?: number | null;
+}
+
+/** 試合をする PC の動かし方。変わるのは、通知と、参加者への説明だけ (試合の進め方は同じ) */
+export type MatchPc = 'always' | 'whenever';
+
+/** 残りの試合の状態 */
+export interface MatchesView {
+  /** ranking: 順位表の試合がある / candidates: 残りは控えの試合だけ / capped: 残りはあるが、今日の上限に届いた / done: 必要な試合は終わった */
+  state: 'ranking' | 'candidates' | 'capped' | 'done';
+  /** まだ順位が落ち着いていない人の数 */
+  waiting: number;
+  /** まだ試合が要る控えの数 */
+  candidates: number;
+  /** 落ち着いていない人のうち、いちばん長く待っている時間 (ms)。いなければ null */
+  longestWaitMs: number | null;
+  /** 最後の試合の時刻 (ms)。なければ null */
+  lastPairAt: number | null;
 }
 
 /** 時間を決めて有効にするもの (ランキングの公開・参加の受付) の状態 */
@@ -351,6 +374,8 @@ export interface LeagueSettings {
   defaultActiveWithinDays: number;
   /** 試合を一時停止しているか (実行プログラムに、新しい試合を渡さない) */
   paused: boolean;
+  /** 試合をする PC の動かし方 (前の版のサーバーは返さない) */
+  matchPc?: MatchPc;
   /** リーグの画面の上に出しているお知らせ。出していなければ null (until: 期限 ms、null は消すまで) */
   notice: { text: string; until: number | null } | null;
   /** 「保護者・先生の方へ」に出す、運営者の名前と連絡先。決めていなければ null */
@@ -425,6 +450,8 @@ export interface LeagueSettingsInput {
   activeWithinDays?: number;
   /** 試合の一時停止 (true) / 再開 (false) */
   paused?: boolean;
+  /** 試合をする PC を、いつも動かす / 動かせるときだけ動かす */
+  matchPc?: MatchPc;
   /** 組み込みの AI を使う (true) / 使わない (false) */
   anchorsEnabled?: boolean;
   /** ランキングを、ログインなしで見せる時間 (1〜720 時間。0 で、すぐにやめる) */

@@ -370,8 +370,40 @@ describe('負荷の制御', () => {
     const league = setup(['a', 'b'], { maxGamesPerPlayerPerDay: 2, dutyCycle: 1, burstSeconds: 10_000 });
     const plan = nextPlan(league, NOW);
     league.applyPairResult(plan, games(plan, 'draw', 'score', 100), NOW);
-    expect(league.plan(NOW + MIN)).toMatchObject({ kind: 'idle', reason: 'satisfied' });
+    // 「終わり」ではなく「今日の分は終わり」。まだ試合が要るので
+    expect(league.plan(NOW + MIN)).toMatchObject({ kind: 'idle', reason: 'daily-cap' });
+    expect(league.workStatus(NOW + MIN)).toMatchObject({ state: 'capped', waiting: 2 });
     expect(league.plan(NOW + 13 * 60 * MIN)).toMatchObject({ kind: 'pair' }); // 翌日は再開
+  });
+
+  it('既定では、稼働率の上限で待たない (動かせる時間に、続けて試合をする)', () => {
+    const league = setup(['a', 'b', 'c', 'd']);
+    for (let i = 0; i < 6; i++) {
+      const plan = nextPlan(league, NOW + i * 60_000);
+      league.applyPairResult(plan, games(plan, 'draw', 'score', 30_000), NOW + (i + 1) * 60_000);
+    }
+  });
+
+  it('残りの試合の状態: 順位表の試合 → 控えの試合 → 終わり。待っている人の数と、いちばん長い待ち時間が出る', () => {
+    const league = setup(['p1', 'p2']);
+    league.ensureAnchor({ id: 'ai', name: 'AI', rating: 1500, now: NOW });
+    league.setCandidateLimit(() => 1);
+    league.submit({ id: 'c1', userId: 'u-p1', name: 'p1', now: NOW, candidate: true });
+    converge(league, 'ai', NOW);
+    expect(league.workStatus(NOW + 90 * MIN)).toEqual({ state: 'ranking', waiting: 2, candidates: 1, longestWaitMs: 90 * MIN });
+    expect([nextPlan(league, NOW).a, nextPlan(league, NOW).b]).not.toContain('c1'); // 控えは後回し
+    converge(league, 'p1', NOW);
+    converge(league, 'p2', NOW);
+    expect(league.workStatus(NOW)).toEqual({ state: 'candidates', waiting: 0, candidates: 1, longestWaitMs: null });
+    expect([nextPlan(league, NOW).a, nextPlan(league, NOW).b]).toContain('c1');
+    converge(league, 'c1', NOW);
+    expect(league.workStatus(NOW)).toEqual({ state: 'done', waiting: 0, candidates: 0, longestWaitMs: null });
+    expect(league.plan(NOW)).toMatchObject({ kind: 'idle', reason: 'satisfied' });
+  });
+
+  it('対戦の相手がいない人は、待っている人に数えない', () => {
+    const league = setup(['a']);
+    expect(league.workStatus(NOW)).toEqual({ state: 'done', waiting: 0, candidates: 0, longestWaitMs: null });
   });
 
   it('同じ2人の対戦は、1日あたり maxPairsPerPairPerDay ペアまで', () => {

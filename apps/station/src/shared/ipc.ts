@@ -1,5 +1,7 @@
 // メインと画面のあいだでやり取りするものの形。
 
+import type { Summary } from './summary.js';
+
 export type ServiceName = 'watcher' | 'runner';
 export type ServiceState = 'stopped' | 'starting' | 'running' | 'waiting' | 'error';
 
@@ -33,6 +35,8 @@ export interface SettingsInput {
 }
 
 export interface StationState {
+  /** 画面のいちばん上に出す、いまの状態 (試合をしているか・PC を切ってもよいか) */
+  summary: Summary;
   settings: SettingsView;
   watcher: ServiceStatus;
   runner: ServiceStatus;

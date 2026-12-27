@@ -104,6 +104,8 @@ export interface StoredSettings {
   joinPausedUntil?: number;
   /** 試合を一時停止している */
   paused?: true;
+  /** 試合をする PC を、動かせるときだけ動かす (なければ、いつも動かす) */
+  matchPc?: 'whenever';
   /** リーグの画面の上に出すお知らせ */
   notice?: Notice;
   /** 「保護者・先生の方へ」に出す、運営者の名前と連絡先 (リポジトリには書かず、管理アプリで決める) */
@@ -114,6 +116,16 @@ export interface StoredSettings {
   anchorsEnabled?: boolean;
   /** 保守プログラム (常設の PC) の設定。管理アプリで決めて、保守プログラムが読んで従う */
   watch?: WatchSettings;
+}
+
+/** 運営の覚え書き (どれも時刻 ms) */
+export interface OpsState {
+  /** 最後に、完全バックアップを取った (か、バックアップから戻した) 時刻 */
+  lastBackupAt?: number;
+  /** 試合を待っていることを、スマホに知らせた時刻 */
+  waitingNotifiedAt?: number;
+  /** バックアップが古いことを、スマホに知らせた時刻 */
+  backupAgeNotifiedAt?: number;
 }
 
 export interface Notice {
@@ -337,6 +349,19 @@ export class FileStore {
 
   saveSettings(settings: StoredSettings): void {
     this.write(path.join(this.dir, 'settings.json'), settings);
+  }
+
+  /**
+   * 運営の覚え書き (最後のバックアップの時刻・知らせた時刻)。完全バックアップには入れない:
+   * バックアップを取るたびに変わるので、入れると「前と同じ中身なら増やさない」が効かなくなるため
+   */
+  loadOpsState(): OpsState {
+    return this.read<OpsState>(path.join(this.dir, 'ops-state.json')) ?? {};
+  }
+
+  saveOpsState(changes: { [K in keyof OpsState]: OpsState[K] | null }): void {
+    const next = Object.fromEntries(Object.entries({ ...this.loadOpsState(), ...changes }).filter(([, v]) => v !== null));
+    this.write(path.join(this.dir, 'ops-state.json'), next);
   }
 
   /** 参加者ごとの設定 (userId → 設定) */

@@ -26,6 +26,7 @@ import type {
   IssuedView,
   LeagueContact,
   LeagueSettings,
+  MatchPc,
   LoginKeep,
   NameRequestBulkResult,
   NameRequestView,
@@ -69,6 +70,7 @@ export type {
   IssuedView,
   LeagueContact,
   LeagueSettings,
+  MatchPc,
   LoginKeep,
   NameRequestBulkResult,
   NameRequestView,
@@ -213,6 +215,8 @@ export interface AdminBridge {
   saveLeagueSettings(activeWithinDays: number): Promise<Result<LeagueSettings>>;
   /** 試合を一時停止する (true) / 再開する (false)。一時停止中は、実行プログラムに新しい試合を渡さない */
   setPaused(paused: boolean): Promise<Result<LeagueSettings>>;
+  /** 試合をする PC の動かし方 (いつも動かす / 動かせるときだけ) を変える */
+  setMatchPc(matchPc: MatchPc): Promise<Result<LeagueSettings>>;
   /** 組み込みの AI を使う (true) / 使わない (false) */
   setAnchorsEnabled(enabled: boolean): Promise<Result<LeagueSettings>>;
   /** 組み込みの AI を登録する (ソースは、サーバーのデータにだけ置く) */
@@ -367,6 +371,7 @@ export const METHODS = [
   'leagueSettings',
   'saveLeagueSettings',
   'setPaused',
+  'setMatchPc',
   'setNotice',
   'setContact',
   'setAnchorsEnabled',

@@ -203,6 +203,7 @@ export function RankingPage({ me }: { me: Me | null }) {
           <p className="league-sub">
             {tf('{time} の順位 (自動で更新します)', { time: clock(loadedAt) })}
             {data?.lastPairAt ? ` · ${tf('最後の試合: {time}', { time: dateTime(data.lastPairAt) })}` : ''}
+            {data?.batch ? ` · ${t('試合は、まとめて行います')}` : ''}
           </p>
         ) : null}
         {data ? (

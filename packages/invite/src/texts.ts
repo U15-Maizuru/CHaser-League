@@ -1,7 +1,7 @@
 // 管理の画面 (管理アプリ・スマホ)・主催者の画面・サービス・コマンドで共通に使う、状態や理由の言葉。Node に依存しない
 // (同じものを場所ごとに書くと、言い回しがずれていくので、ここだけで決める)
 
-import type { FlagLevel, IssuedStatus, OrganizerAdminView, OrganizerPersonView, ParticipantView } from './client-types.ts';
+import type { FlagLevel, IssuedStatus, MatchesView, OrganizerAdminView, OrganizerPersonView, ParticipantView } from './client-types.ts';
 import type { ReviewCause } from './review.ts';
 
 /** 許可待ちになったわけ */
@@ -53,4 +53,26 @@ export const ENTRY_LANGUAGE_TEXT: Record<string, string> = { python: 'Python', j
 /** 参加者のプログラムの言語の表示。まだエントリーしていない (null) ときは「—」、知らない言語はそのまま */
 export function entryLanguageText(language: string | null): string {
   return language === null ? '—' : (ENTRY_LANGUAGE_TEXT[language] ?? language);
+}
+
+/** 待ち時間の文 (「6 時間」「2 日」) */
+export function waitText(ms: number): string {
+  const h = Math.floor(ms / 3_600_000);
+  return h < 1 ? '1 時間未満' : h < 48 ? `${h} 時間` : `${Math.floor(h / 24)} 日`;
+}
+
+/** 残りの試合の文 (管理アプリとスマホのホーム)。value は短い見出し、sub はくわしいこと */
+export function matchesText(m: MatchesView): { value: string; sub: string } {
+  switch (m.state) {
+    case 'ranking':
+      return m.waiting > 0
+        ? { value: `あと ${m.waiting} 件`, sub: `新しいプログラムが試合を待っています (いちばん長い人で ${waitText(m.longestWaitMs ?? 0)})` }
+        : { value: 'AI の試合だけ', sub: '新しいプログラムの試合は終わりました' };
+    case 'candidates':
+      return { value: '控えの試合だけ', sub: `順位の試合は終わりました (控えはあと ${m.candidates} 件)` };
+    case 'capped':
+      return { value: '今日の分は終わり', sub: `残り ${m.waiting + m.candidates} 件は、明日以降に行います` };
+    case 'done':
+      return { value: 'なし', sub: '必要な試合は終わりました' };
+  }
 }

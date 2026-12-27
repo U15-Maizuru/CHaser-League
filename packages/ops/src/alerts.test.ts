@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExpiryAlert, RunnerAlert } from './alerts.js';
+import { BackupAgeAlert, ExpiryAlert, RunnerAlert, WaitingAlert, waitingText } from './alerts.js';
 
 describe('実行プログラムの止まった通知', () => {
   const MIN = 60_000;
@@ -88,5 +88,63 @@ describe('ExpiryAlert: 公開と受付の期限の 1 日前を、1 回ずつ知�
     alert.reset();
     alert.update({ ...none, join: until }, until - 10 * H);
     expect(calls).toEqual([]);
+  });
+});
+
+const memory = () => {
+  let at: number | null = null;
+  return { load: () => at, save: (v: number | null) => void (at = v) };
+};
+const HOUR = 3_600_000;
+
+describe('WaitingAlert', () => {
+  it('PC が止まっていて、待っている人がいるときだけ知らせる。待ちがなくなったら、次はまた知らせる', () => {
+    const seen: number[] = [];
+    const a = new WaitingAlert({ onWaiting: (n) => void seen.push(n), memory: memory() });
+    const at = (now: number, waiting: number, lastSeenAt: number | null, state = 'ranking') => a.update({ now, runner: { lastSeenAt }, matches: { state, waiting, longestWaitMs: HOUR } });
+    at(HOUR, 2, HOUR); // 動いている
+    expect(seen).toEqual([]);
+    at(2 * HOUR, 2, HOUR, 'capped'); // 今日はもう進まない
+    expect(seen).toEqual([]);
+    at(2 * HOUR, 2, HOUR);
+    at(3 * HOUR, 5, HOUR);
+    expect(seen).toEqual([2]);
+    at(4 * HOUR, 0, 4 * HOUR); // 終わった
+    at(5 * HOUR, 1, 4 * HOUR);
+    expect(seen).toEqual([2, 1]);
+  });
+
+  it('まだ PC の問い合わせがないとき (サーバーの再起動のあと) は、10 分待つ。前の版のサーバーでは、知らせない', () => {
+    const seen: number[] = [];
+    const a = new WaitingAlert({ onWaiting: (n) => void seen.push(n), memory: memory() });
+    const s = { runner: { lastSeenAt: null }, matches: { state: 'ranking', waiting: 1, longestWaitMs: 0 } };
+    a.update({ now: 0, ...s });
+    a.update({ now: 9 * 60_000, ...s });
+    expect(seen).toEqual([]);
+    a.update({ now: 10 * 60_000, runner: s.runner });
+    expect(seen).toEqual([]);
+    a.update({ now: 10 * 60_000, ...s });
+    expect(seen).toEqual([1]);
+  });
+
+  it('待ち時間の文', () => {
+    expect(waitingText(3, 6.5 * HOUR)).toBe('新しいプログラムが 3 件、試合を待っています (いちばん長い人で 6 時間)');
+    expect(waitingText(1, 0)).toContain('1 時間未満');
+    expect(waitingText(1, 72 * HOUR)).toContain('3 日');
+  });
+});
+
+describe('BackupAgeAlert', () => {
+  it('7 日たったら 1 回、そのあとは 7 日ごと。取ったら数え直す。わからなければ知らせない', () => {
+    const D = 24 * HOUR;
+    const seen: number[] = [];
+    const a = new BackupAgeAlert({ onOld: (d) => void seen.push(d), memory: memory() });
+    a.update(null, 100 * D);
+    a.update(undefined, 100 * D);
+    for (const d of [6, 7, 8, 13, 14]) a.update(0, d * D);
+    expect(seen).toEqual([7, 14]);
+    a.update(15 * D, 15 * D);
+    a.update(15 * D, 22 * D);
+    expect(seen).toEqual([7, 14, 7]);
   });
 });

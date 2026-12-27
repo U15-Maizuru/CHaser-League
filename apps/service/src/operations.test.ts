@@ -44,6 +44,32 @@ describe('運営の操作', () => {
     expect((await settings({ paused: 'yes' })).status).toBe(400);
   });
 
+  it('試合をする PC の動かし方: 既定は「いつも」。変えると状況・順位表に出て、再起動しても残る。最後のバックアップの時刻も出る (バックアップの中身は変えない)', async () => {
+    const config = await start();
+    const status = async () => (await admin().req('GET', '/api/admin/status')).json;
+    expect(await status()).toMatchObject({ matchPc: 'always', lastBackupAt: null, matches: { state: 'done', waiting: 0, lastPairAt: null } });
+    expect((await settings({ matchPc: 'whenever' })).json.matchPc).toBe('whenever');
+    expect((await settings({ matchPc: 'x' })).status).toBe(400);
+    await submitAs(101);
+    await submitAs(202);
+    expect((await status()).matches).toMatchObject({ state: 'ranking', waiting: 2 });
+
+    const files = async () => (await admin().req('GET', '/api/admin/backup')).json.backup.files;
+    const first = await files();
+    expect(await files()).toEqual(first);
+    expect(Object.keys(first)).not.toContain('ops-state.json');
+    expect((await status()).lastBackupAt).toBe(now());
+
+    await s!.close();
+    s = await startService(config, { now });
+    expect(await status()).toMatchObject({ matchPc: 'whenever', lastBackupAt: now() });
+    const player = new Client(url());
+    await player.login(101);
+    expect((await player.req('GET', '/api/league/ranking')).json.batch).toBe(true);
+    await settings({ matchPc: 'always' });
+    expect((await status()).matchPc).toBe('always');
+  });
+
   it('お知らせ: リーグの画面 (info) に出る。時間を決めると、過ぎたら消える。空で消す。長すぎ・時間が不正は断る', async () => {
     await start();
     const info = async () => (await new Client(url()).req('GET', '/api/league/info')).json.notice;

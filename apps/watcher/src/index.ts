@@ -12,6 +12,7 @@ import { AdminClient } from '@league/invite/client';
 import { BackupManager, ExpiryAlert, RevocationBackup, RunnerAlert, ServerEmptyAgainError } from '@league/ops';
 import { ConfigError, defaultAgentId, loadConfig } from './config.js';
 import { BackupLister, NoteBuffer, RestoreStore, runCycle, SettingsCache } from './cycle.js';
+import { STATE_PREFIX, type WatchState } from './state.js';
 
 let config;
 try {
@@ -51,6 +52,7 @@ const deps = {
   lister: new BackupLister(manager),
   revocation: new RevocationBackup(),
   agentId: config.agentId ?? defaultAgentId(),
+  onState: (state: WatchState | null) => console.log(STATE_PREFIX + JSON.stringify(state)),
   log,
 };
 

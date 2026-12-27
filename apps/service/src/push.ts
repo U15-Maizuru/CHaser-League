@@ -3,12 +3,14 @@
 // 知らせること (中身は、件数や時間だけ。ニックネームなどの個人の情報は、通知に入れない):
 //   - 強い警告が出て、試合を止めた人 (許可待ち)
 //   - 試合の実行プログラムが止まったこと・戻ったこと (packages/ops の RunnerAlert)
+//     試合をする PC を「動かせるときだけ」動かす設定なら、代わりに、試合を待っている人がいること (WaitingAlert)
+//   - 最後のバックアップから 7 日たったこと (BackupAgeAlert)
 //   - ランキングの公開・申請の受付が、期限の 1 日前になったこと (packages/ops の ExpiryAlert)
 //
 // 通知の鍵 (VAPID) は、最初に必要になったときに作って、データの置き場 (vapid.json) に保存する。
 // 通知の宛先 (ブラウザが渡す URL と鍵) は、端末の台帳 (devices.json) にある。
 
-import { ExpiryAlert, RunnerAlert } from '@league/ops';
+import { BackupAgeAlert, ExpiryAlert, RunnerAlert, WaitingAlert, waitingText, type AlertMemory } from '@league/ops';
 import { createRequire } from 'node:module';
 import type { AdminStatus, ReviewCause } from '@league/invite';
 import type { ServerLedger } from './server-ledger.js';
@@ -74,6 +76,8 @@ export interface NotifierDeps {
   devices: DeviceRegistry;
   sender: PushSender;
   ledger: ServerLedger;
+  /** 知らせた時刻の覚え書きを置く */
+  store: FileStore;
   now: () => number;
   /** いまの状況 (実行プログラムの最後の問い合わせ・期限) */
   status: () => AdminStatus;
@@ -87,6 +91,8 @@ export class MobileNotifier {
   private seenReviews: Set<string>;
   private readonly runnerAlert: RunnerAlert;
   private readonly expiryAlert: ExpiryAlert;
+  private readonly waitingAlert: WaitingAlert;
+  private readonly backupAlert: BackupAgeAlert;
 
   constructor(private readonly d: NotifierDeps) {
     // 起動の時点で確認待ちのものは、知らせない (再起動のたびに、同じ通知を送らないため)
@@ -94,6 +100,18 @@ export class MobileNotifier {
     this.runnerAlert = new RunnerAlert({
       onStale: (minutes) => this.broadcast({ title: '実行プログラムが止まっています', body: `試合の実行プログラムから、${minutes} 分、問い合わせがありません`, tag: 'runner', url: URL_HOME }, true),
       onRecovered: () => this.broadcast({ title: '実行プログラムが戻りました', body: '試合が再開しています', tag: 'runner', url: URL_HOME }, false),
+    });
+    const memory = (key: 'waitingNotifiedAt' | 'backupAgeNotifiedAt'): AlertMemory => ({
+      load: () => this.d.store.loadOpsState()[key] ?? null,
+      save: (at) => this.d.store.saveOpsState({ [key]: at }),
+    });
+    this.waitingAlert = new WaitingAlert({
+      onWaiting: (count, ms) => this.broadcast({ title: '試合を待っています', body: waitingText(count, ms), tag: 'waiting', url: URL_HOME }, false),
+      memory: memory('waitingNotifiedAt'),
+    });
+    this.backupAlert = new BackupAgeAlert({
+      onOld: (days) => this.broadcast({ title: 'バックアップが古くなっています', body: `最後のバックアップから ${days} 日たちました`, tag: 'backup-age', url: URL_HOME }, false),
+      memory: memory('backupAgeNotifiedAt'),
     });
     this.expiryAlert = new ExpiryAlert({
       onSoon: (key, hours) =>
@@ -112,7 +130,13 @@ export class MobileNotifier {
   /** 状況を見て、知らせることがあれば送る。送信は待たない (失敗は記録するだけ) */
   check(): void {
     const status = this.d.status();
-    this.runnerAlert.update(status.runner, status.now);
+    if (status.matchPc === 'whenever') {
+      this.runnerAlert.reset(); // PC を切ってあるのは、ふつうのこと
+      this.waitingAlert.update(status);
+    } else {
+      this.runnerAlert.update(status.runner, status.now);
+    }
+    this.backupAlert.update(status.lastBackupAt, status.now);
     this.expiryAlert.update(status.expires, status.now);
 
     // 強い警告で、新しく試合を止めた人。通知には数だけを入れる (呼び名やプログラムの中身は、画面で見る)。

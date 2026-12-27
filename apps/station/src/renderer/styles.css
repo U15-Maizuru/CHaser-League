@@ -5,6 +5,12 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 h2 { font-size: 15px; margin: 0; }
 .lead, .note { color: #5b6477; font-size: 13px; margin: 4px 0 10px; }
 .card { background: #fff; border: 1px solid #dfe4ee; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+.summary { border-radius: 8px; padding: 16px; margin: 12px 0; border: 1px solid #dfe4ee; border-left: 6px solid #8a93a8; background: #fff; }
+.summary.work { border-left-color: #2457d6; }
+.summary.wait { border-left-color: #c78a00; background: #fffaf0; }
+.summary.done { border-left-color: #146c2e; background: #f1fbf4; }
+.summary-title { font-size: 19px; font-weight: 700; margin: 0; }
+.summary-detail { font-size: 13px; margin: 6px 0 0; }
 .head { display: flex; justify-content: space-between; align-items: center; }
 label { display: block; font-size: 13px; margin: 10px 0 0; }
 label.check { display: flex; gap: 8px; align-items: center; }

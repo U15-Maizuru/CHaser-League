@@ -6,7 +6,12 @@ import { useAction } from '../../hooks';
 import type { SectionProps } from './types';
 import { useConfirm } from '../../components/ConfirmProvider';
 
-/** 試合: 一時停止と再開・対戦から外すまでの日数 */
+const MATCH_PC = [
+  { value: 'always', label: 'いつも動かす' },
+  { value: 'whenever', label: '動かせるときだけ' },
+] as const;
+
+/** 試合: 一時停止と再開・試合をする PC の動かし方・対戦から外すまでの日数 */
 export function MatchSection({ settings, onChange }: SectionProps) {
   const confirm = useConfirm();
   const { error, message, run } = useAction();
@@ -36,6 +41,35 @@ export function MatchSection({ settings, onChange }: SectionProps) {
           {settings.paused ? '再開する' : '一時停止する'}
         </button>
       </Card>
+
+      {/* 前の版のサーバーは matchPc を返さない。そのときは、変えられないので出さない */}
+      {settings.matchPc ? (
+        <Card
+          title="試合をする PC"
+          description="「動かせるときだけ」にすると、PC を止めていても警告を出さず、代わりに、試合を待っている人がいることを 1 日 1 回まで知らせます。参加者の画面には、試合をまとめて行うことを出します。試合の進め方は、どちらも同じです。"
+        >
+          <div className="seg" role="radiogroup" aria-label="試合をする PC の動かし方">
+            {MATCH_PC.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={settings.matchPc === o.value}
+                className={settings.matchPc === o.value ? 'seg__item seg__item--on' : 'seg__item'}
+                onClick={() =>
+                  void run(async () => {
+                    if (settings.matchPc === o.value) return;
+                    onChange(await unwrap(bridge.setMatchPc(o.value)));
+                    return `「${o.label}」にしました`;
+                  })
+                }
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <Card
         title="対戦から外すまでの日数"

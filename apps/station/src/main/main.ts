@@ -6,12 +6,14 @@
 //   - 子プロセスは、Electron 自身を Node として使って動かす (ELECTRON_RUN_AS_NODE)。Node の別途のインストールは要らない
 //   - ウィンドウを閉じても、トレイで動き続ける。終了は、トレイの「終了」
 
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, safeStorage, session, shell, Tray } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EVENT_LOG, EVENT_STATE, type LogLine, type ServiceName, type ServiceStatus, type SettingsInput, type StationState } from '../shared/ipc.js';
+import { STATE_PREFIX, type WatchState } from '../../../watcher/src/state.js';
+import { FinishNotice, summarize } from '../shared/summary.js';
 import { proxyEnvFor } from './proxy.js';
 import { SettingsStore } from './settings.js';
 import { runOnce, Service, type Spawner } from './supervisor.js';
@@ -49,6 +51,7 @@ function log(source: LogLine['source'], text: string): void {
 
 async function main(): Promise<void> {
   await app.whenReady();
+  app.setAppUserModelId('League.Station'); // Windows の通知に、アプリの名前を出すため
   const userData = app.getPath('userData');
   logFile = path.join(userData, 'logs', 'station.log');
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
@@ -90,7 +93,30 @@ async function main(): Promise<void> {
     runner: { state: 'stopped', message: '止まっています' },
     images: { state: 'stopped', message: '' },
   };
+  /** 保守プログラムから届いた、最後の状態 */
+  let watch: WatchState | null = null;
+  const finishNotice = new FinishNotice();
+  const summary = () => summarize(watch, statuses.watcher, statuses.runner);
+  const onWatchState = (json: string): void => {
+    try {
+      watch = JSON.parse(json) as WatchState | null;
+    } catch {
+      return; // 途中で切れた行は、次を待つ
+    }
+    push();
+    if (finishNotice.update(watch)) {
+      const s = summary();
+      log('station', `${s.title}。${s.detail}`);
+      if (Notification.isSupported()) {
+        const n = new Notification({ title: s.title, body: s.detail });
+        n.on('click', () => showWindow());
+        n.show();
+      }
+    }
+  };
+
   const state = (): StationState => ({
+    summary: summary(),
     settings: store.view(),
     watcher: statuses.watcher,
     runner: statuses.runner,
@@ -99,10 +125,11 @@ async function main(): Promise<void> {
   });
   const push = (): void => {
     win?.webContents.send(EVENT_STATE, state());
-    updateTray(statuses);
+    updateTray(statuses, summary().title);
   };
   const setStatus = (name: ServiceName | 'images', s: ServiceStatus): void => {
     statuses[name] = s;
+    if (name === 'watcher' && s.state !== 'running') watch = null; // 動き直したら、届くのを待つ (古い状態で「切ってもよい」と出さない)
     push();
     // つながらなくて待っているあいだに、プロキシの設定を読み直す (次の試しで、新しい設定を使う)
     if (s.state === 'waiting') void refreshProxy();
@@ -113,7 +140,7 @@ async function main(): Promise<void> {
     script: 'watcher.mjs',
     env: () => ({ ...proxyEnv, LEAGUE_SERVICE_URL: store.view().serverUrl, LEAGUE_ADMIN_TOKEN: store.adminToken(), WATCHER_DATA_DIR: path.join(userData, 'watcher'), WATCHER_ID: os.hostname() }),
     onStatus: (s) => setStatus('watcher', s),
-    onLine: (t) => log('watcher', t),
+    onLine: (t) => (t.startsWith(STATE_PREFIX) ? onWatchState(t.slice(STATE_PREFIX.length)) : log('watcher', t)),
   });
   const runner = new Service({
     spawn: spawner,
@@ -268,9 +295,9 @@ function createTray(onOpen: () => void, onQuit: () => void): void {
   );
 }
 
-function updateTray(s: Record<ServiceName | 'images', ServiceStatus>): void {
+function updateTray(s: Record<ServiceName | 'images', ServiceStatus>, title: string): void {
   const mark = (x: ServiceStatus): string => (x.state === 'running' ? '動作中' : x.state === 'stopped' ? '停止' : x.state === 'error' ? '要確認' : '待機中');
-  tray?.setToolTip(`${TITLE}\n保守プログラム: ${mark(s.watcher)}\n実行プログラム: ${mark(s.runner)}`);
+  tray?.setToolTip(`${TITLE}\n${title}\n保守プログラム: ${mark(s.watcher)}\n実行プログラム: ${mark(s.runner)}`);
 }
 
 app.on('window-all-closed', () => {

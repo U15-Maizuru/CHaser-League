@@ -8,7 +8,7 @@ import { MAX_DEVICES } from './devices.js';
 import { UserError } from './errors.js';
 import { handle, requireJson } from './http.js';
 import type { AdminRouteDeps } from './routes-admin.js';
-import { TimedSwitch } from './runtime-settings.js';
+import { Operations, TimedSwitch } from './runtime-settings.js';
 import { groupId } from './routes-admin-people.js';
 
 export function registerOperationRoutes(router: Router, deps: AdminRouteDeps): void {
@@ -30,9 +30,9 @@ export function registerOperationRoutes(router: Router, deps: AdminRouteDeps): v
     requireJson,
     handle((req, res) => {
       // 渡された設定だけ変える。どれかが正しくなければ、何も変えない (先に全部確かめる)
-      const body = (req.body ?? {}) as { activeWithinDays?: unknown; paused?: unknown; anchorsEnabled?: unknown; publicRankingHours?: unknown; joinHours?: unknown; resumeJoin?: unknown };
-      const { activeWithinDays: days, paused, anchorsEnabled, publicRankingHours, joinHours, resumeJoin } = body;
-      if (days === undefined && paused === undefined && anchorsEnabled === undefined && publicRankingHours === undefined && joinHours === undefined && resumeJoin === undefined) {
+      const body = (req.body ?? {}) as { activeWithinDays?: unknown; paused?: unknown; matchPc?: unknown; anchorsEnabled?: unknown; publicRankingHours?: unknown; joinHours?: unknown; resumeJoin?: unknown };
+      const { activeWithinDays: days, paused, matchPc, anchorsEnabled, publicRankingHours, joinHours, resumeJoin } = body;
+      if (days === undefined && paused === undefined && matchPc === undefined && anchorsEnabled === undefined && publicRankingHours === undefined && joinHours === undefined && resumeJoin === undefined) {
         throw new UserError('変える設定がありません');
       }
       if (resumeJoin !== undefined && resumeJoin !== true) throw new UserError('一般参加の再開の指定が正しくありません');
@@ -41,10 +41,12 @@ export function registerOperationRoutes(router: Router, deps: AdminRouteDeps): v
       if (days !== undefined && (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > ACTIVE_DAYS_MAX)) {
         throw new UserError(`対戦から外すまでの日数は、1〜${ACTIVE_DAYS_MAX} の整数にしてください`);
       }
+      const pc = matchPc === undefined ? undefined : Operations.checkMatchPc(matchPc);
       const publicHours = publicRankingHours === undefined ? undefined : TimedSwitch.checkHours(publicRankingHours, 'ランキングを公開する');
       if (joinHours !== undefined) TimedSwitch.checkHours(joinHours, '参加を受け付ける');
       if (days !== undefined) service.setActiveWithinDays(days);
       if (paused !== undefined) service.operations.setPaused(paused);
+      if (pc !== undefined) service.operations.setMatchPc(pc);
       if (anchorsEnabled !== undefined) service.anchors.setEnabled(anchorsEnabled);
       if (publicHours !== undefined) service.publicRanking.setHours(publicHours);
       if (joinHours !== undefined) join.setOpenHours(joinHours);

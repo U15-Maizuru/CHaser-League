@@ -316,22 +316,25 @@ describe('操作', () => {
     const t = setup({ respond: () => ({ json: { ok: true, paused: true } }) });
     expect(await t.handlers.saveLeagueSettings(60)).toMatchObject({ ok: true, value: { paused: true } });
     await t.handlers.setPaused(true);
+    await t.handlers.setMatchPc('whenever');
     await t.handlers.setNotice('メンテナンスをします', 3);
     await t.handlers.setNotice('');
     await t.handlers.setContact({ operator: '教室', email: 'a@example.org' });
     expect(t.calls.map((c) => [c.url.replace('https://league.example/api/admin', ''), c.body])).toEqual([
       ['/settings', { activeWithinDays: 60 }],
       ['/settings', { paused: true }],
+      ['/settings', { matchPc: 'whenever' }],
       ['/notice', { text: 'メンテナンスをします', hours: 3 }],
       ['/notice', { text: '' }],
       ['/contact', { operator: '教室', email: 'a@example.org', formUrl: '' }],
     ]);
     expect(await t.handlers.saveLeagueSettings(1.5)).toMatchObject({ ok: false });
     expect(await t.handlers.setPaused('x' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setMatchPc('x' as never)).toMatchObject({ ok: false });
     expect(await t.handlers.setNotice(5 as never)).toMatchObject({ ok: false });
     expect(await t.handlers.setNotice('a', 1.5)).toMatchObject({ ok: false });
     expect(await t.handlers.setContact({ email: 5 } as never)).toMatchObject({ ok: false });
-    expect(t.calls).toHaveLength(5);
+    expect(t.calls).toHaveLength(6);
   });
 
   it('順位表: 見る。CSV (BOM つき、順位・暫定) に、日付つきの名前で保存する', async () => {

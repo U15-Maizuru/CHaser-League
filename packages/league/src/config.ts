@@ -2,7 +2,10 @@
 
 export interface LeagueConfig {
   // ---- 負荷 ----
-  /** 実行環境が試合で忙しい時間の割合の上限 (0〜1)。例: 0.2 = 時間の20%まで */
+  /**
+   * 実行環境が試合で忙しい時間の割合の上限 (0〜1)。例: 0.2 = 時間の20%まで。既定は 1 (上限なし):
+   * 試合は新しいプログラムのためだけにするので、終われば自然に止まる。PC を動かせる時間に、まとめて進められるほうがよい
+   */
   dutyCycle: number;
   /** 使わなかった時間を貯めておける上限 (秒)。小さいほど、負荷が均一になる */
   burstSeconds: number;
@@ -24,8 +27,6 @@ export interface LeagueConfig {
   maxCandidateGamesPerEntryPerDay: number;
   /** 1人の控えを全部合わせて、1日に出られる試合数の上限 (控えを何本も出す人が、全体の上限を使い切らないように) */
   maxCandidateGamesPerUserPerDay: number;
-  /** 控えの試合の、選ばれやすさ (0〜1)。参加者どうしの試合より後回しにする */
-  candidatePriority: number;
   /** 同じ2人が1日に対戦できるペア数の上限 */
   maxPairsPerPairPerDay: number;
   /** 試合時間の見積もりの初期値 (秒)。実際の試合が増えると、実測の移動平均に置き換わる */
@@ -77,7 +78,7 @@ export interface LeagueConfig {
 }
 
 export const DEFAULT_CONFIG: LeagueConfig = {
-  dutyCycle: 0.2,
+  dutyCycle: 1,
   burstSeconds: 300,
   maxGamesPerDay: 1500,
   maxGamesPerPlayerPerDay: 40,
@@ -89,7 +90,6 @@ export const DEFAULT_CONFIG: LeagueConfig = {
   maxCandidateGamesPerDay: 200,
   maxCandidateGamesPerEntryPerDay: 10,
   maxCandidateGamesPerUserPerDay: 20,
-  candidatePriority: 0.3,
   initialGameSeconds: 10,
 
   placementGames: 10,

@@ -20,6 +20,9 @@ function render(state) {
     $('runner-on').checked = s.runnerEnabled;
     $('auto-start').checked = s.autoStart;
   }
+  $('summary').className = `summary ${state.summary.tone}`;
+  $('summary-title').textContent = state.summary.title;
+  $('summary-detail').textContent = state.summary.detail;
   $('admin-token').placeholder = s.hasAdminToken ? '設定済み (変えるときだけ入力)' : '';
   $('runner-token').placeholder = s.hasRunnerToken ? '設定済み (変えるときだけ入力)' : '';
   badge('watcher-badge', state.watcher);

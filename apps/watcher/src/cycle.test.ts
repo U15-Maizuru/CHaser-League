@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentReport, AgentReportReply, WatchSettings } from '@league/invite/client';
 import { BackupManager, ExpiryAlert, RevocationBackup, RunnerAlert } from '@league/ops';
 import { AGENT_PROTOCOL, BackupLister, DEFAULT_WATCH, NoteBuffer, resolveSettings, RestoreStore, runCycle, SettingsCache, type WatchClient } from './cycle.js';
+import type { WatchState } from './state.js';
 
 const FULL = { format: 'league-backup', version: 1, createdAt: 1, includesPairs: false, files: { 'league.json': {}, 'submissions/u1.1.json': { source: 'x' } } };
 const NOW = 1_000_000_000;
@@ -13,15 +14,19 @@ let dir: string;
 beforeEach(() => void (dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watcher-'))));
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-function setup(opts: { empty?: boolean; watch?: WatchSettings | null; runnerSeen?: number | null; request?: { name: string; requestedAt: number } | null; restoreFails?: boolean; revokedAt?: number } = {}) {
+function setup(opts: { empty?: boolean; watch?: WatchSettings | null; runnerSeen?: number | null; request?: { name: string; requestedAt: number } | null; restoreFails?: boolean; revokedAt?: number; matches?: { state: string; lastPairAt: number | null }; matchPc?: string; busy?: boolean; backupFails?: boolean } = {}) {
   const calls: string[] = [];
   const logs: string[] = [];
   const reports: AgentReport[] = [];
   let request = opts.request ?? null;
   const client: WatchClient = {
-    status: async () => ({ now: NOW, empty: opts.empty ?? false, runner: { lastSeenAt: opts.runnerSeen ?? null }, expires: { publicRanking: null, apply: null }, accessRevokedAt: opts.revokedAt ?? null }) as never,
+    status: async () => ({ now: NOW, empty: opts.empty ?? false, runner: { lastSeenAt: opts.runnerSeen ?? null, busy: opts.busy ?? false }, paused: false, matches: opts.matches && { waiting: 0, candidates: 0, longestWaitMs: null, ...opts.matches }, matchPc: opts.matchPc, expires: { publicRanking: null, apply: null }, accessRevokedAt: opts.revokedAt ?? null }) as never,
     watchSettings: async () => opts.watch ?? null,
-    backup: async () => (calls.push('backup'), FULL as never),
+    backup: async () => {
+      calls.push('backup');
+      if (opts.backupFails) throw new Error('取れません');
+      return FULL as never;
+    },
     restore: async (_b, confirm, o) => {
       calls.push(`restore:${String(confirm)}${o?.latest ? ':latest' : ''}`);
       if (opts.restoreFails) throw new Error('サーバーが断りました');
@@ -29,6 +34,7 @@ function setup(opts: { empty?: boolean; watch?: WatchSettings | null; runnerSeen
     },
     reportAgent: async (r): Promise<AgentReportReply> => (reports.push(r), { restoreRequest: request }),
   };
+  const states: (WatchState | null)[] = [];
   const manager = new BackupManager({ dir: path.join(dir, 'backups'), now: () => NOW });
   const notes = new NoteBuffer(() => NOW);
   const deps = {
@@ -42,10 +48,11 @@ function setup(opts: { empty?: boolean; watch?: WatchSettings | null; runnerSeen
     lister: new BackupLister(manager),
     revocation: new RevocationBackup(),
     agentId: 'station-1',
+    onState: (x: WatchState | null) => void states.push(x),
     now: () => NOW,
     log: (m: string) => (logs.push(m), notes.add(m)),
   };
-  return { deps, calls, logs, reports, manager, setRequest: (r: typeof request) => void (request = r) };
+  return { deps, states, calls, logs, reports, manager, setRequest: (r: typeof request) => void (request = r) };
 }
 
 const ON: WatchSettings = { backupHours: 6, backupKeep: 5, autoRestore: true };
@@ -86,11 +93,39 @@ describe('runCycle: バックアップと自動復元', () => {
     expect(t.calls).toEqual(['restore:true', 'restore:true:latest']);
   });
 
+  it('必要な試合が終わったら、間隔が来ていなくても、1 回バックアップを取る。取れたことが状態に出る', async () => {
+    const t = setup({ watch: { ...ON, backupHours: 0 }, matches: { state: 'done', lastPairAt: NOW - 60_000 } });
+    await runCycle(t.deps);
+    expect(t.calls).toEqual(['backup']);
+    expect(t.states.map((x) => x?.backedUp)).toEqual([false, true]);
+    await runCycle(t.deps);
+    expect(t.calls).toEqual(['backup']);
+  });
+
+  it('試合が残っているとき・試合の途中は、終わりのバックアップを取らない。取れなければ、理由が状態に出る', async () => {
+    const off = { ...ON, backupHours: 0 };
+    const playing = setup({ watch: off, matches: { state: 'ranking', lastPairAt: NOW } });
+    await runCycle(playing.deps);
+    const busy = setup({ watch: off, matches: { state: 'done', lastPairAt: NOW }, busy: true });
+    await runCycle(busy.deps);
+    expect([...playing.calls, ...busy.calls]).toEqual([]);
+    const failed = setup({ watch: off, matches: { state: 'done', lastPairAt: NOW }, backupFails: true });
+    await expect(runCycle(failed.deps)).rejects.toThrow('取れません');
+    expect(failed.states.at(-1)).toMatchObject({ backedUp: false, error: '取れません' });
+  });
+
+  it('PC を動かせるときだけ動かす設定なら、実行プログラムが止まったことは知らせない', async () => {
+    const t = setup({ runnerSeen: NOW - 12 * 60_000, watch: { ...ON, backupHours: 0 }, matchPc: 'whenever' });
+    await runCycle(t.deps);
+    expect(t.logs).toEqual([]);
+  });
+
   it('サーバーが空で、バックアップがあれば、自動で戻す', async () => {
     const t = setup({ empty: true, watch: ON });
     await t.manager.run(5, async () => FULL);
     await runCycle(t.deps);
     expect(t.calls).toEqual(['restore:true:latest']);
+    expect(t.states).toEqual([null]); // 戻している途中は、前の状態を当てにしない
     expect(t.logs.join('\n')).toContain('自動で戻しました');
   });
 

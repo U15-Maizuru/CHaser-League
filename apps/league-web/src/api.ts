@@ -129,6 +129,8 @@ export interface Ranking {
   anchors: AnchorRow[];
   /** 最後の試合の時刻 (ms)。まだなければ null */
   lastPairAt: number | null;
+  /** 試合を、まとめて行っている (試合をする PC を、動かせるときだけ動かしている) */
+  batch?: boolean;
 }
 
 export interface PairSummary {
