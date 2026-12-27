@@ -23,7 +23,7 @@ Web サービス (apps/service。Render など)                Docker の使え�
 
 ```bash
 pnpm build                                # Blockly CHaser の画面と、リーグの画面をビルドする (scripts/build-web.mjs)
-pnpm start                                # 起動 (= pnpm --filter @league/service start。tsx で動く)
+pnpm start                                # 起動 (= pnpm --filter @league/service start。tsx で動く。Render では、メモリを減らすため node を直接起動する: deploy.md)
 pnpm --filter @league/service test        # 統合テスト (実行プログラムとつないで試合を通す)
 ```
 
