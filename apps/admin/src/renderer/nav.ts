@@ -3,9 +3,10 @@ export type Page = 'home' | 'requests' | 'people' | 'groups' | 'ranking' | 'serv
 
 /**
  * 画面の移動先。Page に加えて、メニューの中の区切りまで指すもの。
- * reviews / names: 確認待ちの、許可待ち / 名前の申請。issue: グループの、コードを発行
+ * reviews / names: 確認待ちの、許可待ち / 名前の申請。issue: グループの、コードを発行。
+ * match / data / connection: サーバーの、試合 / データ / 接続と端末
  */
-export type Dest = Page | 'reviews' | 'names' | 'issue' | 'connection';
+export type Dest = Page | 'reviews' | 'names' | 'issue' | 'match' | 'data' | 'connection';
 
 export const TABS: readonly { page: Page; label: string }[] = [
   { page: 'home', label: 'ホーム' },

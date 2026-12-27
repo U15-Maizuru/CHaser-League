@@ -5,7 +5,7 @@
 
 import { CODE_STATUS_TEXT, NICKNAME_SCOPE_TEXT, RANKING_SCOPE_TEXT } from '@league/invite/client';
 import { useState } from 'react';
-import { candidatesText, dateTime, expiryText } from '../../format';
+import { candidatesText, dateTime, expiryText, reserveCountText } from '../../format';
 import { battleText, hasProgramOf, type PersonRow } from '../peopleLogic';
 
 export function PersonPanel({
@@ -200,7 +200,7 @@ export function PersonPanel({
           ) : null}
           <dt>控え</dt>
           <dd>
-            {p?.candidateLimit !== undefined ? candidatesText(p.candidateLimit) : c?.candidates !== undefined ? candidatesText(c.candidates) : '—'}
+            {p?.candidateLimit !== undefined ? reserveCountText(p.candidates?.length ?? 0, p.candidateLimit) : c?.candidates !== undefined ? candidatesText(c.candidates) : '—'}
             {c?.candidates !== undefined ? <span className="muted small"> (この人だけの設定)</span> : null}
             {p?.candidates && p.candidates.length > 0 ? (
               <ul className="plain">

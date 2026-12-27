@@ -32,7 +32,7 @@ export function Pair({ code, onPaired }: { code: string | null; onPaired: () => 
         <p>このスマホは未登録です。</p>
         <ol>
           <li>PC の管理アプリを開く</li>
-          <li>「スマホ」から「登録コードを出す」を押す</li>
+          <li>「接続と端末」から「登録コードを出す」を押す</li>
           <li>出てきた QR コードを、このスマホのカメラで読み取る</li>
         </ol>
         <p className="muted small">コードは 10 分で切れ、1 回しか使えません。登録できるスマホは 5 台までです。</p>

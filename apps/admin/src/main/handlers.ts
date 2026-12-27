@@ -133,7 +133,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
   /** 保存済みの設定でつなぐ。設定がなければ、画面が設定へ誘導できるメッセージで止める */
   const client = (): AdminClient => {
-    if (!store.configured) throw new Error('サーバーの URL と合言葉を、「サーバー」の「接続」の設定に入れてください');
+    if (!store.configured) throw new Error('サーバーの URL と合言葉を、「サーバー」の「接続と端末」の設定に入れてください');
     return clientFor(store.url, store.secret!);
   };
 

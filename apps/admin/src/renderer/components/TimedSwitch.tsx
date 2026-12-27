@@ -45,7 +45,7 @@ export function TimedSwitch(props: {
       {state.always ? (
         <p className="notice">{props.alwaysText}</p>
       ) : (
-        <>
+        <div className="sum">
           <p>
             <span className={state.active ? 'status status--active' : 'status'}>{state.active ? labels.on : labels.off}</span>
             {state.active && state.until !== null ? <span className="muted"> {dateTime(state.until)} まで</span> : null}
@@ -70,7 +70,7 @@ export function TimedSwitch(props: {
               </button>
             ) : null}
           </div>
-        </>
+        </div>
       )}
     </Card>
   );
