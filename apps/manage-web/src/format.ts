@@ -1,15 +1,21 @@
 // 画面に出す文字の整え方。時間は、サーバーの時計 (status.now) で測る (スマホの時計に頼らない)。
 
-/** 「3 分前」のような、経過時間。null は「なし」 */
+import { PC_STATE_TEXT, elapsedText, type PcState } from '@league/invite/client';
+
+/** 「3 分前」のような、経過時間 (1 分までは、秒で出す)。null は「なし」 */
 export function agoText(at: number | null, now: number): string {
   if (at === null) return 'なし';
   const sec = Math.max(0, Math.floor((now - at) / 1000));
   if (sec < 60) return `${sec} 秒前`;
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min} 分前`;
-  const hour = Math.floor(min / 60);
-  if (hour < 48) return `${hour} 時間前`;
-  return `${Math.floor(hour / 24)} 日前`;
+  return elapsedText(now - at);
+}
+
+/** 試合の状態の印。PC を動かせるときだけ動かす設定 (whenever) なら、止まっているのは、ふつうのこと (警告にしない) */
+export function matchBadge(paused: boolean, runner: PcState, whenever: boolean): { text: string; cls: string } {
+  if (paused) return { text: '一時停止中', cls: 'bad' };
+  if (runner === 'ok') return { text: '動いています', cls: 'ok' };
+  if (whenever) return { text: 'PC は停止中', cls: '' };
+  return { text: PC_STATE_TEXT[runner], cls: runner === 'stale' ? 'bad' : '' };
 }
 
 /** 期限までの残り (「あと 3 時間」「あと 2 日」)。過ぎていれば「終了」 */

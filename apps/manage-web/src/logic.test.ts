@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { agoText, deviceNameGuess, isIos, jstShort, leftText } from './format';
+import { agoText, deviceNameGuess, isIos, jstShort, leftText, matchBadge } from './format';
 import { hashOf, pairCodeFrom, tabFrom } from './route';
+
+describe('試合の状態の印', () => {
+  it('PC の応答がなければ「応答なし」。動かせるときだけの設定なら「PC は停止中」。一時停止は、どちらより先に出す', () => {
+    expect(matchBadge(false, 'ok', false)).toEqual({ text: '動いています', cls: 'ok' });
+    expect(matchBadge(false, 'stale', false)).toEqual({ text: '応答なし', cls: 'bad' });
+    expect(matchBadge(false, 'none', false)).toEqual({ text: '未接続', cls: '' });
+    expect(matchBadge(false, 'stopped', true)).toEqual({ text: 'PC は停止中', cls: '' });
+    expect(matchBadge(false, 'none', true)).toEqual({ text: 'PC は停止中', cls: '' });
+    expect(matchBadge(true, 'stale', false)).toEqual({ text: '一時停止中', cls: 'bad' });
+  });
+});
 
 describe('ペアリングのコード', () => {
   it('# の後ろから取り出す。形が正しくないものは受け取らない', () => {

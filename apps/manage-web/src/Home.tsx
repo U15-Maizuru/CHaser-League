@@ -1,13 +1,11 @@
 // ホーム: 状況 (確認待ち・実行プログラム・今日の負荷・期限) と、試合の一時停止・お知らせ。
 
 import { useState, type ReactNode } from 'react';
+import { PC_STATE_TEXT, matchesText, pcState } from '@league/invite/client';
 import { api, type StatusBody } from './api';
-import { agoText, jstShort, leftText } from './format';
+import { agoText, jstShort, leftText, matchBadge } from './format';
 import type { Tab } from './route';
 import { Confirm, ErrorBox, Loading, Sheet, useAction, type Loaded } from './ui';
-
-/** 実行プログラムから、この時間 (分) 問い合わせがなければ、止まっているとみなす (通知の決まりと同じ) */
-const RUNNER_STALE_MIN = 10;
 
 const NOTICE_HOURS = [
   { label: '1 時間', hours: 1 },
@@ -23,8 +21,9 @@ export function Home({ load, go }: { load: Loaded<StatusBody>; go: (tab: Tab) =>
 
   if (!load.data) return load.error ? <ErrorBox message={load.error} /> : <Loading />;
   const { status: st, notice } = load.data;
-  const sinceRunner = st.runner.lastSeenAt === null ? null : (st.now - st.runner.lastSeenAt) / 60_000;
-  const runnerStale = sinceRunner !== null && sinceRunner >= RUNNER_STALE_MIN;
+  const runner = pcState(st.runner.lastSeenAt, st.now, st.matchPc);
+  const badge = matchBadge(st.paused, runner, st.matchPc === 'whenever');
+  const matches = st.matches ? matchesText(st.matches) : null;
 
   const togglePause = async (): Promise<void> => {
     const r = await act.run(() => api.setPaused(!st.paused));
@@ -56,8 +55,20 @@ export function Home({ load, go }: { load: Loaded<StatusBody>; go: (tab: Tab) =>
       <section className="card">
         <h2>試合</h2>
         <p style={{ margin: 0 }}>
-          <span className={`badge ${st.paused ? 'bad' : 'ok'}`}>{st.paused ? '一時停止中' : '動いています'}</span>
+          <span className={`badge ${badge.cls}`}>{badge.text}</span>
         </p>
+        {matches ? (
+          <dl className="kv">
+            <dt>残りの試合</dt>
+            <dd>
+              {matches.value}
+              <br />
+              <span className="muted small">{matches.sub}</span>
+            </dd>
+            <dt>最後の試合</dt>
+            <dd>{agoText(st.matches!.lastPairAt, st.now)}</dd>
+          </dl>
+        ) : null}
         <div className="row">
           <button type="button" className={`btn ${st.paused ? 'primary' : ''}`} onClick={() => setConfirmPause(true)}>
             {st.paused ? '再開する' : '一時停止する'}
@@ -67,16 +78,22 @@ export function Home({ load, go }: { load: Loaded<StatusBody>; go: (tab: Tab) =>
 
       <section className="card">
         <h2>実行プログラム (試合をするマシン)</h2>
-        {runnerStale ? <p className="warn">{Math.floor(sinceRunner ?? 0)} 分、問い合わせがありません。止まっているかもしれません</p> : null}
+        {runner === 'stale' ? <p className="warn">{Math.floor((st.now - st.runner.lastSeenAt!) / 60_000)} 分、問い合わせがありません。止まっているかもしれません</p> : null}
         <dl className="kv">
           <dt>最後の問い合わせ</dt>
           <dd>{agoText(st.runner.lastSeenAt, st.now)}</dd>
           <dt>名前</dt>
           <dd>{st.runner.runnerId ?? '—'}</dd>
           <dt>いま</dt>
-          <dd>{st.runner.busy ? '試合中' : '待機中'}</dd>
+          <dd>{runner !== 'ok' ? PC_STATE_TEXT[runner] : st.runner.busy ? '試合中' : '待機中'}</dd>
           <dt>保守プログラム</dt>
           <dd>{agoText(st.agent.lastSeenAt, st.now)}</dd>
+          {st.lastBackupAt === undefined ? null : (
+            <>
+              <dt>最後のバックアップ</dt>
+              <dd>{st.lastBackupAt === null ? '記録なし' : agoText(st.lastBackupAt, st.now)}</dd>
+            </>
+          )}
         </dl>
       </section>
 

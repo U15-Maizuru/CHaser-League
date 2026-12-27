@@ -380,6 +380,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return await client().setLeagueSettings({ paused });
       }),
 
+    setMatchPc: (matchPc) =>
+      wrap(async () => {
+        if (matchPc !== 'always' && matchPc !== 'whenever') throw new Error('試合をする PC の動かし方の指定が正しくありません');
+        return await client().setLeagueSettings({ matchPc });
+      }),
+
     setNotice: (text, hours) =>
       wrap(async () => {
         if (hours !== undefined && (typeof hours !== 'number' || !Number.isInteger(hours))) throw new Error('時間は、整数で入れてください');

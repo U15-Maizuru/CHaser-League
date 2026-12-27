@@ -13,7 +13,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AdminClient, type AdminStatus } from '@league/invite/client';
 import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage, type SavedFile } from '../shared/ipc.js';
-import { autoRestoreIfEmpty, BackupManager, ExpiryAlert, fetchBackupUnlessEmpty, RevocationBackup, RunnerAlert, ServerEmptyAgainError } from '@league/ops';
+import { autoRestoreIfEmpty, BackupAgeAlert, BackupManager, ExpiryAlert, fetchBackupUnlessEmpty, RevocationBackup, RunnerAlert, ServerEmptyAgainError, WaitingAlert, waitingText } from '@league/ops';
+import { alertMemory } from './alertMemory.js';
 import { createHandlers } from './handlers.js';
 import { runSmoke } from './smoke.js';
 import { proxyAwareFetch } from './netFetch.js';
@@ -59,6 +60,10 @@ let runnerAlert: RunnerAlert;
 let agentAlert: RunnerAlert;
 /** ランキングの公開・一般参加の受付が、期限の 1 日前になったことを、1 回だけ知らせる */
 let expiryAlert: ExpiryAlert;
+/** 試合をする PC を動かせるときだけ動かす設定のとき、試合を待っている人がいることを、1 日 1 回まで知らせる */
+let waitingAlert: WaitingAlert;
+/** 最後のバックアップから 7 日たったことを知らせる */
+let backupAgeAlert: BackupAgeAlert;
 
 // 二重に起動すると、同じ設定ファイルを取り合う。2つ目は、開いているウィンドウを前に出すだけにする
 if (!SMOKE && !app.requestSingleInstanceLock()) {
@@ -102,14 +107,27 @@ async function boot(): Promise<void> {
     },
   });
 
+  // 知らせた時刻は、サーバーの URL ごとに覚える (起動し直しても、同じことを何度も知らせない)
+  const memory = (kind: string) => alertMemory(path.join(app.getPath('userData'), 'alerts.json'), () => `${kind}:${store.url}`);
+  waitingAlert = new WaitingAlert({ onWaiting: (count, ms) => notify(waitingText(count, ms), () => showWindow('home')), memory: memory('waiting') });
+  backupAgeAlert = new BackupAgeAlert({ onOld: (days) => notify(`最後のバックアップから ${days} 日たちました`, () => showWindow('home')), memory: memory('backup') });
+
   watcher = new PendingWatcher({
     check: async () => {
       if (!store.configured) return null;
       const adminClient = new AdminClient({ baseUrl: store.url, token: store.secret!, timeoutMs: 15_000, fetch: serverFetch });
       const status = await adminClient.status();
       void maintainBackups(adminClient, status);
-      agentAlert.update(status.agent, status.now); // 保守プログラムの報告が途絶えたことと、戻ったことを、1 回ずつ知らせる
-      runnerAlert.update(status.runner, status.now); // 実行プログラムの止まったことと、戻ったことを、1 回ずつ知らせる
+      if (status.matchPc === 'whenever') {
+        // PC を止めてあるのは、ふつうのこと。代わりに、待っている人がいることを知らせる
+        agentAlert.reset();
+        runnerAlert.reset();
+        if (store.poll.notify) waitingAlert.update(status);
+      } else {
+        agentAlert.update(status.agent, status.now); // 保守プログラムの報告が途絶えたことと、戻ったことを、1 回ずつ知らせる
+        runnerAlert.update(status.runner, status.now); // 実行プログラムの止まったことと、戻ったことを、1 回ずつ知らせる
+      }
+      if (store.poll.notify) backupAgeAlert.update(status.lastBackupAt, status.now);
       expiryAlert.update(status.expires, status.now); // 公開と受付の期限の 1 日前を、1 回ずつ知らせる
       // 確認待ち = 許可待ちの人 + 本人が出した、ニックネームの申請 + 主催者が作った講座 (承認待ち)。メニューのバッジ・トレイ・通知に使う
       return status.reviewCount + (status.nameRequestCount ?? 0) + (status.pendingGroupCount ?? 0);
