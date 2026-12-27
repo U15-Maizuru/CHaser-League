@@ -8,7 +8,7 @@ import type { ServiceConfig } from './config.js';
 import { MAX_DEVICES, PAIR_TTL_MS } from './devices.js';
 import { createWebPushSender, type PushPayload, type PushResult, type PushSender, type PushTarget } from './push.js';
 import { FileStore } from './store.js';
-import { ADMIN, Client, claimRaw, clock, makeConfig, now } from './test-harness.js';
+import { ADMIN, Client, claimRaw, fixture, clock, makeConfig, now } from './test-harness.js';
 
 /** 送った通知を覚えておく、偽の送り手 */
 class FakeSender implements PushSender {
@@ -394,6 +394,35 @@ describe('スマホの管理画面', () => {
       s.notifier!.check();
       await new Promise((r) => setTimeout(r, 20));
       expect(sender.sent).toHaveLength(0);
+    });
+
+    it('PC を動かせるときだけ動かす設定: 止まったことは知らせず、試合を待っている人がいることを、1 日 1 回まで知らせる', async () => {
+      await start();
+      const c = await pairedPhone();
+      await c.req('POST', '/api/mobile/push/subscribe', { subscription: SUB });
+      await new Client(url(), ADMIN).req('POST', '/api/admin/settings', { matchPc: 'whenever' });
+      for (const serial of [101, 202]) {
+        const player = new Client(url());
+        await player.login(serial);
+        await player.req('POST', '/api/league/submissions', { language: 'javascript', source: fixture('blockly_template.js') });
+      }
+      const t0 = clock.ms;
+      const checkAt = async (ms: number) => {
+        clock.ms = t0 + ms;
+        s!.notifier!.check();
+        await new Promise((r) => setTimeout(r, 20));
+        return sender.sent.map((x) => x.payload.tag);
+      };
+      try {
+        await claimRaw(s!);
+        expect(await checkAt(60_000)).toEqual([]);
+        expect(await checkAt(3 * 3_600_000)).toEqual(['waiting']);
+        expect(sender.sent[0]!.payload.body).toBe('新しいプログラムが 2 件、試合を待っています (いちばん長い人で 3 時間)');
+        expect(await checkAt(20 * 3_600_000)).toEqual(['waiting']);
+        expect(await checkAt(28 * 3_600_000)).toEqual(['waiting', 'waiting']);
+      } finally {
+        clock.ms = t0;
+      }
     });
 
     it('実行プログラムが止まったら (緊急)、戻ったら知らせる', async () => {

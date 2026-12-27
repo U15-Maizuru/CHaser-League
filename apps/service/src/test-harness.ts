@@ -130,11 +130,11 @@ export const runnerOpts = (s: RunningService): RunnerOptions => ({
 });
 
 /** 実行プログラムの代わりに、試合を直接問い合わせる */
-export async function claimRaw(s: RunningService, protocol: unknown = RUNNER_PROTOCOL) {
+export async function claimRaw(s: RunningService, protocol: unknown = RUNNER_PROTOCOL, runnerId = 'test-runner') {
   const res = await fetch(`http://localhost:${s.port}/api/runner/claim`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
-    body: JSON.stringify({ protocol, runnerId: 'raw' }),
+    body: JSON.stringify({ protocol, runnerId }),
   });
   const text = await res.text();
   let json: ClaimResponse | null = null;

@@ -81,6 +81,8 @@ export interface ServiceRanking {
   anchors: AnchorRankingRow[];
   /** 最後の試合の時刻 (ms)。順位表にのらない控えの試合は数えない。なければ null */
   lastPairAt: number | null;
+  /** 試合を、まとめて行っている (試合をする PC を、動かせるときだけ動かす設定)。参加者への説明に使う */
+  batch: boolean;
 }
 
 export type { PeopleDirectory, ProfileView, Viewer } from './names.js';
@@ -519,6 +521,7 @@ export class LeagueService {
       provisional: r.provisional.filter(listed).map((row) => ({ ...strip(row), ...(overall ? { overallRank: 0 } : {}) })),
       anchors: this.anchors.rankingRows(r.anchors),
       lastPairAt: this.lastPairAt(),
+      batch: this.operations.matchPc() === 'whenever',
     };
   }
 
@@ -643,6 +646,9 @@ export class LeagueService {
       load: this.league.loadStatus(now),
       ...this.runner.state(),
       paused: this.operations.isPaused(),
+      matches: { ...this.league.workStatus(now), lastPairAt: this.league.allPairs().at(-1)?.at ?? null },
+      matchPc: this.operations.matchPc(),
+      lastBackupAt: this.operations.lastBackupAt(),
       languages: this.config.languages,
     };
   }

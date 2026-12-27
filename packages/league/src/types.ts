@@ -117,6 +117,19 @@ export interface RankingResult {
   anchors: RankingRow[];
 }
 
+/**
+ * 残りの試合の状態。ranking: 順位表の試合がある / candidates: 残りは控えの試合だけ / capped: 残りはあるが、今日の上限に届いた / done: 必要な試合は終わった
+ */
+export interface WorkStatus {
+  state: 'ranking' | 'candidates' | 'capped' | 'done';
+  /** まだ順位が落ち着いていない人の数 (今日の上限に届いた人も含む) */
+  waiting: number;
+  /** まだ試合が要る控えの数 */
+  candidates: number;
+  /** 落ち着いていない人のうち、最後の試合 (なければエントリー) から、いちばん長くたった時間 (ms)。いなければ null */
+  longestWaitMs: number | null;
+}
+
 export interface LoadStatus {
   gamesToday: number;
   /** 今日、試合に使った時間 (秒) */

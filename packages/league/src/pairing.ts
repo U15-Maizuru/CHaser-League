@@ -72,8 +72,11 @@ export function targetOf(p: PairingInput, e: Readonly<Entry>): number {
   return p.isAnchorsOnly(e) ? p.config.trialRdTarget : p.config.rdTarget;
 }
 
-/** いちばん試合をする意味のある組み合わせ。なければ null */
-export function bestPair(p: PairingInput, pool: readonly Entry[], now: number): { a: Entry; b: Entry; score: number } | null {
+/**
+ * いちばん試合をする意味のある組み合わせ。なければ null。
+ * kind: 'ranking' は順位表の試合 (許可待ちの人と AI の試合も含む)、'candidates' は控えの試合。ignoreLimits: 1日の上限を見ない
+ */
+export function bestPair(p: PairingInput, pool: readonly Entry[], now: number, kind: 'ranking' | 'candidates', ignoreLimits = false): { a: Entry; b: Entry; score: number } | null {
   // レーティングの近い順に並べ、近い相手だけを候補にする (人数が増えても計算量が増えすぎない)
   const sorted = pool
     .map((e) => ({ e, r: e.rating }))
@@ -86,11 +89,12 @@ export function bestPair(p: PairingInput, pool: readonly Entry[], now: number): 
   const reviewFull = (p.daily.anchorsOnly ?? 0) + 2 > p.config.maxAnchorsOnlyGamesPerDay;
   const candidatesFull = (p.daily.candidates ?? 0) + 2 > p.config.maxCandidateGamesPerDay;
   // 組み込みの AI とだけ対戦する人の、1日の合計の上限に届いたか (控えと、許可待ちなどの人は、別々に数える)
-  const restrictedFull = (e: Entry): boolean => (e.candidate ? candidatesFull : reviewFull);
+  const restrictedFull = (e: Entry): boolean => !ignoreLimits && (e.candidate ? candidatesFull : reviewFull);
+  const available = (e: Entry): boolean => ignoreLimits || canPlay(p, e);
 
   for (let i = 0; i < sorted.length; i++) {
     const a = sorted[i]!;
-    if (!canPlay(p, a)) continue;
+    if (!available(a) || (kind === 'ranking' && a.candidate)) continue;
     const restrictedA = p.isAnchorsOnly(a);
     if (restrictedA && restrictedFull(a)) continue;
     const needA = need(p, a, now);
@@ -98,13 +102,14 @@ export function bestPair(p: PairingInput, pool: readonly Entry[], now: number): 
     const candidates = restrictedA ? anchors : sorted.slice(Math.max(0, i - K), Math.min(sorted.length, i + K + 1));
     for (const b of candidates) {
       if (b === a) continue;
-      if (a.userId === b.userId || !canPlay(p, b)) continue;
+      if (a.userId === b.userId || !available(b)) continue;
+      if (kind === 'candidates' ? !a.candidate && !b.candidate : b.candidate) continue;
       const restrictedB = p.isAnchorsOnly(b);
       if (restrictedB && (restrictedFull(b) || !a.fixed)) continue;
       const needB = need(p, b, now);
       if (needA + needB <= 0) continue;
       const pairCount = p.daily.perPair[pairKey(a.id, b.id)] ?? 0;
-      if (pairCount >= p.config.maxPairsPerPairPerDay) continue;
+      if (!ignoreLimits && pairCount >= p.config.maxPairsPerPairPerDay) continue;
 
       // 実力が近い (期待スコアが 0.5 に近い) ほど、1試合から得られる情報が多い
       const rdB = rdNow(p, b, now);
@@ -115,8 +120,7 @@ export function bestPair(p: PairingInput, pool: readonly Entry[], now: number): 
       const certainty = g(needA >= needB ? rdB : rdA) ** 2 * (needA > 0 && needB > 0 ? 0.6 : 1);
       let factor = 1 / (1 + pairCount);
       if (pool.length > 2 && (p.lastOpponent.get(a.id) === b.id || p.lastOpponent.get(b.id) === a.id)) factor *= 0.5;
-      if (a.candidate || b.candidate) factor *= p.config.candidatePriority;
-      else if (restrictedA || restrictedB) factor *= p.config.anchorsOnlyPriority;
+      if (kind === 'ranking' && (restrictedA || restrictedB)) factor *= p.config.anchorsOnlyPriority;
       const score = Math.max(needA, needB) * (0.1 + 0.9 * quality) * certainty * factor * (1 + 0.05 * p.rng());
       if (!best || score > best.score) best = { a, b, score };
     }

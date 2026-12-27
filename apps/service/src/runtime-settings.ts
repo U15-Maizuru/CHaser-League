@@ -2,7 +2,7 @@
 // HTTP にも、リーグ (League) にも依存しない。
 
 import { UserError } from './errors.js';
-import type { LeagueContact, WatchSettings } from '@league/invite';
+import type { LeagueContact, MatchPc, WatchSettings } from '@league/invite';
 import type { FileStore, Notice, StoredSettings } from './store.js';
 
 /** 時間を決めて有効にできる最長の時間 (30 日)。つけっぱなしを防ぐため、期限つきでしか有効にできない (期限の 1 日前に、管理アプリが知らせる) */
@@ -148,6 +148,34 @@ export class Operations {
     else delete saved.paused;
     this.store.saveSettings(saved);
     console.log(`[league] 管理アプリで、試合を${paused ? '一時停止' : '再開'}しました`);
+  }
+
+  /** 試合をする PC の動かし方。既定は、いつも動かす */
+  matchPc(): MatchPc {
+    return this.store.loadSettings().matchPc ?? 'always';
+  }
+
+  /** 正しい値なら返す。正しくなければ UserError */
+  static checkMatchPc(v: unknown): MatchPc {
+    if (v !== 'always' && v !== 'whenever') throw new UserError('試合をする PC の動かし方の指定が正しくありません');
+    return v;
+  }
+
+  setMatchPc(v: MatchPc): void {
+    const saved: StoredSettings = { ...this.store.loadSettings() };
+    if (v === 'whenever') saved.matchPc = v;
+    else delete saved.matchPc;
+    this.store.saveSettings(saved);
+    console.log(`[league] 管理アプリで、試合をする PC を「${v === 'whenever' ? '動かせるときだけ' : 'いつも動かす'}」にしました`);
+  }
+
+  /** 最後に、完全バックアップを取った (か、バックアップから戻した) 時刻。わからなければ null */
+  lastBackupAt(): number | null {
+    return this.store.loadOpsState().lastBackupAt ?? null;
+  }
+
+  markBackup(at: number): void {
+    this.store.saveOpsState({ lastBackupAt: at });
   }
 
   /** 管理アプリで決めた、保守プログラムの設定。まだ決めていなければ null (保守プログラムは、自分の既定値を使う) */

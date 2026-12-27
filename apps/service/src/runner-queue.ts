@@ -3,6 +3,8 @@
 //  - 実行プログラムが試合を問い合わせたら、League に次の対戦を聞いて渡す (問い合わせたときに決めるので、
 //    実行プログラムが止まっていても、試合がたまり続けない)。同時に渡す試合は 1 つだけ
 //  - 結果を受け取ったら、記録を自分の審判で再生し直して確かめてから、レーティングに入れる
+//  - 渡した試合の途中で、同じ実行プログラムがまた問い合わせてきたら (PC を切って、つけ直したなど)、その試合は取り消して、すぐ次を渡す。
+//    不具合には数えない。続けて何度も途中で終わるときだけ、不具合として扱う (その試合で落ち続けているかもしれないので)
 //  - 実行プログラムが期限までに返さなかったら、実行環境の不具合として扱う (レーティングは動かさない)
 
 import { randomBytes } from 'node:crypto';
@@ -13,6 +15,9 @@ import type { ServiceConfig } from './config.js';
 import { UserError } from './errors.js';
 import type { FileStore, StoredGame, StoredPair } from './store.js';
 import { MISSING_REASON } from './suspension.js';
+
+/** 続けてこの回数、試合の途中で問い合わせ直してきたら、実行環境の不具合とみなす */
+const ABANDON_LIMIT = 3;
 
 interface InFlight {
   plan: PairPlan;
@@ -38,6 +43,8 @@ export interface RunnerQueueDeps {
 
 export class RunnerQueue {
   private inFlight: InFlight | null = null;
+  /** 結果を返さずに、問い合わせ直してきた回数 (続けて) */
+  private abandoned = 0;
   /** 実行プログラムが最後に、試合を問い合わせた時刻と、その名前 (メモリだけ。再起動で消える) */
   private lastClaim: { at: number; runnerId: string } | null = null;
   private lastPrune = 0;
@@ -76,7 +83,16 @@ export class RunnerQueue {
     const now = this.d.now();
     this.lastClaim = { at: now, runnerId };
     // 実行プログラムは1台を想定し、同時に渡す試合は1つだけにする (負荷の見積もりも、その前提)
-    if (this.inFlight) return { job: null, retryAfterMs: 30_000, reason: 'busy' };
+    if (this.inFlight && this.inFlight.runnerId !== runnerId) return { job: null, retryAfterMs: 30_000, reason: 'busy' };
+    if (this.inFlight) {
+      console.log(`[league] 実行プログラム ${runnerId} が、${this.inFlight.job.jobId} の途中で問い合わせ直したので、その試合を取り消します`);
+      this.inFlight = null;
+      this.abandoned += 1;
+      if (this.abandoned >= ABANDON_LIMIT) {
+        this.abandoned = 0;
+        this.infraError(now);
+      }
+    }
     if (this.d.isPaused()) return { job: null, retryAfterMs: 60_000, reason: 'paused' };
 
     for (;;) {
@@ -128,6 +144,7 @@ export class RunnerQueue {
     const f = this.inFlight;
     if (!f || f.job.jobId !== jobId) throw new UserError('この試合は、もう受け付けていません (期限切れか、知らない試合)', 409);
     this.inFlight = null;
+    this.abandoned = 0;
     const now = this.d.now();
 
     const report = body as JobReport;

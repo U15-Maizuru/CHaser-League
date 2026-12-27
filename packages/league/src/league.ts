@@ -12,7 +12,7 @@ import { DEFAULT_CONFIG, resolveConfig, type LeagueConfig } from './config.js';
 import { updateRating, RD_MAX, type GameResult } from './glicko.js';
 import { bestPair, need, pairKey, rdNow, targetOf, type DailyCounters, type PairingInput } from './pairing.js';
 import { DAY_MS, dayIndex, dayStartMs } from './time.js';
-import type { Entry, EntryId, EntryProgress, GameOutcome, IdleReason, LoadStatus, PairPlan, PairRecord, PlanResult, RankingResult, RankingRow } from './types.js';
+import type { Entry, EntryId, EntryProgress, GameOutcome, IdleReason, LoadStatus, PairPlan, PairRecord, PlanResult, RankingResult, RankingRow, WorkStatus } from './types.js';
 
 /** 組み込みの AI の、最初の不確かさ (参加者の初期値 350 より小さい。AI どうしの対戦で測った値から始めるため) */
 const ANCHOR_INITIAL_RD = 100;
@@ -445,12 +445,13 @@ export class League {
     const pool = [...this.entries.values()].filter((e) => this.isPoolMember(e, now, benched));
     if (pool.length < 2) return this.idle('no-entries', 60_000);
 
-    if (this.daily.total + 2 > this.config.maxGamesPerDay) {
-      return this.idle('daily-cap', dayStartMs(this.daily.day + 1, this.config.tzOffsetMinutes) - now);
-    }
+    const untilTomorrow = dayStartMs(this.daily.day + 1, this.config.tzOffsetMinutes) - now;
+    if (this.daily.total + 2 > this.config.maxGamesPerDay) return this.idle('daily-cap', untilTomorrow);
 
-    const best = bestPair(this.pairing(), pool, now);
-    if (!best) return this.idle('satisfied', 60_000);
+    // 順位表の試合を先に。控えの試合は、順位表の試合がないときだけ
+    const best = bestPair(this.pairing(), pool, now, 'ranking') ?? bestPair(this.pairing(), pool, now, 'candidates');
+    // 1日の上限で組めないだけなら、「今日の分は終わり」。だれにも試合が要らなければ、「終わり」
+    if (!best) return this.wantsMore(pool, now) ? this.idle('daily-cap', untilTomorrow) : this.idle('satisfied', 60_000);
 
     const estimated = (best.a.avgGameSeconds ?? this.avgGameSeconds) + (best.b.avgGameSeconds ?? this.avgGameSeconds);
     this.refill(now);
@@ -468,6 +469,35 @@ export class League {
       estimatedSeconds: estimated,
     };
     return { kind: 'pair', plan };
+  }
+
+  /** 1日の上限がなければ、まだ試合をしたい組み合わせがあるか */
+  private wantsMore(pool: readonly Entry[], now: number): boolean {
+    return bestPair(this.pairing(), pool, now, 'ranking', true) !== null || bestPair(this.pairing(), pool, now, 'candidates', true) !== null;
+  }
+
+  /**
+   * 残りの試合の状態 (常設の PC のアプリ・管理アプリ・通知に見せる)。状態は変えない。
+   * 不具合のあとの待ち時間 (backoff) と一時停止は、ここでは見ない
+   */
+  workStatus(now: number): WorkStatus {
+    this.rollDay(now);
+    const benched = this.benchedCandidates();
+    const pool = [...this.entries.values()].filter((e) => this.isPoolMember(e, now, benched));
+    const hasAnchor = pool.some((e) => e.fixed);
+    // いつか試合ができる相手がいる人だけを数える (相手がいない人を数えると、いつまでも「待っている」ままになる)
+    const hasOpponent = (e: Entry): boolean => (this.isAnchorsOnly(e) ? hasAnchor : pool.some((o) => o.userId !== e.userId && !this.isAnchorsOnly(o)));
+    const waiting = pool.filter((e) => !e.fixed && this.need(e, now) > 0 && hasOpponent(e));
+    const ranked = waiting.filter((e) => !e.candidate);
+    const dayFull = this.daily.total + 2 > this.config.maxGamesPerDay;
+    const state: WorkStatus['state'] =
+      !dayFull && bestPair(this.pairing(), pool, now, 'ranking') ? 'ranking' : !dayFull && bestPair(this.pairing(), pool, now, 'candidates') ? 'candidates' : this.wantsMore(pool, now) ? 'capped' : 'done';
+    return {
+      state,
+      waiting: ranked.length,
+      candidates: waiting.length - ranked.length,
+      longestWaitMs: ranked.length === 0 ? null : Math.max(0, now - Math.min(...ranked.map((e) => e.ratedAt))),
+    };
   }
 
   // ---------------------------------------------------------------- 結果を反映する
