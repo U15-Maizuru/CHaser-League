@@ -5,7 +5,7 @@ import { ratingText } from '../format';
 import { t, tf } from '../i18n';
 
 /** 順位を読み直す間隔 */
-const REFRESH_MS = 10_000;
+const REFRESH_MS = 60_000; // 開いたままの人が多くても、サーバーの通信量が増えすぎないように
 
 /** みんなの順位か、自分のグループの中の順位か。最後に選んだものを、このブラウザに覚えておく */
 type Scope = 'all' | 'group';
