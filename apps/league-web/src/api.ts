@@ -27,6 +27,17 @@ export interface MyEntry {
   candidate?: boolean;
   /** 控えの数が、管理者の決めた数より多いので、試合をお休みしている控え */
   benched?: boolean;
+  /** 順位の状態 (動いているプログラムだけ) */
+  progress?: EntryProgress;
+}
+
+/**
+ * placement: はじめてで、まだ順位がつかない / fresh: 入れ替えたばかり / moving: まだ動く / settled: 落ち着いた。
+ * gamesLeft: あと何試合で順位がつくか (placement と fresh のとき)
+ */
+export interface EntryProgress {
+  state: 'placement' | 'fresh' | 'moving' | 'settled';
+  gamesLeft: number;
 }
 
 /** 組み込みの AI 1 体との成績 (代表と控えを、同じ相手でくらべる) */
@@ -99,6 +110,8 @@ export interface RankingRow {
   losses: number;
   /** グループの中の順位表のときだけ: 全体での順位 (暫定の人と、みんなの順位表にのせていない人は 0)。rank は、グループの中の順位 */
   overallRank?: number;
+  /** プログラムを入れ替えたばかり (順位は、前のプログラムのレーティングを引き継いだもの) */
+  fresh?: boolean;
 }
 
 /** 組み込みの AI (レーティングは試合で動く。順位はつかない) */
@@ -114,6 +127,8 @@ export interface Ranking {
   ranked: RankingRow[];
   provisional: RankingRow[];
   anchors: AnchorRow[];
+  /** 最後の試合の時刻 (ms)。まだなければ null */
+  lastPairAt: number | null;
 }
 
 export interface PairSummary {

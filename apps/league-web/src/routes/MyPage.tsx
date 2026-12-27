@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { api, type Me, type MyEntry, type NicknameScope, type PairSummary, type Profile, type RankingScope } from '../api';
+import { api, type EntryProgress, type Me, type MyEntry, type NicknameScope, type PairSummary, type Profile, type RankingScope } from '../api';
 import { Candidates } from './Candidates';
 import { dateTime, languageText, ratingText, reasonText, statusText } from '../format';
 import { currentLang, t, tf } from '../i18n';
@@ -18,6 +18,20 @@ function unlistedNote(entry: MyEntry, ranking: RankingScope): string | null {
   if (ranking === 'none' && (entry.rank || entry.groupRank)) return t('順位表にはのせていません。のせていたら、この順位です。');
   if (ranking === 'group' && entry.rank) return t('みんなの順位表にはのせていません。「みんなの中で」は、のせていたらの順位です。');
   return null;
+}
+
+/** 順位の状態。「確定」とは書かない (新しいプログラムが上や下に入ると、順位は動くため) */
+function progressText(p: EntryProgress): string {
+  switch (p.state) {
+    case 'placement':
+      return tf('あと {n} 試合で、順位がつきます。', { n: p.gamesLeft });
+    case 'fresh':
+      return t('新しいプログラムで試合をしています。順位は、これから変わります。');
+    case 'moving':
+      return t('順位は、まだ動きます。');
+    case 'settled':
+      return t('順位は、落ち着いています。');
+  }
 }
 
 /** 許可待ちの人に見せる文 (理由は言わない。いまどうなっているかだけ)。stopped: 試合を止めている */
@@ -80,6 +94,8 @@ function Current({ entry, ranking, underReview, stopped, title }: { entry: MyEnt
         </p>
       ) : underReview ? (
         <ReviewNote stopped={stopped} />
+      ) : entry.progress ? (
+        <p className="league-sub">{progressText(entry.progress)}</p>
       ) : null}
       <dl className="league-stats">
         {entry.groupRank ? (

@@ -34,7 +34,7 @@ export function dateTime(ms: number): string {
   return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** この不確かさ (RD) より大きいうちは、レーティングに「(仮)」を付ける。リーグが収束とみなす値 (rdTarget 80) より少し大きめ */
+/** この不確かさ (RD) より大きいうちは、レーティングに「(仮)」を付ける。リーグが落ち着いたとみなす値 (順位表の人は 50、控えなどは 80) より大きめ */
 const PROVISIONAL_RD = 100;
 
 /** レーティング。試合が少なくて、まだ当てにならないうちは「(仮)」を付ける */

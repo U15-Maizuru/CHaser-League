@@ -95,6 +95,12 @@ export function Candidates({
                 ) : c.benched && limit > 0 ? (
                   <p className="league-sub">{t('管理者の設定で、いまは試合をお休みしています。ほかの控えをやめると、また試合をします。')}</p>
                 ) : null}
+                {c.progress && !c.benched ? (
+                  <p className="league-sub">
+                    {tf('AI と {n} 試合しました。', { n: c.games })}
+                    {c.progress.state === 'settled' ? t('強さの目安が出ています。') : t('もう少し試合をすると、強さの目安が出ます。')}
+                  </p>
+                ) : null}
                 <dl className="league-stats">
                   <div className="league-stat">
                     <dd className="league-stat__value">{ratingText(c.rating, c.rd)}</dd>

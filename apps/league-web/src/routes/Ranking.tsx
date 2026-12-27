@@ -1,7 +1,7 @@
 import { LoginBadge } from './LoginBadge';
 import { useEffect, useState } from 'react';
 import { ApiError, api, type AnchorRow, type Me, type Ranking, type RankingRow } from '../api';
-import { ratingText } from '../format';
+import { dateTime, ratingText } from '../format';
 import { t, tf } from '../i18n';
 
 /** 順位を読み直す間隔 */
@@ -110,7 +110,9 @@ function Rows({ rows, mine, ranked, grouped = false }: { rows: Row[]; mine: Set<
                     <span className={`league-rank__badge${r.rank && r.rank <= 3 ? ` league-rank__badge--${r.rank}` : ''}`}>{r.rank}</span>
                   </td>
                 ) : null}
-                <td>{r.name}</td>
+                <td>
+                  {r.name} {r.fresh ? <span className="league-fresh">{t('新しいプログラム')}</span> : null}
+                </td>
                 <td>{ratingText(r.rating, r.rd)}</td>
                 <td>{r.games}</td>
                 <td>{wdl(r)}</td>
@@ -197,7 +199,12 @@ export function RankingPage({ me }: { me: Me | null }) {
           </div>
         ) : null}
         {error ? <p className="notice">{error}</p> : null}
-        {loadedAt ? <p className="league-sub">{tf('{time} の順位 (自動で更新します)', { time: clock(loadedAt) })}</p> : null}
+        {loadedAt ? (
+          <p className="league-sub">
+            {tf('{time} の順位 (自動で更新します)', { time: clock(loadedAt) })}
+            {data?.lastPairAt ? ` · ${tf('最後の試合: {time}', { time: dateTime(data.lastPairAt) })}` : ''}
+          </p>
+        ) : null}
         {data ? (
           <>
             <section className="card league-card">
@@ -207,7 +214,8 @@ export function RankingPage({ me }: { me: Me | null }) {
               {people === 0 && data.anchors.length > 0 ? <p className="league-sub">{t('まだ、順位のついた参加者はいません。いまは、組み込みの AI だけを表示しています。')}</p> : null}
               {data.ranked.length === 0 && data.anchors.length === 0 ? <p className="league-sub">{t('まだ順位が出ていません。')}</p> : <Rows rows={withAnchors(data.ranked, data.anchors)} mine={mine} ranked grouped={grouped} />}
               <p className="league-sub">{t('順位は、レーティング (強さの点数) から、不確かさ (試合が少ないほど大きい) を引いた値で決まります。試合が少ないうちは、順位がつきません。')}</p>
-              {data.anchors.length > 0 ? <p className="league-sub">{t('🤖 の線は、組み込みの AI の強さの目安です。AI も、参加者と同じように自動で対戦していて、強さが変わります。')}</p> : null}
+              {data.ranked.some((r) => r.fresh) ? <p className="league-sub">{t('「新しいプログラム」は、プログラムを入れ替えたばかりの人です。試合が進むと、順位が変わります。')}</p> : null}
+              {data.anchors.length > 0 ? <p className="league-sub">{t('🤖 の線は、組み込みの AI の強さの目安です。AI も、参加者と同じように自動で対戦しています。')}</p> : null}
             </section>
             {data.provisional.length > 0 ? (
               <section className="card league-card">
