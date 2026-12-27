@@ -171,7 +171,7 @@ describe('基準 Bot (組み込みの AI)', () => {
       expect(backup.files['anchors/sample.json']).toMatchObject({ id: 'sample', source: input().source });
     });
 
-    it('同梱の AI と一緒に、段階の順に並ぶ。差し替えは、ソースを省くといまのまま。成績とレーティングはそのまま', async () => {
+    it('同梱の AI と一緒に、段階の順に並ぶ。差し替えは、ソースを省くといまのまま。プログラムの中身が変わったときだけ、測り直す', async () => {
       await start();
       const admin = new Client(url(), ADMIN);
       await admin.req('POST', '/api/admin/anchors', input());
@@ -179,11 +179,15 @@ describe('基準 Bot (組み込みの AI)', () => {
         ['wallhug', true],
         ['sample', false],
       ]);
-      (s!.service.league.entry(sampleId) as { rating: number }).rating = 1750;
+      Object.assign(s!.service.league.entry(sampleId)!, { rating: 1750, rd: 45, games: 60, wins: 30, losses: 30 });
       const r = await admin.req('POST', '/api/admin/anchors/sample', { ...input({ name: 'サンプル改', rating: 1650 }), key: undefined, source: undefined });
       expect(r.status).toBe(200);
       expect(r.json.anchors.list[1]).toMatchObject({ name: 'サンプル改', rating: 1750, initialRating: 1650 });
-      expect(s!.service.league.entry(sampleId)).toMatchObject({ name: 'サンプル改', rating: 1750 });
+      expect(s!.service.league.entry(sampleId)).toMatchObject({ name: 'サンプル改', rating: 1750, rd: 45, games: 60 });
+      // 同じ中身を送っても (改行の違いだけでも)、測り直さない
+      await admin.req('POST', '/api/admin/anchors/sample', { ...input({ name: 'サンプル改', source: input().source.replace(/\r?\n/g, '\r\n') }), key: undefined });
+      expect(s!.service.league.entry(sampleId)).toMatchObject({ rd: 45, games: 60 });
+      await admin.req('POST', '/api/admin/anchors/sample', { ...input({ name: 'サンプル改' }), key: undefined });
       await submitAs(101);
       // ソースは、いまのまま
       const job = (await claimRaw(s!)).json!.job!;
@@ -191,7 +195,9 @@ describe('基準 Bot (組み込みの AI)', () => {
       if (ai) expect(ai.source).toBe(input().source);
       // ソースを渡すと、差し替わる
       expect((await admin.req('POST', '/api/admin/anchors/sample', { ...input({ name: 'サンプル改', source: '# v2\n' + anchorSource('wallhug') }), key: undefined })).status).toBe(200);
-      expect(s!.service.anchors.state().list[1]).toMatchObject({ name: 'サンプル改' });
+      // 中身が変わったので、レーティングは引き継いで、測り直す
+      expect(s!.service.anchors.state().list[1]).toMatchObject({ name: 'サンプル改', rating: 1750, games: 0, wins: 0, losses: 0 });
+      expect(s!.service.league.entry(sampleId)).toMatchObject({ rating: 1750, rd: 120, games: 0 });
     });
 
     it('消すと、対戦から外れて成績が残る。同じ ID で登録し直すと、前のレーティングから続ける (定義から消えた AI を登録するときも同じ)', async () => {
@@ -213,6 +219,16 @@ describe('基準 Bot (組み込みの AI)', () => {
       expect(s!.service.league.entry(anchorEntryId('old_ai'))).toMatchObject({ status: 'retired', rating: 1588 });
       expect(fs.existsSync(path.join(config.dataDir, 'anchors', 'old_ai.json'))).toBe(false);
       expect((await admin.req('POST', '/api/admin/anchors/old_ai/delete', {})).status).toBe(404);
+
+      // 違うプログラムで登録し直したときも、レーティングは引き継いで、測り直す。再起動では、測り直さない
+      Object.assign(s!.service.league.entry(anchorEntryId('old_ai'))!, { rd: 45, games: 60 });
+      await admin.req('POST', '/api/admin/anchors', input({ key: 'old_ai', name: 'オールド', source: '# v2\n' + anchorSource('wallhug') }));
+      expect(s!.service.league.entry(anchorEntryId('old_ai'))).toMatchObject({ status: 'active', rating: 1588, rd: 120, games: 0 });
+      Object.assign(s!.service.league.entry(anchorEntryId('old_ai'))!, { rd: 45, games: 60 });
+      s!.service.save();
+      await s!.close();
+      s = await startService(config, { now });
+      expect(s!.service.league.entry(anchorEntryId('old_ai'))).toMatchObject({ status: 'active', rd: 45, games: 60 });
     });
 
     it('段階 (Lv.) は、使っている AI の強さの低い順に、自動で付く。登録した AI が同梱より弱ければ前に入り、試合で順が入れ替われば付け直す', async () => {

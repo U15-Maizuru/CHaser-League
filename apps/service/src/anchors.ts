@@ -5,6 +5,7 @@
 //   登録・差し替え・削除・定義ファイル   管理アプリ。変えたら、リーグの参加者をすぐ合わせる
 //   段階 (Lv.)       強さ (レーティング − 2×RD) の低い順に、自動で付ける。管理アプリとランキングで同じ値
 
+import { createHash } from 'node:crypto';
 import type { AnchorBot } from '@league/anchors';
 import type { AnchorInput, AnchorsState } from '@league/invite';
 import type { League, RankingResult } from '@league/league';
@@ -101,7 +102,7 @@ export class Anchors {
     console.log(`[league] 管理アプリで、組み込みの AI ${a.id} (${a.name}) を登録しました`);
   }
 
-  /** 登録した AI の定義やソースを差し替える (管理アプリ)。成績はそのまま */
+  /** 登録した AI の定義やソースを差し替える (管理アプリ)。プログラムの中身が変わったときだけ、測り直す (sync) */
   update(key: string, input: unknown): void {
     const a = this.registry.update(key, input, this.now());
     this.changed();
@@ -127,16 +128,23 @@ export class Anchors {
 
   /**
    * リーグの参加者を、いまの設定 (使うか) と定義に合わせる (起動のたび・登録した AI を変えたときに呼ぶ)。なければ定義のレーティングで作り、あれば名前だけ合わせる。
+   * プログラムの中身が前と違えば、測り直す (差し替え・消して登録し直し・同梱の AI の更新の、どれでも)。
    * 使わないとき・定義から消えたもの (登録を消した AI など) は、退役させる (成績は残る)
    */
   private sync(): void {
     if (this.enabled) {
       const list = this.registry.list();
-      for (const [id, a] of list) this.league.ensureAnchor({ id, name: a.name, rating: a.rating, now: this.now() });
+      for (const [id, a] of list) this.league.ensureAnchor({ id, name: a.name, rating: a.rating, program: this.programMark(id), now: this.now() });
       this.league.retireMissingAnchors(new Set(list.map(([id]) => id)));
     } else {
       this.league.retireMissingAnchors(new Set());
     }
+  }
+
+  /** プログラムの中身の印 (変わったかを見るため)。改行の違いは、変わったことにしない */
+  private programMark(id: string): string {
+    const p = this.registry.program(id)!;
+    return createHash('sha256').update(`${p.language}\n${p.source.replace(/\r\n/g, '\n')}`).digest('hex').slice(0, 16);
   }
 
   /** 定義のある組み込みの AI と、その段階 (並べる値の低い順に 1, 2, 3…。ランキングと同じ値で並べる)。段階の順 */

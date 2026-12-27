@@ -401,6 +401,29 @@ describe('負荷の制御', () => {
     expect(league.plan(NOW)).toMatchObject({ kind: 'idle', reason: 'satisfied' });
   });
 
+  it('AI は、プログラムの印が変わったときだけ測り直す (レーティングは引き継ぐ)。前の版の保存 (印なし) では、覚えるだけ', () => {
+    const league = setup(['p1']);
+    const ai = { id: 'ai', name: 'AI', rating: 1500, now: NOW };
+    league.ensureAnchor(ai);
+    converge(league, 'p1', NOW);
+    converge(league, 'ai', NOW);
+    (league.entry('ai') as Entry).rating = 1620;
+    league.ensureAnchor({ ...ai, program: 'v1' }); // はじめて印がつく
+    league.ensureAnchor({ ...ai, program: 'v1' });
+    expect(league.workStatus(NOW).state).toBe('done');
+    league.ensureAnchor({ ...ai, program: 'v2' });
+    expect(league.entry('ai')).toMatchObject({ rating: 1620, rd: 120, games: 0, program: 'v2' });
+    // 測り直しの試合が組まれ、AI の側だけが動く。保存しても印は残る
+    const saved = League.fromJSON(JSON.parse(JSON.stringify(league.toJSON())), {}, () => 0.5);
+    saved.ensureAnchor({ ...ai, program: 'v2' });
+    const before = saved.entry('p1')!.rating;
+    const plan = nextPlan(saved, NOW);
+    saved.applyPairResult(plan, games(plan, 'draw'), NOW);
+    expect(saved.entry('ai')).toMatchObject({ games: 2 });
+    expect(saved.entry('ai')!.rating).not.toBe(1620);
+    expect(saved.entry('p1')!.rating).toBe(before);
+  });
+
   it('対戦の相手がいない人は、待っている人に数えない', () => {
     const league = setup(['a']);
     expect(league.workStatus(NOW)).toEqual({ state: 'done', waiting: 0, candidates: 0, longestWaitMs: null });

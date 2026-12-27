@@ -155,15 +155,36 @@ export class League {
   /**
    * 基準 Bot を、いまの定義に合わせて登録する (起動のたびに呼んでよい)。なければ、定義の値で作る。
    * あれば、名前だけを定義に合わせて、有効に戻す (レーティング・不確かさは、試合で動いた値を残す。定義の値に戻さない)。
+   * program (プログラムの中身から作る印) が前と違えば、別の強さになったとみなして測り直す (remeasure)。前の印がなければ、覚えるだけ。
    * 定義から消えた基準 Bot は、retireMissingAnchors で外す
    */
-  ensureAnchor(input: { id: EntryId; name: string; rating: number; rd?: number; now: number }): Entry {
+  ensureAnchor(input: { id: EntryId; name: string; rating: number; rd?: number; program?: string; now: number }): Entry {
     const existing = this.entries.get(input.id);
-    if (!existing) return this.addAnchor(input);
+    if (!existing) {
+      const added = this.addAnchor(input);
+      if (input.program !== undefined) added.program = input.program;
+      return added;
+    }
     if (!existing.fixed) throw new Error(`entry ${input.id} は、基準 Bot ではありません`);
     existing.name = input.name;
     existing.status = 'active';
+    if (input.program !== undefined) {
+      if (existing.program !== undefined && existing.program !== input.program) this.remeasure(existing, input.now);
+      existing.program = input.program;
+    }
     return existing;
+  }
+
+  /**
+   * プログラムの変わった基準 Bot を、測り直す。参加者の入れ替えと同じく、レーティングは引き継いで RD を戻す。
+   * ID は変わらない (参加者のように新しい Entry を作らない) ので、試合数と勝敗も、ここで 0 に戻す
+   */
+  private remeasure(e: Entry, now: number): void {
+    e.rd = Math.min(Math.max(this.rdNow(e, now), this.config.newVersionRd), RD_MAX);
+    e.ratedAt = now;
+    e.games = e.wins = e.draws = e.losses = 0;
+    e.consecutiveFailures = 0;
+    e.avgGameSeconds = null;
   }
 
   /** 定義 (keep) にない基準 Bot を退役させる。成績は残る */
