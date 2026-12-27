@@ -13,6 +13,8 @@ export function SelectionBar({
   movable,
   revokable,
   revokeOnlyLeftovers,
+  waiting,
+  prioritized,
   groups,
   onClear,
   onPrint,
@@ -21,6 +23,7 @@ export function SelectionBar({
   onKeep,
   onCandidates,
   onCut,
+  onPriority,
   onRevoke,
 }: {
   /** 選んだ人の数 */
@@ -35,6 +38,10 @@ export function SelectionBar({
   revokable: number;
   /** 失効の対象が、すでに失効した人だけ (残ったプログラムを消すだけ) */
   revokeOnlyLeftovers: boolean;
+  /** 試合を待っていて、まだ優先にしていない人の数 */
+  waiting: number;
+  /** 試合の順番を優先にしている人の数 */
+  prioritized: number;
   groups: readonly GroupView[];
   onClear: () => void;
   onPrint: () => void;
@@ -46,6 +53,8 @@ export function SelectionBar({
   /** 控えの数 (CANDIDATE_OPTIONS の値。'' はグループに従う) */
   onCandidates: (value: string) => void;
   onCut: () => void;
+  /** 試合の順番を優先にする・やめる */
+  onPriority: (priority: boolean) => void;
   onRevoke: () => void;
 }) {
   // 期限の延長の入力。日数が空なら、それぞれの人のグループの既定のコードの期限 (日数)で延ばす
@@ -195,17 +204,43 @@ export function SelectionBar({
             </div>
           )}
         </ActionMenu>
-        <ActionMenu label="その他" placement="up" align="end" disabled={revokable === 0}>
+        <ActionMenu label="その他" placement="up" align="end" disabled={revokable + waiting + prioritized === 0}>
           {(close) => (
-            <MenuItem
-              tone="danger"
-              onClick={() => {
-                close();
-                onRevoke();
-              }}
-            >
-              {revokeOnlyLeftovers ? 'プログラムを消す…' : '失効にする…'} ({revokable} 人)
-            </MenuItem>
+            <>
+              {waiting > 0 ? (
+                <MenuItem
+                  title="試合を待っている人の試合を、先に行います。順位が落ち着くと、自動で終わります"
+                  onClick={() => {
+                    close();
+                    onPriority(true);
+                  }}
+                >
+                  試合を優先する ({waiting} 人)
+                </MenuItem>
+              ) : null}
+              {prioritized > 0 ? (
+                <MenuItem
+                  onClick={() => {
+                    close();
+                    onPriority(false);
+                  }}
+                >
+                  優先をやめる ({prioritized} 人)
+                </MenuItem>
+              ) : null}
+              {waiting + prioritized > 0 && revokable > 0 ? <MenuSeparator /> : null}
+              {revokable > 0 ? (
+                <MenuItem
+                  tone="danger"
+                  onClick={() => {
+                    close();
+                    onRevoke();
+                  }}
+                >
+                  {revokeOnlyLeftovers ? 'プログラムを消す…' : '失効にする…'} ({revokable} 人)
+                </MenuItem>
+              ) : null}
+            </>
           )}
         </ActionMenu>
       </div>

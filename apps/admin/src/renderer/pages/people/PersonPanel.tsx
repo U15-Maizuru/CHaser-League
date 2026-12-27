@@ -18,6 +18,7 @@ export function PersonPanel({
   onToggleHidden,
   onToggleReview,
   onToggleExcluded,
+  onTogglePriority,
   onProxy,
   onToggleExpiryLock,
 }: {
@@ -33,6 +34,8 @@ export function PersonPanel({
   onToggleHidden: () => void;
   onToggleReview: () => void;
   onToggleExcluded: () => void;
+  /** 試合の順番を優先にする・やめる */
+  onTogglePriority: () => void;
   onProxy: () => void;
   /** 期限を固定する・外す (主催者が延ばしたり、止めたのを戻したりできなくなる) */
   onToggleExpiryLock: () => void;
@@ -172,7 +175,10 @@ export function PersonPanel({
         <h4>プログラムと対戦</h4>
         <dl className="facts">
           <dt>対戦</dt>
-          <dd>{battleText(p)}</dd>
+          <dd>
+            {battleText(p)}
+            {p?.priority ? <div className="muted small">試合を優先中 (順位が落ち着くと、自動で終わります)</div> : p?.waiting ? <div className="muted small">試合を待っています</div> : null}
+          </dd>
           {p?.excluded && (p.excludedNote || p.excludedMessage) ? (
             <>
               <dt>外したわけ</dt>
@@ -212,6 +218,17 @@ export function PersonPanel({
           {canProxy ? (
             <button type="button" className="btn" disabled={busy} title="本人の許可を得て預かったプログラムを、代わりにエントリーする" onClick={onProxy}>
               代理でエントリー
+            </button>
+          ) : null}
+          {c && (p?.priority || p?.waiting) ? (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              title={p.priority ? 'ほかの人と同じ順番に戻します' : 'この人の試合を、先に行います。1 日の試合数の上限と、レーティングの計算は変わりません。控えの試合には効きません'}
+              onClick={onTogglePriority}
+            >
+              {p.priority ? '優先をやめる' : '試合を優先する'}
             </button>
           ) : null}
           {p !== null && !p.excluded && p.status !== 'retired' ? (

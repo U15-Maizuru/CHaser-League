@@ -41,7 +41,8 @@ export function matchesCard(status: AdminStatus): Card | null {
   if (!m) return null;
   const text = matchesText(m);
   const last = m.lastPairAt === null ? '' : `。最後の試合: ${elapsedText(status.now - m.lastPairAt)}`;
-  return { label: '残りの試合', value: text.value, sub: `${text.sub}${last}`, tone: m.state === 'done' ? 'ok' : 'dim' };
+  const first = m.priority > 0 ? `。優先 ${m.priority} 人` : '';
+  return { label: '残りの試合', value: text.value, sub: `${text.sub}${first}${last}`, tone: m.state === 'done' ? 'ok' : 'dim' };
 }
 
 /** ホームのカード: 最後のバックアップ (常設の PC・管理アプリのどれで取っても) */

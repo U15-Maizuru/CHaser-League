@@ -35,6 +35,9 @@ export function joinPeople(issued: readonly IssuedView[], participants: readonly
 /** コードの状態での絞り込み ('none' はコードの記録がない人) */
 export type CodeFilter = 'all' | IssuedStatus | 'none';
 
+/** プログラムでの絞り込み ('waiting': 試合を待っている人 / 'priority': 試合を優先にしている人) */
+export type ProgramFilter = 'all' | 'yes' | 'no' | 'waiting' | 'priority';
+
 export interface PeopleFilter {
   /** ニックネーム・グループの名前・通し番号に含まれる文字 */
   query: string;
@@ -42,7 +45,7 @@ export interface PeopleFilter {
   group: string;
   code: CodeFilter;
   /** プログラムが、サーバーに残っているか */
-  program: 'all' | 'yes' | 'no';
+  program: ProgramFilter;
 }
 
 /** プログラムが残っているか。分からないとき (コードの記録がない人) は undefined */
@@ -55,7 +58,9 @@ export function filterPeople(rows: readonly PersonRow[], f: PeopleFilter): Perso
     if (f.code === 'none') {
       if (r.code !== null) return false;
     } else if (f.code !== 'all' && r.code?.status !== f.code) return false;
-    if (f.program !== 'all') {
+    if (f.program === 'waiting' || f.program === 'priority') {
+      if (!r.participant?.[f.program]) return false;
+    } else if (f.program !== 'all') {
       const has = hasProgramOf(r);
       if (f.program === 'yes' ? has !== true : has !== false) return false;
     }
