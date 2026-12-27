@@ -528,6 +528,7 @@ describe('自動バックアップと復元', () => {
     expect(t.calls.filter((c) => c.url.endsWith('/restore')).map((c) => (c.body as { confirm: boolean }).confirm)).toEqual([false]);
     const r = await t.handlers.restoreBackup(name);
     expect(r.ok).toBe(true);
+    expect(t.calls.filter((c) => c.url.endsWith('/restore')).at(-1)!.body).toMatchObject({ confirm: true, latest: true }); // いちばん新しいもの: スマホを止めない
     expect(t.calls.filter((c) => c.url.endsWith('/restore')).map((c) => (c.body as { confirm: boolean }).confirm)).toEqual([false, true]);
   });
 

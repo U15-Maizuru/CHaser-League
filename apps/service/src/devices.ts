@@ -51,6 +51,8 @@ export class DeviceRegistry {
   private readonly key: Buffer;
   /** コードのハッシュ → 期限 (ms)。メモリだけ (再起動で消える。10 分しか持たないので問題ない) */
   private readonly codes = new Map<string, number>();
+  /** 最後にスマホを解除した時刻。メモリだけ */
+  private removedAt: number | null = null;
 
   constructor(
     private readonly store: FileStore,
@@ -140,7 +142,16 @@ export class DeviceRegistry {
     const next = stored.devices.filter((d) => d.id !== id);
     if (next.length === stored.devices.length) return false;
     this.store.saveDevices({ version: 1, devices: next });
+    this.removedAt = this.now();
     return true;
+  }
+
+  /**
+   * 最後にスマホを解除した時刻 (起動してから解除していなければ null)。保守プログラムと管理アプリは、これが変わったら、
+   * 間隔に関係なくバックアップを取り直す。いちばん新しいバックアップに、解除したスマホを残さないため (backup.ts)
+   */
+  lastRemovedAt(): number | null {
+    return this.removedAt;
   }
 
   /** 戻したあとに止めていたスマホを、また使えるようにする (管理者が見直したあと)。再開したかどうかを返す */

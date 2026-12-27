@@ -249,6 +249,8 @@ export interface AdminStatus {
   empty: boolean;
   /** 時間を決めて始めた、ランキングの公開と参加の受付の期限 (ms)。始めていないもの・環境変数で常時のものは null (期限の 1 日前の通知に使う) */
   expires: { publicRanking: number | null; join: number | null };
+  /** 最後に資格を取り上げた時刻 (スマホの解除・主催者の停止や担当の変更など。ms)。サーバーが起動してからなければ null。変わったら、すぐにバックアップを取り直す。前の版のサーバーは返さない */
+  accessRevokedAt?: number | null;
 }
 
 /** 時間を決めて有効にするもの (ランキングの公開・参加の受付) の状態 */

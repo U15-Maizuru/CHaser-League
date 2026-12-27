@@ -142,6 +142,14 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     return { dir: m.dir, files: m.list(), ...store.backup, lastError: deps.getBackupError() };
   };
 
+  /** 資格を取り上げたあと (スマホの解除・主催者の停止など)、見張りにすぐ確認させる (バックアップを取り直す)。失敗は、見張りが知らせる */
+  const backupSoon = (): void => void deps.checkNow().catch(() => undefined);
+  const andBackup = async <T>(p: Promise<T>): Promise<T> => {
+    const r = await p;
+    backupSoon();
+    return r;
+  };
+
   const wrap = async <T>(fn: () => Promise<T>): Promise<Result<T>> => {
     try {
       return { ok: true, value: await fn() };
@@ -427,7 +435,9 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     deleteDevice: (id) =>
       wrap(async () => {
         if (typeof id !== 'string' || !/^[0-9a-f]{1,32}$/.test(id)) throw new Error('スマホが正しくありません');
-        return await client().deleteDevice(id);
+        const rest = await client().deleteDevice(id);
+        backupSoon();
+        return rest;
       }),
 
     resumeDevice: (id) =>
@@ -461,24 +471,24 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         const name = optStr(c.name, '名前');
         const settings = organizerSettingsOf(c.settings);
         const termDays = termDaysOf(c.termDays);
-        return await client().updateOrganizer(organizerIdOf(id), {
+        return await andBackup(client().updateOrganizer(organizerIdOf(id), {
           ...(name !== undefined ? { name } : {}),
           ...(settings ? { settings } : {}),
           ...(termDays !== undefined ? { termDays } : {}),
           ...(typeof c.keepInAdminQueue === 'boolean' ? { keepInAdminQueue: c.keepInAdminQueue } : {}),
-        });
+        }));
       }),
 
-    reissueOrganizerCode: (id) => wrap(() => client().reissueOrganizerCode(organizerIdOf(id))),
+    reissueOrganizerCode: (id) => wrap(() => andBackup(client().reissueOrganizerCode(organizerIdOf(id)))),
 
     organizerAction: (id, action) =>
       wrap(async () => {
         if (action !== 'stop' && action !== 'resume' && action !== 'delete') throw new Error('操作が正しくありません');
-        return await client().organizerAction(organizerIdOf(id), action);
+        return await andBackup(client().organizerAction(organizerIdOf(id), action));
       }),
 
-    assignOrganizerGroup: (id, group) => wrap(() => client().assignOrganizerGroup(organizerIdOf(id), groupIdOf(group))),
-    unassignOrganizerGroup: (group) => wrap(() => client().unassignOrganizerGroup(groupIdOf(group))),
+    assignOrganizerGroup: (id, group) => wrap(() => andBackup(client().assignOrganizerGroup(organizerIdOf(id), groupIdOf(group)))),
+    unassignOrganizerGroup: (group) => wrap(() => andBackup(client().unassignOrganizerGroup(groupIdOf(group)))),
     approveOrganizerGroup: (group) => wrap(() => client().approveOrganizerGroup(groupIdOf(group))),
     organizerAudit: (id) => wrap(() => client().organizerAudit(organizerIdOf(id))),
 
@@ -577,9 +587,10 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         const manager = deps.backups();
         const backup = manager.read(str(name, 'バックアップ'));
         if (!hasContent(backup)) throw new Error('このバックアップには、戻す中身 (参加者・申請・発行したコード) がありません');
+        const latest = manager.latestRestorable()?.name === name; // いまの状態を取る前の一覧で決める
         // 戻す前に、いまの状態も PC にバックアップしておく (戻したあとで、やはり元に戻したいとき用)。サーバーが空なら、取らない
         await manager.run(store.backup.keep, () => fetchBackupUnlessEmpty(c));
-        const r = await c.restore(backup, true);
+        const r = await c.restore(backup, true, { latest });
         return { name, summary: r.summary };
       }),
 

@@ -11,9 +11,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { AdminClient } from '@league/invite/client';
+import { AdminClient, type AdminStatus } from '@league/invite/client';
 import { EVENT_NAVIGATE, EVENT_PENDING, METHODS, type NavigatePage, type SavedFile } from '../shared/ipc.js';
-import { autoRestoreIfEmpty, BackupManager, ExpiryAlert, fetchBackupUnlessEmpty, RunnerAlert, ServerEmptyAgainError } from '@league/ops';
+import { autoRestoreIfEmpty, BackupManager, ExpiryAlert, fetchBackupUnlessEmpty, RevocationBackup, RunnerAlert, ServerEmptyAgainError } from '@league/ops';
 import { createHandlers } from './handlers.js';
 import { runSmoke } from './smoke.js';
 import { proxyAwareFetch } from './netFetch.js';
@@ -107,7 +107,7 @@ async function boot(): Promise<void> {
       if (!store.configured) return null;
       const adminClient = new AdminClient({ baseUrl: store.url, token: store.secret!, timeoutMs: 15_000, fetch: serverFetch });
       const status = await adminClient.status();
-      void maintainBackups(adminClient, status.empty);
+      void maintainBackups(adminClient, status);
       agentAlert.update(status.agent, status.now); // 保守プログラムの報告が途絶えたことと、戻ったことを、1 回ずつ知らせる
       runnerAlert.update(status.runner, status.now); // 実行プログラムの止まったことと、戻ったことを、1 回ずつ知らせる
       expiryAlert.update(status.expires, status.now); // 公開と受付の期限の 1 日前を、1 回ずつ知らせる
@@ -173,9 +173,10 @@ function currentBackups(): BackupManager {
 }
 
 let maintaining = false;
+const revocationBackup = new RevocationBackup();
 
-/** 確認のたびに呼ぶ。サーバーのデータが空なら、最新のバックアップから自動で戻す。そうでなければ、間隔が来ていれば、バックアップを取る */
-async function maintainBackups(client: AdminClient, empty: boolean): Promise<void> {
+/** 確認のたびに呼ぶ。サーバーのデータが空なら、最新のバックアップから自動で戻す。そうでなければ、間隔が来ているか、スマホの解除・主催者の停止などのあとなら、バックアップを取る */
+async function maintainBackups(client: AdminClient, { empty, accessRevokedAt }: Pick<AdminStatus, 'empty' | 'accessRevokedAt'>): Promise<void> {
   if (maintaining) return;
   maintaining = true;
   try {
@@ -185,8 +186,9 @@ async function maintainBackups(client: AdminClient, empty: boolean): Promise<voi
       if (!settings.autoRestore) return;
       const name = await autoRestoreIfEmpty(client, manager);
       if (name) notify(`サーバーのデータが空だったので、PC のバックアップ (${name}) から自動で戻しました`, () => showWindow('home'));
-    } else if (manager.due(settings.hours)) {
-      await manager.run(settings.keep, () => fetchBackupUnlessEmpty(client));
+    } else if (manager.due(settings.hours) || revocationBackup.due(accessRevokedAt)) {
+      const done = await manager.run(settings.keep, () => fetchBackupUnlessEmpty(client));
+      if (done !== null) revocationBackup.done(accessRevokedAt);
     }
     backupError = null;
   } catch (e) {

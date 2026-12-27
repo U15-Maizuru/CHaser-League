@@ -15,6 +15,7 @@ import {
   countBackup,
   ExpiryAlert,
   fetchBackupUnlessEmpty,
+  type RevocationBackup,
   RunnerAlert,
 } from '@league/ops';
 
@@ -127,6 +128,8 @@ export interface CycleDeps {
   notes: NoteBuffer;
   restoreStore: RestoreStore;
   lister: BackupLister;
+  /** スマホの解除や主催者の停止のあとの、すぐに取るバックアップ */
+  revocation: RevocationBackup;
   agentId: string;
   now?: () => number;
   /** 記録に出す (標準出力と、サーバーへの報告に使う記録の両方に、同じ内容を入れる。呼ぶ側で決める) */
@@ -149,7 +152,7 @@ async function restoreByRequest(deps: CycleDeps, name: string, requestedAt: numb
   let result: AgentRestoreResult;
   try {
     const backup = deps.manager.read(name);
-    await deps.client.restore(backup, true);
+    await deps.client.restore(backup, true, { latest: deps.manager.latestRestorable()?.name === name });
     result = { name, ok: true, message: 'サーバーに戻しました', at: now(), requestedAt };
     deps.log(`管理アプリの依頼で、バックアップ (${name}) からサーバーに戻しました`);
   } catch (e) {
@@ -192,8 +195,9 @@ export async function runCycle(deps: CycleDeps): Promise<void> {
     if (name) log(`サーバーのデータが空だったので、バックアップ (${name}) から自動で戻しました`);
     return;
   }
-  if (!manager.due(settings.backupHours)) return;
+  if (!manager.due(settings.backupHours) && !deps.revocation.due(status.accessRevokedAt)) return;
   const done = await manager.run(settings.backupKeep, () => fetchBackupUnlessEmpty(client));
   if (done === null) return;
+  deps.revocation.done(status.accessRevokedAt);
   log(done.skipped ? 'バックアップ: 前から変わっていないので、増やしませんでした' : `バックアップを取りました (${done.file.name}、${Math.ceil(done.file.bytes / 1024)} KB)`);
 }

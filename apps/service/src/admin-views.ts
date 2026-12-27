@@ -25,10 +25,12 @@ export interface StatusDeps {
   nameRequests: NameRequests;
   /** 主催者が作って、承認を待っているグループの数 */
   pendingGroupCount: () => number;
+  /** 最後に資格を取り上げた時刻 (スマホ・主催者) */
+  accessRevokedAt: () => number | null;
 }
 
 /** サーバーの状況。管理アプリのホームと、確認待ちの件数・実行プログラムの定期確認に使う */
-export function buildStatus({ service, join, ledger, codes, agent, nameRequests, pendingGroupCount }: StatusDeps): AdminStatus {
+export function buildStatus({ service, join, ledger, codes, agent, nameRequests, pendingGroupCount, accessRevokedAt }: StatusDeps): AdminStatus {
   const st = service.status();
   return {
     now: st.now,
@@ -48,6 +50,7 @@ export function buildStatus({ service, join, ledger, codes, agent, nameRequests,
     paused: st.paused,
     empty: codes.issuedCount() === 0 && service.league.allEntries().every((e) => e.fixed),
     expires: { publicRanking: expiry(service.publicRanking.state()), join: expiry(join.openState()) },
+    accessRevokedAt: accessRevokedAt(),
   };
 }
 

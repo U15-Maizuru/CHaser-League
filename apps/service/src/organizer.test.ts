@@ -334,7 +334,38 @@ describe('主催者', () => {
     expect(JSON.stringify(p)).not.toMatch(/flag|warning|note|source|excluded|underReview/);
   });
 
-  it('戻したあと (自動でも手でも、同じ API): 主催者は全部「見直し待ち」になり、管理者が再開するまでログインできない。バックアップに主催者の台帳が入る', async () => {
+  it('いちばん新しいバックアップ (latest) で戻したときは、主催者は止まらず、そのままログインできる。台帳の入っていないバックアップなら、止める', async () => {
+    const config = await start();
+    const { org, id } = await organizer();
+    const backup = (await h.admin().req('GET', '/api/admin/backup')).json.backup;
+    const restoreAndRestart = async (b: unknown) => {
+      await h.admin().req('POST', '/api/admin/restore', { backup: b, confirm: true, latest: true });
+      await h.s!.close();
+      h.s = await startService(config, { now, push: sender, organizerLimit: 1000 });
+      org.passkey.origin = h.url();
+      return (await new Organizer(h.url(), org.passkey).login()).status;
+    };
+    expect(await restoreAndRestart(backup)).toBe(200);
+    const { 'organizers.json': _o, ...files } = backup.files;
+    expect(await restoreAndRestart({ ...backup, files })).toBe(403);
+    expect((await h.admin().req('GET', '/api/admin/organizers')).json.organizers[0]).toMatchObject({ id, state: 'held' });
+  });
+
+  it('主催者を止める・設定を変える・消すと、資格を取り上げた時刻が状況に出る (保守プログラムが、すぐにバックアップを取り直すため)', async () => {
+    await start();
+    const { id } = await organizer();
+    const at = async () => (await h.admin().req('GET', '/api/admin/status')).json.accessRevokedAt as number;
+    let last = await at(); // 主催者コードを使い切ったとき
+    expect(last).toBeTypeOf('number');
+    for (const [path, body] of [['', { termDays: 3 }], ['/stop', {}], ['/delete', {}]] as const) {
+      clock.ms += 1000;
+      await h.admin().req('POST', `/api/admin/organizers/${id}${path}`, body);
+      expect(await at()).toBeGreaterThan(last);
+      last = await at();
+    }
+  });
+
+  it('古いバックアップで戻したあと (latest なし): 主催者は全部「見直し待ち」になり、管理者が再開するまでログインできない。バックアップに主催者の台帳が入る', async () => {
     const config = await start();
     const { org, id } = await organizer();
     const backup = (await h.admin().req('GET', '/api/admin/backup')).json.backup;

@@ -6,7 +6,8 @@
 //   - ログインの証し: メモリの中だけ (再起動で消える)。12 時間で切れ、15 分操作がなければ切れる。サーバーは HMAC だけを持つ
 //   - その場の確かめ直し: コードを出す・CSV・まとめて発行の前に、パスキーをもう一度。5 分続けて効く
 //   - 主催者ごとの設定: グループを自由に作れるか (G3)・発行できる人数の上限・資格の期限
-//   - 戻したあと: バックアップから戻したら (自動でも手でも)、主催者の資格を全部止める。管理者が見直して再開する
+//   - 戻したあと: いちばん新しいバックアップから戻したときは、そのまま使える。古いバックアップから戻したときは、主催者の資格を全部止めて、
+//     管理者が見直して再開する (backup.ts)
 //
 // HTTP には依存しない (routes-organizer.ts と、管理 API が使う)。
 
@@ -166,6 +167,8 @@ export class OrganizerRegistry {
   private readonly challenges = new Map<string, ChallengeRecord>();
   /** 一時コードの HMAC → 中身 (メモリだけ。1 人 1 つ) */
   private readonly deviceCodes = new Map<string, DeviceCode>();
+  /** 最後に、主催者の資格を取り上げた・弱めた時刻。メモリだけ */
+  private revokedAt: number | null = null;
 
   constructor(
     private readonly store: FileStore,
@@ -186,6 +189,19 @@ export class OrganizerRegistry {
 
   private save(d: StoredOrganizers): void {
     this.store.saveOrganizers(d);
+  }
+
+  /**
+   * 最後に、主催者の資格を取り上げた・弱めた時刻 (起動してからなければ null)。止める・消す・担当を外す・設定や期限の変更・パスキーを消す・
+   * 主催者コードを使い切る (出し直す)。保守プログラムと管理アプリは、これが変わったら、すぐにバックアップを取り直す
+   * (いちばん新しいバックアップから戻した主催者は、止めずに使わせるため。backup.ts)
+   */
+  lastRevokedAt(): number | null {
+    return this.revokedAt;
+  }
+
+  private markRevoked(): void {
+    this.revokedAt = this.now();
   }
 
   /** 1 人を読み、変えて、保存する */
@@ -279,6 +295,7 @@ export class OrganizerRegistry {
     this.mutate(id, (o) => {
       o.code = { hash: this.mac(normalizeOrganizerCode(code)!), expiresAt };
     });
+    this.markRevoked();
     return { code, expiresAt };
   }
 
@@ -328,6 +345,7 @@ export class OrganizerRegistry {
       else delete o.keepInAdminQueue;
     }
     this.save(d);
+    this.markRevoked();
   }
 
   /** 止める (すぐにログインできなくなる。通知の登録も消す)。再開できる */
@@ -336,6 +354,7 @@ export class OrganizerRegistry {
       o.stoppedAt = this.now();
       o.push = [];
     });
+    this.markRevoked();
     this.dropSessionsOf(id);
   }
 
@@ -352,6 +371,7 @@ export class OrganizerRegistry {
     const next = d.organizers.filter((o) => o.id !== id);
     if (next.length === d.organizers.length) throw new UserError('その主催者はいません', 404);
     this.save({ version: 1, organizers: next });
+    this.markRevoked();
     this.dropSessionsOf(id);
   }
 
@@ -365,6 +385,7 @@ export class OrganizerRegistry {
     if (!o) throw new UserError('その主催者はいません', 404);
     this.takeGroup(d, o, groupId, pending);
     this.save(d);
+    this.markRevoked(); // 付け替えると、前の担当から外れる
   }
 
   private takeGroup(d: StoredOrganizers, o: OrganizerRecord, groupId: number, pending = false): void {
@@ -383,6 +404,7 @@ export class OrganizerRegistry {
       x.pendingGroups = x.pendingGroups.filter((g) => g !== groupId);
     }
     this.save(d);
+    this.markRevoked();
   }
 
   /** 承認待ちのグループ (G2) を承認する。承認した主催者を返す */
@@ -411,7 +433,10 @@ export class OrganizerRegistry {
       x.pendingGroups = x.pendingGroups.filter((g) => g !== groupId);
       if (x.groups.length + x.pendingGroups.length !== before) touched = true;
     }
-    if (touched) this.save(d);
+    if (touched) {
+      this.save(d);
+      this.markRevoked();
+    }
   }
 
   /**
@@ -453,6 +478,7 @@ export class OrganizerRegistry {
       delete o.code;
       o.passkeys.push(passkey);
     });
+    this.markRevoked(); // 使い切ったコードが、戻したデータで、また使えるようにならないように
   }
 
   addPasskey(organizerId: string, passkey: PasskeyRecord): void {
@@ -470,6 +496,7 @@ export class OrganizerRegistry {
       if (o.passkeys.length <= 1) throw new UserError('最後のパスキーは消せません (ログインできなくなります)。先に、ほかの端末で一時コードを使って、パスキーを作ってください', 409);
       o.passkeys = o.passkeys.filter((p) => p.id !== passkeyId);
     });
+    this.markRevoked();
   }
 
   /** パスキーの ID から、主催者とパスキーを探す */

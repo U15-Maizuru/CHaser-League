@@ -107,6 +107,19 @@ export class BackupManager {
     return JSON.parse(fs.readFileSync(path.join(this.deps.dir, name), 'utf8'));
   }
 
+  /** いちばん新しい、戻す中身のあるバックアップの名前 (壊れているもの・中身のないものは飛ばす)。なければ null */
+  latestRestorable(): { name: string; backup: unknown } | null {
+    for (const f of this.list()) {
+      try {
+        const backup = this.read(f.name);
+        if (hasContent(backup)) return { name: f.name, backup };
+      } catch {
+        /* 壊れているバックアップは飛ばす */
+      }
+    }
+    return null;
+  }
+
   /** 最後に取った時刻 (なければ null) */
   lastAt(): number | null {
     return this.list()[0]?.at ?? null;
@@ -212,19 +225,30 @@ export async function autoRestoreIfEmpty(client: Pick<AdminClient, 'status' | 'r
     // 戻したばかりなのに、また空になっている。続けて戻しても、また消えるだけなので、戻さずに知らせる
     throw new ServerEmptyAgainError();
   }
-  for (const f of manager.list()) {
-    let backup: unknown;
-    try {
-      backup = manager.read(f.name);
-    } catch {
-      continue; // 壊れているバックアップは飛ばす
-    }
-    if (!hasContent(backup)) continue;
-    manager.markAutoRestore(); // 先に残す (戻したあとにサーバーが終了して、返事が途切れても、数えるため)
-    await client.restore(backup, true);
-    return f.name;
+  const found = manager.latestRestorable();
+  if (found === null) return null;
+  manager.markAutoRestore(); // 先に残す (戻したあとにサーバーが終了して、返事が途切れても、数えるため)
+  await client.restore(found.backup, true, { latest: true });
+  return found.name;
+}
+
+/**
+ * スマホの解除・主催者の停止などで、資格を取り上げたあとの、すぐに取るバックアップ。いちばん新しいバックアップに、
+ * 取り上げた資格を残さないため (いちばん新しいものから戻したスマホと主催者は、止めずに使わせる)。自動で取る間隔・取らない設定には関係なく取る。
+ * サーバーの時計とこの PC の時計は比べず、サーバーが返した時刻が、済ませたものと同じかだけを見る
+ */
+export class RevocationBackup {
+  private handled: number | null = null;
+
+  /** 取るべきか。revokedAt: サーバーの状況の accessRevokedAt */
+  due(revokedAt: number | null | undefined): boolean {
+    return typeof revokedAt === 'number' && revokedAt !== this.handled;
   }
-  return null;
+
+  /** 取り終えた (失敗したときは呼ばない。次の確認で、また取る) */
+  done(revokedAt: number | null | undefined): void {
+    if (typeof revokedAt === 'number') this.handled = revokedAt;
+  }
 }
 
 /** バックアップの中身の件数 (戻す前の確認に出す)。読めない形のときは null */
