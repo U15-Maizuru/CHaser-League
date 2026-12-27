@@ -32,8 +32,8 @@ export function App() {
   const go = useCallback((dest: Dest) => {
     setRequestsTab(dest === 'reviews' ? 'reviews' : dest === 'names' ? 'names' : null);
     setGroupsTab(dest === 'issue' ? 'issue' : null);
-    setServerTab(dest === 'connection' ? 'connection' : null);
-    setPage(dest === 'reviews' || dest === 'names' ? 'requests' : dest === 'issue' ? 'groups' : dest === 'connection' ? 'server' : dest);
+    setServerTab(dest === 'match' || dest === 'data' || dest === 'connection' ? dest : null);
+    setPage(dest === 'reviews' || dest === 'names' ? 'requests' : dest === 'issue' ? 'groups' : dest === 'match' || dest === 'data' || dest === 'connection' ? 'server' : dest);
   }, []);
 
   useEffect(() => {

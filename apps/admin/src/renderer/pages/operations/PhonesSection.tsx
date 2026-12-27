@@ -80,42 +80,7 @@ export function PhonesSection() {
   return (
     <>
       <ActionMessages error={error ?? loadError} message={message} />
-      <Card title="スマホで管理する" description="登録したスマホで、申請の承認・状況の確認・試合の一時停止・参加者の対応・ランキングの確認ができ、新しい申請などの通知も届きます。管理の合言葉は、スマホには送りません。">
-        {pair ? (
-          <>
-            <PairCode
-              pair={pair}
-              onExpired={() => {
-                setPair(null);
-              }}
-            />
-            <div className="inline">
-              <button type="button" className="btn" onClick={() => setPair(null)}>
-                閉じる
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="inline">
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={full}
-              onClick={() =>
-                void run(async () => {
-                  setPair(await unwrap(bridge.pairCode()));
-                })
-              }
-            >
-              登録コードを出す
-            </button>
-            {full ? <span className="muted">登録できるのは {value?.max} 台までです。使っていないスマホを解除してください</span> : null}
-          </div>
-        )}
-        <p className="muted small">スマホに、リーグの管理用ページ (/manage) を開く QR が出ます。通知を使うときは、スマホの設定で通知を許可してください。iPhone は、ホーム画面に追加してから使います。</p>
-      </Card>
-
-      <Card title={`登録したスマホ (${devices.length}${value ? ` / ${value.max}` : ''} 台)`}>
+      <Card title={`登録したスマホ (${devices.length}${value ? ` / ${value.max}` : ''} 台)`} description="登録したスマホで、申請の承認・状況の確認・試合の一時停止・参加者の対応・ランキングの確認ができ、新しい申請などの通知も届きます。管理の合言葉は、スマホには送りません。">
         {devices.some((d) => d.held) ? (
           <Banner tone="warn">
             サーバーのデータを古いバックアップから戻したので、戻したスマホを停止しています。バックアップのあとで解除したスマホ (なくしたスマホ) が混ざっていないか確かめて、残してよいものは「再開」、そうでないものは「解除」してください。
@@ -198,9 +163,43 @@ export function PhonesSection() {
             </table>
           </div>
         )}
+        {pair ? (
+          <>
+            <PairCode
+              pair={pair}
+              onExpired={() => {
+                setPair(null);
+              }}
+            />
+            <div className="inline">
+              <button type="button" className="btn" onClick={() => setPair(null)}>
+                閉じる
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="inline">
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={full}
+              onClick={() =>
+                void run(async () => {
+                  setPair(await unwrap(bridge.pairCode()));
+                })
+              }
+            >
+              登録コードを出す
+            </button>
+            {full ? <span className="muted">登録できるのは {value?.max} 台までです。使っていないスマホを解除してください</span> : null}
+          </div>
+        )}
+        <p className="muted small">スマホに、リーグの管理用ページ (/manage) を開く QR が出ます。通知を使うときは、スマホの設定で通知を許可してください。iPhone は、ホーム画面に追加してから使います。登録コードを、人に見せないでください。スマホをなくしたときは、ここで解除してください。</p>
       </Card>
 
-      <Card title="スマホからの操作の記録" description="どのスマホが、いつ、何をしたか (新しい順に 50 件)。ニックネームや却下の理由は、記録に残りません。">
+      <details className="card fold">
+        <summary>スマホからの操作の記録</summary>
+        <p className="muted card__desc">どのスマホが、いつ、何をしたか (新しい順に 50 件)。ニックネームや却下の理由は、記録に残りません。</p>
         {value === null ? null : value.audit.length === 0 ? (
           <p className="muted">操作の記録はありません</p>
         ) : (
@@ -225,8 +224,7 @@ export function PhonesSection() {
             </table>
           </div>
         )}
-      </Card>
-      <Banner tone="info">登録コードは、読み取ってすぐに使うものです。スマホをなくしたときは、ここで解除してください。</Banner>
+      </details>
     </>
   );
 }

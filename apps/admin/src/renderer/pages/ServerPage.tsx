@@ -14,11 +14,8 @@ import { PhonesSection } from './operations/PhonesSection';
 const TABS = [
   { id: 'access', label: '公開と受付' },
   { id: 'match', label: '試合' },
-  { id: 'notice', label: 'お知らせ' },
-  { id: 'contact', label: '連絡先' },
-  { id: 'phones', label: 'スマホ' },
   { id: 'data', label: 'データ' },
-  { id: 'connection', label: '接続' },
+  { id: 'connection', label: '接続と端末' },
 ] as const;
 export type ServerTab = (typeof TABS)[number]['id'];
 
@@ -31,15 +28,23 @@ function ServerTabs({ settings, initialTab, onSaved }: { settings: SettingsView;
     <section>
       <PageHead title="サーバー" />
       <SubTabs tabs={TABS} value={tab} onChange={setTab} />
-      {tab === 'connection' ? <SettingsPage settings={settings} onSaved={onSaved} /> : null}
+      {tab === 'connection' ? (
+        <>
+          <SettingsPage settings={settings} onSaved={onSaved} />
+          <PhonesSection />
+        </>
+      ) : null}
       {tab !== 'connection' && error ? <Banner tone="error">{error}</Banner> : null}
       {tab !== 'connection' && league ? (
         <>
-          {tab === 'access' ? <AccessSection settings={league} onChange={setValue} /> : null}
+          {tab === 'access' ? (
+            <>
+              <AccessSection settings={league} onChange={setValue} />
+              <NoticeSection settings={league} onChange={setValue} />
+              <ContactSection settings={league} onChange={setValue} />
+            </>
+          ) : null}
           {tab === 'match' ? <MatchSection settings={league} onChange={setValue} /> : null}
-          {tab === 'notice' ? <NoticeSection settings={league} onChange={setValue} /> : null}
-          {tab === 'contact' ? <ContactSection settings={league} onChange={setValue} /> : null}
-          {tab === 'phones' ? <PhonesSection /> : null}
           {tab === 'data' ? <DataSection /> : null}
         </>
       ) : null}

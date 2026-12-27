@@ -21,7 +21,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Windows では、ドライブ名を大文字にそろえる (小文字の場所から動かすと、管理アプリが自分の画面だと認めず、呼び出しを断るため)
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..').replace(/^[a-z]:/, (d) => d.toUpperCase());
 const args = process.argv.slice(2);
 const outIndex = args.indexOf('--out');
 const outDir = path.resolve(outIndex >= 0 ? args[outIndex + 1] : path.join(root, 'docs', 'handbook', 'images'));
@@ -484,7 +485,7 @@ async function shootAdmin() {
     };
 
     await nav('ホーム');
-    await page.getByText('確認待ち').first().waitFor();
+    await page.locator('.todo .card__value').waitFor(); // サーバーの答えが届いて、カードが出るまで待つ
     await shot('admin-1-home', 560);
 
     await nav('確認待ち');
@@ -530,7 +531,7 @@ async function shootAdmin() {
     await page.waitForTimeout(500);
     await tab('公開と受付');
     await page.getByText('一般参加の受付').waitFor();
-    await shot('admin-6-server-public', 780);
+    await shot('admin-6-server-public', 860);
   } finally {
     await app?.close();
     await srv.stop();

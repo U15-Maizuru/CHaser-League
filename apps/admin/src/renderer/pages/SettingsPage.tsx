@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { AdminStatus, SettingsView } from '../../shared/ipc';
+import { Card } from '../components/Card';
 import { bridge, errorText, unwrap } from '../bridge';
 
 export function SettingsPage({ settings, onSaved }: { settings: SettingsView; onSaved: (s: SettingsView) => void }) {
@@ -40,11 +41,33 @@ export function SettingsPage({ settings, onSaved }: { settings: SettingsView; on
   };
 
   const first = settings.serverUrl === '' || !settings.hasToken;
+  // つなぎ終わったあとは、いまの設定だけを見せて、直すときに入力欄を開く
+  const [open, setOpen] = useState(first);
+
+  if (!open) {
+    return (
+      <Card title="この管理アプリの接続">
+        <div className="sum">
+          <p>
+            {settings.serverUrl}
+            <br />
+            <span className="muted small">
+              {settings.tokenPersisted ? '合言葉は保存済み' : '⚠ この PC では、合言葉を保存できません (アプリを閉じると忘れます)'} ・ {settings.pollMinutes} 分ごとに確認 ・ 通知{settings.notify ? 'あり' : 'なし'}
+            </span>
+          </p>
+          <button type="button" className="btn" onClick={() => setOpen(true)}>
+            接続を直す
+          </button>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <section>
       {first ? <p className="notice">はじめに、サーバーの URL と、管理 API の合言葉を入れてください。</p> : null}
       <form className="card" onSubmit={save}>
+        <h3>この管理アプリの接続</h3>
         <label className="field">
           <span>サーバーの URL</span>
           <input className="input" value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://example.onrender.com" spellCheck={false} autoComplete="off" />
