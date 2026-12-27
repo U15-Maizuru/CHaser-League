@@ -12,7 +12,7 @@ import { createBackup, parseBackup, restoreBackup, summarize } from './backup.js
 import type { CodeAdmin } from './codes.js';
 import type { LeagueService } from './core.js';
 import type { DeviceRegistry } from './devices.js';
-import { bearer, handle, requireJson } from './http.js';
+import { bearer, handle, requireJson, sendCompressedJson } from './http.js';
 import type { JoinService } from './join.js';
 import type { NameRequests } from './name-requests.js';
 import type { ParticipantAdmin } from './participants.js';
@@ -59,7 +59,7 @@ export function adminRouter(deps: AdminRouteDeps): Router {
   });
   // 完全バックアップ (戻せる形式)。ニックネーム・プログラムが入る。pairs=1 で棋譜も入れる
   router.get('/backup', (req, res) => {
-    res.json({ ok: true, backup: createBackup(deps.dataDir, deps.now(), { includePairs: req.query.pairs === '1' }) });
+    sendCompressedJson(req, res, { ok: true, backup: createBackup(deps.dataDir, deps.now(), { includePairs: req.query.pairs === '1' }) });
   });
 
   // 復元。ほかより大きな本文を受けるので、小さい上限の JSON の解析より先に置く。confirm がなければ、中身を確かめて返すだけ。

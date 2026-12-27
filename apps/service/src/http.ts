@@ -1,6 +1,7 @@
 // HTTP の共通の部品 (ルーターで共有する)。
 
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { gzip } from 'node:zlib';
 import type { NextFunction, Request, Response } from 'express';
 import { UserError } from './errors.js';
 
@@ -25,6 +26,20 @@ export function handle(fn: Handler): Handler {
 export function requireJson(req: Request, res: Response, next: NextFunction): void {
   if (!req.is('application/json')) return void res.status(415).json({ ok: false, error: 'JSON で送ってください' });
   next();
+}
+
+/**
+ * 大きな JSON を、圧縮して返す (サーバーの通信量を減らすため)。受け取る側が gzip に対応していなければ、そのまま返す。
+ * 圧縮は別のスレッドで行うので、その間も、ほかの要求や対戦は止まらない
+ */
+export function sendCompressedJson(req: Request, res: Response, body: unknown): void {
+  res.vary('Accept-Encoding');
+  if (!req.acceptsEncodings('gzip')) return void res.json(body);
+  gzip(JSON.stringify(body), (err, data) => {
+    if (err) return void res.json(body);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.type('json').send(data);
+  });
 }
 
 const digest = (v: string): Buffer => createHash('sha256').update(v).digest();

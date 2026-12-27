@@ -23,7 +23,7 @@ Web サービス (apps/service。Render など)                Docker の使え�
 
 ```bash
 pnpm build                                # Blockly CHaser の画面と、リーグの画面をビルドする (scripts/build-web.mjs)
-pnpm start                                # 起動 (= pnpm --filter @league/service start。tsx で動く)
+pnpm start                                # 起動 (= pnpm --filter @league/service start。tsx で動く。Render では、メモリを減らすため node を直接起動する: deploy.md)
 pnpm --filter @league/service test        # 統合テスト (実行プログラムとつないで試合を通す)
 ```
 
@@ -175,7 +175,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `GET /api/admin/codes/:serial` | 発行済みのコードを、もう一度見る (配ったコードをなくした人向け。秘密鍵と台帳から作り直す) |
 | `POST /api/admin/revoke` `{serial}` | コードを失効させる (そのセッションも、すぐに使えなくなる)。**その人のプログラムと、棋譜の中の Bot のログも消し、対戦とランキングから外す** (元に戻せない。成績・名前・試合の動きは、試合の記録が期限で消えるまで残り、そのあと自動で完全に消える: `purge.ts`、[invite.md](invite.md#発行と失効))。消した数を `erasedPrograms` で返す。すでに失効済みなら 409 |
 | `GET /api/admin/export` | 台帳の写し (ニックネームが入る。コードは入らない。戻すことはできない) |
-| `GET /api/admin/backup?pairs=1` | 完全バックアップ (戻せる形式。置き場のファイルを 1 つの JSON にまとめる。ニックネーム・プログラム・印が入る。棋譜は `pairs=1` のときだけ) |
+| `GET /api/admin/backup?pairs=1` | 完全バックアップ (gzip で圧縮して返す。戻せる形式。置き場のファイルを 1 つの JSON にまとめる。ニックネーム・プログラム・印が入る。棋譜は `pairs=1` のときだけ) |
 | `POST /api/admin/agent/report` | 保守プログラム (常設の PC、[watcher.md](watcher.md)) からの報告 (バックアップの一覧・知らせ・最後の復元の結果)。返事に、復元の依頼が入る。報告はメモリに持つ (再起動で消え、次の報告で戻る) |
 | `GET /api/admin/agent` / `POST /api/admin/agent/restore-request` `{name}` | 管理アプリが見る、保守プログラムの状態 / 保守プログラムの置き場のバックアップで戻してほしいと頼む |
 | `GET /api/admin/watch` / `POST /api/admin/watch` `{backupHours, backupKeep, autoRestore}` | 保守プログラムの設定 (管理アプリで決めて、保守プログラムが読んで従う。`settings.json` に残る) |

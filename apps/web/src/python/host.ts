@@ -2,6 +2,7 @@
 // 初期化に時間がかかるので、使い回す。止めたとき・時間切れのときだけ作り直す。
 
 import type { PyHost, PythonMode, PythonSources } from '@blockly-chaser/runtime';
+import { keepOffline } from '../offline';
 import transformer from '@py/transformer.py?raw';
 import hostCode from '@py/host.py?raw';
 import netLib from '@py/pyCHaser.net.py?raw';
@@ -57,7 +58,8 @@ export class PyodideHost implements PyHost {
       }
     };
     this.worker.onerror = () => this.kill('worker-error');
-    this.ready = this.send('init', {}, 60_000).then(() => undefined);
+    // はじめて使うときは、ここで実行環境 (約 14MB) を読み込む。遅い回線でも終わるよう、長めに待つ
+    this.ready = this.send('init', {}, 180_000).then(() => keepOffline('/pyodide/'));
     // 読み込みに失敗しても、使う側が呼び出すまで未処理の拒否にしない
     this.ready.catch(() => undefined);
   }

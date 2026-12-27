@@ -28,6 +28,18 @@ describe('完全バックアップと復元', () => {
     expect((await h.anon().req('GET', '/api/admin/backup')).status).toBe(401);
   });
 
+  it('backup: 圧縮して返す。gzip に対応していない相手には、そのまま返す。中身は同じ', async () => {
+    await h.start();
+    await h.joinAs();
+    const zipped = await h.admin().req('GET', '/api/admin/backup', undefined, { 'Accept-Encoding': 'gzip' });
+    const plain = await h.admin().req('GET', '/api/admin/backup', undefined, { 'Accept-Encoding': 'identity' });
+    expect(zipped.headers.get('content-encoding')).toBe('gzip');
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    expect(zipped.headers.get('content-type')).toContain('application/json');
+    expect(zipped.headers.get('cache-control')).toBe('no-store');
+    expect(zipped.json).toEqual(plain.json);
+  });
+
   it('status.empty: 何もないとき true、だれかが参加すれば false', async () => {
     const config = makeConfig();
     fs.rmSync(path.join(config.dataDir, 'invite-ledger.json')); // テストの台帳 (発行済みの 4 人) を使わない

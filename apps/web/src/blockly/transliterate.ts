@@ -7,6 +7,7 @@
 // 辞書 (約 18MB) は、日本語の名前が実際に出てきたときだけ読み込む。読み込めなかったときは、正規化だけで動く。
 
 import * as Blockly from 'blockly/core';
+import { keepOffline } from '../offline';
 
 /** 日本語の文字列をローマ字 (空白区切り) にする。テストでは差し替えられる */
 export type Romanizer = (text: string) => Promise<string>;
@@ -47,6 +48,7 @@ async function loadBrowserRomanizer(): Promise<Romanizer | null> {
     if (!w.KuromojiAnalyzer) await loadScript('/kuromoji/kuroshiro-analyzer-kuromoji.min.js');
     const kuroshiro = new (ctorOf(w.Kuroshiro))() as { init(a: unknown): Promise<void>; convert(t: string, o: object): Promise<string> };
     await kuroshiro.init(new (ctorOf(w.KuromojiAnalyzer))({ dictPath: '/kuromoji/dict/' }));
+    keepOffline('/kuromoji/');
     return (text) => kuroshiro.convert(text, { to: 'romaji', mode: 'spaced', romajiSystem: 'hepburn' });
   } catch (e) {
     console.warn('[transliterate] 辞書を読み込めなかったので、正規化だけで動きます。', e);

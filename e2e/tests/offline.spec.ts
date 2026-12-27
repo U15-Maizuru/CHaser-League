@@ -1,32 +1,23 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-// オフライン (PWA): いちど開いたあとは、ネットワークがなくても、まなぶとひとりでの練習が使える
-test('オフラインでも、まなぶ (ブロック・Python) が動く', async ({ page, context }, testInfo) => {
-  test.setTimeout(180_000);
-  await page.goto('/');
-  // Service Worker が、画面のファイルと Python の実行環境を保存し終わるまで待つ
-  await page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.ready;
-    if (!reg.active) throw new Error('Service Worker が有効になりません');
+const HEAVY = /\/(pyodide\/(?!worker\.js)|kuromoji\/)/;
+
+/** Service Worker が保存した、大きいファイル (Python の実行環境・漢字の読みの辞書) */
+const savedHeavy = (page: Page): Promise<string[]> =>
+  page.evaluate(async () => {
+    const found: string[] = [];
+    for (const key of await caches.keys()) for (const req of await (await caches.open(key)).keys()) found.push(new URL(req.url).pathname);
+    return found.filter((p) => /^\/(pyodide\/(?!worker\.js)|kuromoji\/)/.test(p));
   });
-  await expect
-    .poll(async () => page.evaluate(async () => (await (await caches.keys()).length)), { timeout: 60_000 })
-    .toBeGreaterThan(0);
-  // いまのページが Service Worker の管理下に入る (最初の読み込みは管理外なので、読み込み直す)
-  await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
-  await context.setOffline(true);
+/** 画面を開き、Service Worker が画面のファイルを保存し終わって、ページを受け持つまで待つ */
+async function openWithServiceWorker(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 60_000 }).toBe(true);
+}
 
-  // ページの移動 (ブラウザのアドレスから直接開くのと同じ) が、保存した index.html で開く
-  await page.goto('/learn');
-  await expect(page.getByRole('heading', { name: '学ぶ' })).toBeVisible();
-
-  // ブロックで解く: ステージ 1-1
-  await page.goto('/learn/tutorial_1');
-  await expect(page.locator('.blocklySvg')).toBeVisible();
-
-  // Python で解く
+/** ステージ 1-1 を Python で解く */
+async function solveWithPython(page: Page): Promise<void> {
   await page.goto('/learn');
   await page.getByRole('tab', { name: /Pythonで解く/ }).click();
   await page.goto('/learn/tutorial_1');
@@ -37,6 +28,43 @@ test('オフラインでも、まなぶ (ブロック・Python) が動く', asyn
   await expect(run).toBeVisible({ timeout: 60_000 });
   await run.click();
   await expect(page.getByRole('dialog')).toContainText('ステージクリア！', { timeout: 30_000 });
+}
+
+// 公開しているサーバーの通信量には、月ごとの上限がある。開いただけの人に、使わない大きいファイル (約 30MB) を送らない
+test('画面を開いただけでは、Python の実行環境と辞書を取りに行かない', async ({ page, context }) => {
+  const heavy: string[] = [];
+  context.on('request', (r) => {
+    if (HEAVY.test(r.url())) heavy.push(r.url());
+  });
+  await openWithServiceWorker(page);
+  await page.goto('/learn');
+  await expect(page.getByRole('heading', { name: '学ぶ' })).toBeVisible();
+  await page.goto('/learn/tutorial_1');
+  await expect(page.locator('.blocklySvg')).toBeVisible();
+  expect(heavy).toEqual([]);
+  expect(await savedHeavy(page)).toEqual([]);
+});
+
+// オフライン (PWA): いちど開いたあとは、ネットワークがなくても、まなぶとひとりでの練習が使える。Python は、いちど使ったあと
+test('オフラインでも、まなぶ (ブロックと、いちど使った Python) が動く', async ({ page, context }, testInfo) => {
+  test.setTimeout(180_000);
+  await openWithServiceWorker(page);
+  await solveWithPython(page);
+  await expect.poll(async () => (await savedHeavy(page)).filter((p) => p.startsWith('/pyodide/')).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(5);
+
+  await context.setOffline(true);
+
+  // ページの移動 (ブラウザのアドレスから直接開くのと同じ) が、保存した index.html で開く
+  await page.goto('/learn');
+  await expect(page.getByRole('heading', { name: '学ぶ' })).toBeVisible();
+
+  // ブロックで解く: ステージ 1-1
+  await page.getByRole('tab', { name: /ブロックで解く/ }).click();
+  await page.goto('/learn/tutorial_1');
+  await expect(page.locator('.blocklySvg')).toBeVisible();
+
+  // Python で解く
+  await solveWithPython(page);
   await page.screenshot({ path: testInfo.outputPath('offline-clear.png') });
 });
 

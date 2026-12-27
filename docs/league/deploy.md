@@ -45,9 +45,25 @@ Render の画面で「New → Web Service」、このリポジトリ（GitHub）
 | Auto-Deploy | **After CI Checks Pass**（このリポジトリには CI がある。[自動デプロイ](#自動デプロイ)） |
 | Instance Type | Starter（有料） |
 | Build Command | `pnpm install --frozen-lockfile --prod=false && pnpm build` |
-| Start Command | `pnpm start` （= `pnpm --filter @league/service start`、`tsx` で起動） |
+| Start Command | `cd apps/service && exec node --import tsx src/index.ts` （[メモリの使用量](#メモリの使用量)） |
 | Health Check Path | `/healthz` （`{"ok":true}` を返す） |
 | Disk | 名前は任意、容量 1GB 程度から。**Mount Path** は後で `LEAGUE_DATA_DIR` に設定する（例 `/var/data`） |
+
+### メモリの使用量
+
+Start Command は、`pnpm start` ではなく、`node` を直接起動する形にする。`pnpm start` でも動くが、起動に使った pnpm（2 つ）と
+tsx の親のプロセスが、起動したあとも残って、メモリを使い続ける。
+
+手元の Windows で、空のデータで起動した直後に測った値（Render の Linux では、数字は変わる。Render では、まだ測っていない）:
+
+| 起動のしかた | 合計 | 内訳 |
+|---|---|---|
+| `pnpm start` | 約 400MB | サーバー 84MB、pnpm 約 200MB、tsx の親 44MB、esbuild 56MB、ほか（Windows だけのもの）約 20MB |
+| `node` を直接 | 約 100〜140MB | サーバー 82MB、esbuild 19〜56MB |
+
+- 変えると、サービスが起動し直す。永続ディスクがないときは、データが一度消えるので、**先に管理アプリでバックアップを取り**、
+  管理アプリか保守プログラムを動かしたままにする（最新のバックアップから、自動で戻る。棋譜は戻らない）。
+- うまく起動しないときは、`pnpm start` に戻す。
 
 ### ビルドの注意
 

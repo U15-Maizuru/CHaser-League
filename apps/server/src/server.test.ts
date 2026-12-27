@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
 import http from 'node:http';
+import path from 'node:path';
 import express from 'express';
-import { attachGameServer, listen, startServer, type RunningServer } from './app.js';
+import { attachGameServer, listen, startServer, webAssetHeaders, type RunningServer } from './app.js';
 import { Catalog, roomDefFromRaw } from './catalog.js';
 
 let server: RunningServer;
@@ -384,5 +385,18 @@ describe('起動', () => {
     } finally {
       await first.close();
     }
+  });
+});
+
+describe('画面のファイルの配り方', () => {
+  it('名前に中身の印が入る assets/ だけ、ブラウザに長く持たせる (ほかは、毎回確かめる)', () => {
+    const dist = path.resolve('some', 'dist');
+    const headers = (file: string): Record<string, string> => {
+      const set: Record<string, string> = {};
+      webAssetHeaders(dist)({ setHeader: (k, v) => (set[k] = v) }, path.join(dist, file));
+      return set;
+    };
+    expect(headers('assets/index-abc123.js')).toEqual({ 'Cache-Control': 'public, max-age=31536000, immutable' });
+    for (const f of ['index.html', 'sw.js', 'pyodide/pyodide.asm.wasm', 'images/a.png', 'assets.html']) expect(headers(f), f).toEqual({});
   });
 });

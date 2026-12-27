@@ -8,6 +8,7 @@ import { createHttpApp } from './http.js';
 // ほかのサーバー (CHaser League の Web サービスなど) に組み込むときに使うもの
 export { Catalog } from './catalog.js';
 export { GameServer } from './gameServer.js';
+export { webAssetHeaders } from './http.js';
 export { FALLBACK_NAME, filterPlayerName } from './nameFilter.js';
 
 export interface GameStack {
