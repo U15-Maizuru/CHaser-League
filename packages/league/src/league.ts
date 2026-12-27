@@ -9,29 +9,16 @@
 // 設計の要点は docs/scheduling.md。
 
 import { DEFAULT_CONFIG, resolveConfig, type LeagueConfig } from './config.js';
-import { expectedScore, inflateRd, updateRating, RD_MAX, type GameResult } from './glicko.js';
+import { updateRating, RD_MAX, type GameResult } from './glicko.js';
+import { bestPair, need, pairKey, rdNow, targetOf, type DailyCounters, type PairingInput } from './pairing.js';
 import { DAY_MS, dayIndex, dayStartMs } from './time.js';
-import type { Entry, EntryId, GameOutcome, IdleReason, LoadStatus, PairPlan, PairRecord, PlanResult, RankingResult, RankingRow } from './types.js';
+import type { Entry, EntryId, EntryProgress, GameOutcome, IdleReason, LoadStatus, PairPlan, PairRecord, PlanResult, RankingResult, RankingRow } from './types.js';
 
 /** 組み込みの AI の、最初の不確かさ (参加者の初期値 350 より小さい。AI どうしの対戦で測った値から始めるため) */
 const ANCHOR_INITIAL_RD = 100;
 
 /** プログラム自身が原因で負けた理由 (実行環境のせいではない) */
 const FAULT_REASONS = new Set(['timeout', 'crash', 'violation']);
-
-interface DailyCounters {
-  day: number;
-  total: number;
-  busyMs: number;
-  perEntry: Record<EntryId, { games: number; seconds: number }>;
-  perPair: Record<string, number>;
-  /** 組み込みの AI とだけ対戦する人の試合数 (前の版の保存には、ない) */
-  anchorsOnly?: number;
-  /** 控えの試合数 (全体)。前の版の保存には、ない */
-  candidates?: number;
-  /** 控えの試合数 (人ごと)。前の版の保存には、ない */
-  candidatesByUser?: Record<string, number>;
-}
 
 export interface LeagueSnapshot {
   entries: Entry[];
@@ -53,8 +40,6 @@ export interface SubmitInput {
   candidate?: boolean;
 }
 
-const pairKey = (a: EntryId, b: EntryId): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /** キーごとに分ける (キーが null のものは入れない。順は、元の並びのまま) */
 function groupBy<T>(items: Iterable<T>, keyOf: (item: T) => string | null): Map<string, T[]> {
@@ -129,6 +114,7 @@ export class League {
     }
     const entry = this.blankEntry(input.id, input.userId, input.name, input.now, rating, Math.min(rd, RD_MAX), false);
     if (input.candidate) entry.candidate = true;
+    else if (previous && this.hasRank(previous)) entry.keepsRank = true;
     this.entries.set(entry.id, entry);
     return entry;
   }
@@ -371,10 +357,6 @@ export class League {
     this.config.activeWithinDays = days;
   }
 
-  private rdNow(e: Entry, now: number): number {
-    return inflateRd(e.rd, (now - e.ratedAt) / DAY_MS, this.config.rdGrowthPerDay);
-  }
-
   /** しばらくログインもエントリーもないので、お休み (対戦の対象から外れている) か。組み込みの AI は、いつも false */
   isResting(id: EntryId, now: number): boolean {
     const e = this.entries.get(id);
@@ -399,10 +381,6 @@ export class League {
     if (this.daily.day !== idx) this.daily = { day: idx, total: 0, busyMs: 0, perEntry: {}, perPair: {} };
   }
 
-  private dailyOf(id: EntryId): { games: number; seconds: number } {
-    return this.daily.perEntry[id] ?? { games: 0, seconds: 0 };
-  }
-
   /** 実行環境の稼働時間の予算 (トークン) を、経過時間ぶん増やす */
   private refill(now: number): void {
     const b = this.bucket;
@@ -417,33 +395,40 @@ export class League {
     }
   }
 
-  private gameCap(e: Entry): number {
-    // 組み込みの AI は、新人の相手として何度も使われるので、上限を大きくする
-    if (e.fixed) return this.config.maxGamesPerPlayerPerDay * 5;
-    // 控えは、試しに動かすものなので、少なくする
-    if (e.candidate) return Math.min(this.config.maxGamesPerPlayerPerDay, this.config.maxCandidateGamesPerEntryPerDay);
-    // 組み込みの AI とだけ対戦する人 (許可待ち) は、まだ信用していないプログラムなので、動かす回数を少なくする
-    if (this.isAnchorsOnly(e)) return Math.min(this.config.maxGamesPerPlayerPerDay, this.config.maxAnchorsOnlyGamesPerPlayerPerDay);
-    return this.config.maxGamesPerPlayerPerDay;
+  /** レーティングが落ち着いたか (この人のための試合は、もう要らない) */
+  isSettled(e: Readonly<Entry>, now: number): boolean {
+    return e.games >= this.config.placementGames && this.rdNow(e, now) <= targetOf(this.pairing(), e);
   }
 
-  private canPlay(e: Entry): boolean {
-    const d = this.dailyOf(e.id);
-    if (d.games + 2 > this.gameCap(e)) return false;
-    if (e.candidate && (this.daily.candidatesByUser?.[e.userId] ?? 0) + 2 > this.config.maxCandidateGamesPerUserPerDay) return false;
-    return e.fixed || d.seconds < this.config.maxSecondsPerPlayerPerDay;
+  /** 順位がつくか (配置試合に達したか、前の版の順位を引き継いだか) */
+  private hasRank(e: Readonly<Entry>): boolean {
+    return e.games >= this.config.placementGames || e.keepsRank === true;
   }
 
-  /** この人に、あとどれくらい試合が必要か (0 なら足りている)。新人・不確か、の重み付きの合計 */
-  private need(e: Entry, now: number): number {
-    const c = this.config;
-    const placement = e.games < c.placementGames ? 1 - e.games / c.placementGames : 0;
-    const uncertainty = clamp01((this.rdNow(e, now) - c.rdTarget) / (RD_MAX - c.rdTarget));
-    return c.weights.placement * placement + c.weights.uncertainty * uncertainty;
+  /** 順位の状態 (マイページに見せる) */
+  progressOf(id: EntryId, now: number): EntryProgress | undefined {
+    const e = this.entries.get(id);
+    if (!e) return undefined;
+    const gamesLeft = Math.max(0, this.config.placementGames - e.games);
+    if (gamesLeft > 0) return { state: e.keepsRank ? 'fresh' : 'placement', gamesLeft };
+    return { state: this.isSettled(e, now) ? 'settled' : 'moving', gamesLeft: 0 };
   }
 
   private idle(reason: IdleReason, retryAfterMs: number): PlanResult {
     return { kind: 'idle', reason, retryAfterMs: Math.max(1000, Math.ceil(retryAfterMs)) };
+  }
+
+  /** 組み合わせを選ぶときに見る状態 (pairing.ts に渡す) */
+  private pairing(): PairingInput {
+    return { config: this.config, daily: this.daily, lastOpponent: this.lastOpponent, isAnchorsOnly: (e) => this.isAnchorsOnly(e), rng: this.rng };
+  }
+
+  private rdNow(e: Readonly<Entry>, now: number): number {
+    return rdNow(this.pairing(), e, now);
+  }
+
+  private need(e: Readonly<Entry>, now: number): number {
+    return need(this.pairing(), e, now);
   }
 
   // ---------------------------------------------------------------- 次の対戦を決める
@@ -464,49 +449,7 @@ export class League {
       return this.idle('daily-cap', dayStartMs(this.daily.day + 1, this.config.tzOffsetMinutes) - now);
     }
 
-    // レーティングの近い順に並べ、近い相手だけを候補にする (人数が増えても計算量が増えすぎない)
-    const sorted = pool
-      .map((e) => ({ e, r: e.rating }))
-      .sort((x, y) => x.r - y.r)
-      .map((x) => x.e);
-    const K = this.config.neighborWindow;
-    let best: { a: Entry; b: Entry; score: number } | null = null;
-    // 組み込みの AI とだけ対戦する人は、近い相手ではなく、組み込みの AI の全員を候補にする (近くに AI がいないこともあるので)
-    const anchors = sorted.filter((e) => e.fixed);
-    const reviewFull = (this.daily.anchorsOnly ?? 0) + 2 > this.config.maxAnchorsOnlyGamesPerDay;
-    const candidatesFull = (this.daily.candidates ?? 0) + 2 > this.config.maxCandidateGamesPerDay;
-    // 組み込みの AI とだけ対戦する人の、1日の合計の上限に届いたか (控えと、許可待ちなどの人は、別々に数える)
-    const restrictedFull = (e: Entry): boolean => (e.candidate ? candidatesFull : reviewFull);
-
-    for (let i = 0; i < sorted.length; i++) {
-      const a = sorted[i]!;
-      if (!this.canPlay(a)) continue;
-      const restrictedA = this.isAnchorsOnly(a);
-      if (restrictedA && restrictedFull(a)) continue;
-      const needA = this.need(a, now);
-      const rdA = this.rdNow(a, now);
-      const candidates = restrictedA ? anchors : sorted.slice(Math.max(0, i - K), Math.min(sorted.length, i + K + 1));
-      for (const b of candidates) {
-        if (b === a) continue;
-        if (a.userId === b.userId || !this.canPlay(b)) continue;
-        const restrictedB = this.isAnchorsOnly(b);
-        if (restrictedB && (restrictedFull(b) || !a.fixed)) continue;
-        const needB = this.need(b, now);
-        if (needA + needB <= 0) continue;
-        const pairCount = this.daily.perPair[pairKey(a.id, b.id)] ?? 0;
-        if (pairCount >= this.config.maxPairsPerPairPerDay) continue;
-
-        // 実力が近い (期待スコアが 0.5 に近い) ほど、1試合から得られる情報が多い
-        const e = expectedScore(a.rating, b.rating, Math.sqrt(rdA * rdA + this.rdNow(b, now) ** 2));
-        const quality = 4 * e * (1 - e);
-        let factor = 1 / (1 + pairCount);
-        if (pool.length > 2 && (this.lastOpponent.get(a.id) === b.id || this.lastOpponent.get(b.id) === a.id)) factor *= 0.5;
-        if (a.candidate || b.candidate) factor *= this.config.candidatePriority;
-        else if (restrictedA || restrictedB) factor *= this.config.anchorsOnlyPriority;
-        const score = (needA + needB) * (0.3 + 0.7 * quality) * factor * (1 + 0.05 * this.rng());
-        if (!best || score > best.score) best = { a, b, score };
-      }
-    }
+    const best = bestPair(this.pairing(), pool, now);
     if (!best) return this.idle('satisfied', 60_000);
 
     const estimated = (best.a.avgGameSeconds ?? this.avgGameSeconds) + (best.b.avgGameSeconds ?? this.avgGameSeconds);
@@ -558,7 +501,11 @@ export class League {
     // 組み込みの AI も、参加者と同じように更新する (どちらも、試合の前の値を相手の値として使う)。
     // ただし、控えの試合では、控えの側だけを更新する (控えの試合が、代表たちのレーティングの物差しの AI を動かさないように)
     const trial = a.candidate === true || b.candidate === true;
-    if (!trial || a.candidate) {
+    // 落ち着いたプログラムは、新しいプログラムを測る物差しになる。その試合では動かさない (何もしていない人の順位を、動かし続けないため)。
+    // 両方とも落ち着いていない (か、両方とも落ち着いている) ときは、両方を動かす
+    const settledA = this.isSettled(a, now);
+    const settledB = this.isSettled(b, now);
+    if ((!trial || a.candidate) && !(settledA && !settledB)) {
       const results: GameResult[] = [
         { rj: before.b.rating, rdj: rdB, s: sA1 },
         { rj: before.b.rating, rdj: rdB, s: sA2 },
@@ -568,7 +515,7 @@ export class League {
       a.rd = u.rd;
       a.ratedAt = now;
     }
-    if (!trial || b.candidate) {
+    if ((!trial || b.candidate) && !(settledB && !settledA)) {
       const results: GameResult[] = [
         { rj: before.a.rating, rdj: rdA, s: 1 - sA1 },
         { rj: before.a.rating, rdj: rdA, s: 1 - sA2 },
@@ -664,18 +611,19 @@ export class League {
   // ---------------------------------------------------------------- ランキング
 
   /**
-   * 通算の順位表。配置試合 (placementGames) に達した人だけを、rating − 2 × RD で並べる。足りない人は provisional (暫定) に入れる。
+   * 通算の順位表。配置試合 (placementGames) に達した人を、rating − 2 × RD で並べる。足りない人は provisional (暫定) に入れる。
+   * プログラムを入れ替えた人は、前の版で順位がついていれば、配置試合を待たずに残す (fresh の印をつける)。
    * 勝率で並べないのは、実力の近い相手を当てる仕組みでは、誰の勝率も 50% に近づいて、順位の意味がなくなるため。
    */
   ranking(now: number): RankingResult {
     const rows: { row: Omit<RankingRow, 'rank'>; eligible: boolean }[] = [];
     for (const e of this.entries.values()) {
       // 控えは、順位表にのせない (代表のレーティングとは別の、AI とだけ戦った値なので)
-      if (e.fixed || e.candidate || e.status !== 'active' || e.games === 0) continue;
+      if (e.fixed || e.candidate || e.status !== 'active' || (e.games === 0 && !e.keepsRank)) continue;
       const rd = this.rdNow(e, now);
       rows.push({
-        row: { id: e.id, userId: e.userId, name: e.name, rating: e.rating, rd, score: e.rating - 2 * rd, games: e.games, wins: e.wins, draws: e.draws, losses: e.losses },
-        eligible: e.games >= this.config.placementGames,
+        row: { id: e.id, userId: e.userId, name: e.name, rating: e.rating, rd, score: e.rating - 2 * rd, games: e.games, wins: e.wins, draws: e.draws, losses: e.losses, ...(e.keepsRank && e.games < this.config.placementGames ? { fresh: true as const } : {}) },
+        eligible: this.hasRank(e),
       });
     }
     const byScore = (x: { row: { score: number } }, y: { row: { score: number } }): number => y.row.score - x.row.score;
