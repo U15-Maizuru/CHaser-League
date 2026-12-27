@@ -38,6 +38,17 @@ function generateRoomCode(exists: (id: string) => boolean): string | null {
   return null;
 }
 
+/**
+ * 画面のビルド (dist) を配るときの設定。assets/ のファイルは、名前に中身の印が入っていて、中身が変われば名前も変わるので、
+ * ブラウザに長く持たせる (開くたびに問い合わせない・更新のたびに、変わっていないものを送り直さない)。ほかのファイルは、いままでどおり毎回確かめる
+ */
+export function webAssetHeaders(dist: string): (res: { setHeader(name: string, value: string): unknown }, file: string) => void {
+  const assets = path.resolve(dist, 'assets') + path.sep;
+  return (res, file) => {
+    if (path.resolve(file).startsWith(assets)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  };
+}
+
 export function createHttpApp(game: GameServer): Express {
   const app = express();
   // TLS を終端するリバースプロキシ配下では X-Forwarded-* を信頼しないと、
@@ -98,7 +109,7 @@ export function createHttpApp(game: GameServer): Express {
 
   // ビルド済みのフロントエンド (あれば)。API 以外は SPA として index.html を返す
   if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
-    app.use(express.static(config.webDist));
+    app.use(express.static(config.webDist, { setHeaders: webAssetHeaders(config.webDist) }));
     app.get(/^\/(?!api\/|socket\.io\/|bgm\/).*/, (_req, res) => {
       res.sendFile(path.join(config.webDist, 'index.html'));
     });

@@ -17,7 +17,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { serialOfUserId } from '@league/invite';
 import type { Server } from 'socket.io';
-import { attachGameServer, listen, type Catalog, type GameServer } from '@blockly-chaser/server';
+import { attachGameServer, listen, webAssetHeaders, type Catalog, type GameServer } from '@blockly-chaser/server';
 import { AgentState } from './agent-state.js';
 import { buildStatus } from './admin-views.js';
 import { JoinService } from './join.js';
@@ -182,7 +182,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   // リーグの画面 (apps/league-web のビルド)。Blockly CHaser の画面の「どのパスでも index.html を返す」より先に置く
   const leagueIndex = path.join(config.leagueWebDist, 'index.html');
   if (fs.existsSync(leagueIndex)) {
-    app.use('/league', express.static(config.leagueWebDist, { index: false }));
+    app.use('/league', express.static(config.leagueWebDist, { index: false, setHeaders: webAssetHeaders(config.leagueWebDist) }));
     app.get(/^\/league(\/.*)?$/, (req, res) => {
       res.setHeader('Cache-Control', 'no-cache'); // 画面を更新したら、すぐに新しい版を読むように
       // 発行の依頼のページは、管理者が主催者に直接伝えるだけのページ。検索に出さない (docs/league/invite.md)
