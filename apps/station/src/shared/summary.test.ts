@@ -6,7 +6,7 @@ import { FinishNotice, summarize } from './summary.js';
 const ON: ServiceStatus = { state: 'running', message: '動いています' };
 const OFF: ServiceStatus = { state: 'stopped', message: '止まっています' };
 const w = (state: 'ranking' | 'candidates' | 'capped' | 'done', o: Partial<WatchState> = {}, waiting = 0, candidates = 0): WatchState => ({
-  matches: { state, waiting, candidates, longestWaitMs: null, lastPairAt: 1 },
+  matches: { state, waiting, candidates, longestWaitMs: null, lastPairAt: 1, priority: 0 },
   busy: false,
   paused: false,
   backupAt: 1,

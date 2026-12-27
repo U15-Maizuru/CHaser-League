@@ -1,6 +1,6 @@
 # 計画: 新しいプログラムを中心に、動かせるときにまとめて試合をする
 
-状態: **第 1・第 2 段階は実装済み**（第 2 段階は、実機での通しの確認がまだ）。第 3 段階はこれから。いまの動きは [scheduling.md](scheduling.md)・[runner.md](runner.md)・[station.md](station.md)。
+状態: **第 1〜第 3 段階は実装済み**（実機での通しの確認がまだ）。いまの動きは [scheduling.md](scheduling.md)・[runner.md](runner.md)・[station.md](station.md)。
 
 ## 1. 解決したいこと
 

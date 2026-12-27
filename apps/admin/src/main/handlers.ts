@@ -264,6 +264,19 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return null;
       }),
 
+    setGroupPriority: (id, priority) =>
+      wrap(async () => {
+        if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error('グループが正しくありません');
+        if (typeof priority !== 'boolean') throw new Error('優先にするかどうかの指定が正しくありません');
+        return await client().setGroupPriority(id, priority);
+      }),
+
+    setPriority: (serials, priority) =>
+      wrap(async () => {
+        if (typeof priority !== 'boolean') throw new Error('優先にするかどうかの指定が正しくありません');
+        return await client().setPriority(serialList(serials, 5000), priority);
+      }),
+
     deleteGroup: (id) =>
       wrap(async () => {
         if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error('グループが正しくありません');

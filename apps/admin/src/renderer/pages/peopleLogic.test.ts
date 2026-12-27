@@ -31,6 +31,13 @@ const person = (serial: number, over: Partial<ParticipantView> = {}): Participan
 });
 const none: PeopleFilter = { query: '', group: '', code: 'all', program: 'all' };
 
+it('試合を待っている人・優先にしている人で絞れる', () => {
+  const rows = joinPeople([code(1), code(2), code(3)], [person(1, { waiting: true }), person(2, { waiting: true, priority: true })]);
+  const names = (program: PeopleFilter['program']) => filterPeople(rows, { ...none, program }).map((r) => r.nickname);
+  expect(names('waiting')).toEqual(['n1', 'n2']);
+  expect(names('priority')).toEqual(['n2']);
+});
+
 describe('参加者の一覧: 突き合わせ', () => {
   it('コードとエントリーを、ユーザー ID で突き合わせて、1 人 1 行にする。コードだけの人・エントリーだけの人も、行になる', () => {
     const issued = [code(30), code(20), code(10)];

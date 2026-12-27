@@ -29,6 +29,8 @@ export interface LeagueSnapshot {
   lastOpponent: Record<EntryId, EntryId>;
   infra: { failures: number; until: number };
   avgGameSeconds: number;
+  /** 管理者が優先にした人 (userId)。前の版の保存には、ない */
+  priority?: string[];
 }
 
 export interface SubmitInput {
@@ -73,6 +75,8 @@ export class League {
   private lastOpponent = new Map<EntryId, EntryId>();
   private infra = { failures: 0, until: 0 };
   private avgGameSeconds: number;
+  /** 管理者が、試合の順番を優先にした人 (userId)。順位が落ち着いたら、自動で外れる */
+  private priority = new Set<string>();
   /** 組み込みの AI とだけ対戦する人か (userId で聞く)。保存はしない (呼び出し側が、台帳などから決める) */
   private anchorsOnly: (userId: string) => boolean = () => false;
   /** 試合を全部止める人か (userId で聞く)。保存はしない */
@@ -421,6 +425,43 @@ export class League {
     return e.games >= this.config.placementGames && this.rdNow(e, now) <= targetOf(this.pairing(), e);
   }
 
+  /** 代表が、まだ試合を待っている人か (止めている人・お休みの人・対戦から外した人は、試合をしないので false) */
+  isWaiting(userId: string, now: number): boolean {
+    const e = this.latestRepresentative(userId);
+    return e !== undefined && this.isPoolMember(e as Entry, now, new Set()) && this.need(e, now) > 0;
+  }
+
+  /**
+   * 試合の順番を優先にする / やめる (管理者の操作)。優先にできるのは、代表が試合を待っている人だけ。変わった人数を返す。
+   * 変わるのは順番だけで、1日の上限・相手の選び方・レーティングの計算は変えない。控えの試合には効かない
+   */
+  setPriority(userIds: Iterable<string>, on: boolean, now: number): number {
+    const before = this.priority.size;
+    for (const id of userIds) {
+      if (!on) this.priority.delete(id);
+      else if (this.isWaiting(id, now)) this.priority.add(id);
+    }
+    return Math.abs(this.priority.size - before);
+  }
+
+  /** いま優先にしている人か */
+  isPriority(userId: string): boolean {
+    return this.priority.has(userId);
+  }
+
+  /** いま優先にしている人の数 */
+  priorityCount(): number {
+    return this.priority.size;
+  }
+
+  /** 順位が落ち着いた人・代表がなくなった人の優先を外す (止めている・お休みの人は、戻ったときのために残す) */
+  private dropFinishedPriority(now: number): void {
+    for (const id of this.priority) {
+      const e = this.latestRepresentative(id);
+      if (!e || e.status !== 'active' || this.need(e, now) <= 0) this.priority.delete(id);
+    }
+  }
+
   /** 順位がつくか (配置試合に達したか、前の版の順位を引き継いだか) */
   private hasRank(e: Readonly<Entry>): boolean {
     return e.games >= this.config.placementGames || e.keepsRank === true;
@@ -441,7 +482,7 @@ export class League {
 
   /** 組み合わせを選ぶときに見る状態 (pairing.ts に渡す) */
   private pairing(): PairingInput {
-    return { config: this.config, daily: this.daily, lastOpponent: this.lastOpponent, isAnchorsOnly: (e) => this.isAnchorsOnly(e), rng: this.rng };
+    return { config: this.config, daily: this.daily, lastOpponent: this.lastOpponent, priority: this.priority, isAnchorsOnly: (e) => this.isAnchorsOnly(e), rng: this.rng };
   }
 
   private rdNow(e: Readonly<Entry>, now: number): number {
@@ -607,6 +648,7 @@ export class League {
     this.refill(now);
     this.bucket.tokens -= seconds; // 実測の時間を引く。使いすぎたら負になり、次の対戦が遅れる
     this.infra = { failures: 0, until: 0 };
+    this.dropFinishedPriority(now);
 
     const record: PairRecord = {
       id: plan.pairId,
@@ -720,6 +762,7 @@ export class League {
       lastOpponent: Object.fromEntries(this.lastOpponent),
       infra: { ...this.infra },
       avgGameSeconds: this.avgGameSeconds,
+      ...(this.priority.size > 0 ? { priority: [...this.priority] } : {}),
     };
   }
 
@@ -733,6 +776,7 @@ export class League {
     league.lastOpponent = new Map(Object.entries(snapshot.lastOpponent));
     league.infra = { ...snapshot.infra };
     league.avgGameSeconds = snapshot.avgGameSeconds;
+    league.priority = new Set(snapshot.priority ?? []);
     return league;
   }
 }

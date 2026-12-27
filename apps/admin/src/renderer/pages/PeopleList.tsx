@@ -12,7 +12,7 @@ import { useAction } from '../hooks';
 import { ExcludeDialog, RevokeDialog } from './people/PeopleDialogs';
 import { PersonPanel } from './people/PersonPanel';
 import { SelectionBar } from './people/SelectionBar';
-import { battleText, filterPeople, hasProgramOf, joinPeople, type CodeFilter, type PersonRow } from './peopleLogic';
+import { battleText, filterPeople, hasProgramOf, joinPeople, type CodeFilter, type PersonRow, type ProgramFilter } from './peopleLogic';
 
 
 /**
@@ -49,7 +49,7 @@ export function PeopleList({
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('');
   const [codeFilter, setCodeFilter] = useState<CodeFilter>('all');
-  const [program, setProgram] = useState<'all' | 'yes' | 'no'>('all');
+  const [program, setProgram] = useState<ProgramFilter>('all');
   /** チェックを入れた行 (ユーザー ID) */
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // 見せているコード (配ったコードをなくした人向け)
@@ -235,6 +235,24 @@ export function PeopleList({
       return changed === 0 ? '選んだ人は、すでにその設定です' : `${changed} 人の、控えの数を変えました`;
     });
 
+  /** 選んだ人のうち、試合を待っていて、まだ優先にしていない人・優先にしている人 */
+  const waitingCodes = selectedRows.flatMap((r) => (r.code && r.participant?.waiting && !r.participant.priority ? [r.code] : []));
+  const priorityCodes = selectedRows.flatMap((r) => (r.code && r.participant?.priority ? [r.code] : []));
+
+  /** 選んだ人の試合の順番を優先にする・やめる (変わるのは順番だけ。元に戻せるので、確かめない) */
+  const prioritize = (priority: boolean) =>
+    run(async () => {
+      const changed = await unwrap(
+        bridge.setPriority(
+          (priority ? waitingCodes : priorityCodes).map((c) => c.serial),
+          priority,
+        ),
+      );
+      setSelected(new Set());
+      await load();
+      return priority ? `${changed} 人の試合を優先します。順位が落ち着くと、自動で終わります` : `${changed} 人の優先をやめました`;
+    });
+
   /** 選んだ人のログインを解除する (コードもプログラムも、そのまま) */
   const cutSelected = () =>
     run(async () => {
@@ -392,10 +410,12 @@ export function PeopleList({
         </label>
         <label>
           プログラム{' '}
-          <select className="input" value={program} onChange={(e) => setProgram(e.target.value as 'all' | 'yes' | 'no')} aria-label="プログラムの有無で絞る">
+          <select className="input" value={program} onChange={(e) => setProgram(e.target.value as ProgramFilter)} aria-label="プログラムの状態で絞る">
             <option value="all">すべて</option>
             <option value="yes">あり</option>
             <option value="no">なし</option>
+            <option value="waiting">試合を待っている</option>
+            <option value="priority">試合を優先中</option>
           </select>
         </label>
         <button type="button" className="btn toolbar__end" onClick={() => void load()}>
@@ -509,6 +529,7 @@ export function PeopleList({
                         </td>
                         <td className="nowrap">
                           {battleText(p)}
+                          {p?.priority ? <> <span className="status status--active">優先中</span></> : null}
                           {p ? (
                             <div className="muted small">
                               {p.rating} ({p.games} 試合){has === false ? '・プログラムなし' : ''}
@@ -537,6 +558,17 @@ export function PeopleList({
                               onToggleHidden={() => p && void toggleHidden(r, p)}
                               onToggleReview={() => p && void toggleReview(r, p)}
                               onToggleExcluded={() => p && void toggleExcluded(r, p)}
+                              onTogglePriority={() => {
+                                if (!c || !p) return;
+                                void act(
+                                  r,
+                                  async () => {
+                                    await unwrap(bridge.setPriority([c.serial], !p.priority));
+                                    return await unwrap(bridge.participants());
+                                  },
+                                  p.priority ? `「${r.nickname}」の優先をやめました` : `「${r.nickname}」の試合を優先します。順位が落ち着くと、自動で終わります`,
+                                );
+                              }}
                               onProxy={() => onProxy(r.userId)}
                               onToggleExpiryLock={() => {
                                 if (!c) return;
@@ -572,6 +604,8 @@ export function PeopleList({
               movable={selectedCodes.length}
               revokable={revokeTargets.length}
               revokeOnlyLeftovers={revokeTargets.every((c) => c.status === 'revoked')}
+              waiting={waitingCodes.length}
+              prioritized={priorityCodes.length}
               groups={groups}
               onClear={() => setSelected(new Set())}
               onPrint={() => void openCards()}
@@ -580,6 +614,7 @@ export function PeopleList({
               onKeep={(value) => void setKeep(value)}
               onCandidates={(value) => void setCandidates(value)}
               onCut={() => void cutSelected()}
+              onPriority={(on) => void prioritize(on)}
               onRevoke={() => setRevokeDialog(revokeTargets.map((c) => c.serial))}
             />
           ) : null}

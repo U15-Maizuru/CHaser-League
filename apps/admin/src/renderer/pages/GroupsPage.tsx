@@ -111,6 +111,40 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
     }
   };
 
+  /** 試合の順番を優先にする・やめる (変わるのは順番だけ。元に戻せるので、確かめない) */
+  const prioritize = (g: GroupView, priority: boolean) =>
+    run(async () => {
+      const changed = await unwrap(bridge.setGroupPriority(g.id, priority));
+      setGroups(await unwrap(bridge.groups()));
+      return priority ? `「${g.name}」の ${changed} 人の試合を優先します。順位が落ち着いた人から、自動で終わります` : `「${g.name}」の ${changed} 人の優先をやめました`;
+    });
+  /** 優先の操作 (試合を待っている人・優先にしている人がいるグループだけに出す) */
+  const priorityItems = (g: GroupView, close: () => void) => (
+    <>
+      {(g.waiting ?? 0) > (g.priority ?? 0) ? (
+        <MenuItem
+          title="いまのメンバーのうち、試合を待っている人の試合を、先に行います。あとから入った人は入りません"
+          onClick={() => {
+            close();
+            void prioritize(g, true);
+          }}
+        >
+          試合を優先する (待っている {g.waiting} 人)
+        </MenuItem>
+      ) : null}
+      {(g.priority ?? 0) > 0 ? (
+        <MenuItem
+          onClick={() => {
+            close();
+            void prioritize(g, false);
+          }}
+        >
+          優先をやめる ({g.priority} 人)
+        </MenuItem>
+      ) : null}
+    </>
+  );
+
   const remove = async () => {
     if (!deleting) return;
     const target = deleting;
@@ -214,6 +248,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                   <td>{summaryOf(g)}</td>
                   <td>
                     {g.active} / {g.total}
+                    {g.priority ? <div className="muted small">優先中 {g.priority} 人</div> : null}
                   </td>
                   <td>{g.fixed ? '—' : dateTime(g.createdAt)}</td>
                   <td>
@@ -226,15 +261,18 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                       {g.fixed ? (
                         <ActionMenu label="操作" align="end">
                           {(close) => (
-                            <MenuItem
-                              title="一般参加のグループで変えられるのは、控えの数だけです"
-                              onClick={() => {
-                                close();
-                                setEditingFixed({ id: g.id, name: g.name, candidates: candidatesValue(g.candidates) });
-                              }}
-                            >
-                              控えの数を直す…
-                            </MenuItem>
+                            <>
+                              <MenuItem
+                                title="一般参加のグループで変えられる設定は、控えの数だけです"
+                                onClick={() => {
+                                  close();
+                                  setEditingFixed({ id: g.id, name: g.name, candidates: candidatesValue(g.candidates) });
+                                }}
+                              >
+                                控えの数を直す…
+                              </MenuItem>
+                              {priorityItems(g, close)}
+                            </>
                           )}
                         </ActionMenu>
                       ) : (
@@ -296,6 +334,7 @@ export function GroupsPage({ onShowMembers, onIssue, onShowRanking }: { onShowMe
                                   グループの順位を見る
                                 </MenuItem>
                               ) : null}
+                              {priorityItems(g, close)}
                               <MenuItem
                                 disabled={g.active === 0}
                                 title={g.active === 0 ? '有効なコードがありません' : 'このグループの全員のログインを解除します (コードとプログラムは、そのまま)'}

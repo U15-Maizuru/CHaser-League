@@ -239,6 +239,20 @@ describe('操作', () => {
     expect(t.calls).toHaveLength(7);
   });
 
+  it('試合の順番の優先 (選んだ人・グループ)', async () => {
+    const t = setup({ respond: () => ({ json: { ok: true, changed: 2 } }) });
+    expect(await t.handlers.setPriority([5, 6], true)).toEqual({ ok: true, value: 2 });
+    expect(await t.handlers.setGroupPriority(3, false)).toEqual({ ok: true, value: 2 });
+    expect(t.calls.map((c) => [c.url.replace('https://league.example/api/admin', ''), c.body])).toEqual([
+      ['/codes/priority', { serials: [5, 6], priority: true }],
+      ['/groups/3/priority', { priority: false }],
+    ]);
+    expect(await t.handlers.setPriority([5], 'x' as never)).toMatchObject({ ok: false });
+    expect(await t.handlers.setPriority([], true)).toMatchObject({ ok: false });
+    expect(await t.handlers.setGroupPriority('3' as never, true)).toMatchObject({ ok: false });
+    expect(t.calls).toHaveLength(2);
+  });
+
   it('ログインを残す長さ (グループ・一人ずつ) と、ログアウトさせる', async () => {
     const t = setup({ respond: () => ({ json: { ok: true, groups: [], changed: 2, cut: 3 } }) });
     await t.handlers.createGroup('A', 7, 'browser');

@@ -71,6 +71,10 @@ export interface GroupView {
   candidates?: number;
   /** 管理者が、既定の有効日数を固定している (主催者は変えられない) */
   expiryLocked?: true;
+  /** 試合を待っている人の数 (いなければ付かない) */
+  waiting?: number;
+  /** 試合の順番を優先にしている人の数 (いなければ付かない) */
+  priority?: number;
   /** 担当の主催者 (いなければ付かない)。pending: 承認待ち */
   organizer?: { id: string; name: string; pending: boolean };
 }
@@ -179,6 +183,10 @@ export interface ParticipantView {
   candidates?: CandidateView[];
   /** この人が持てる控えの数 (一人ずつの設定 → グループの設定 → 既定)。前の版のサーバーには、ない */
   candidateLimit?: number;
+  /** 代表が試合を待っている (まだ順位が落ち着いていない)。試合を優先にできるのは、この人だけ */
+  waiting?: true;
+  /** 管理者が、試合の順番を優先にしている (落ち着いたら、自動で外れる) */
+  priority?: true;
 }
 
 /** 控え (組み込みの AI とだけ戦い、順位表にのらない版) */
@@ -274,6 +282,8 @@ export interface MatchesView {
   longestWaitMs: number | null;
   /** 最後の試合の時刻 (ms)。なければ null */
   lastPairAt: number | null;
+  /** 試合の順番を優先にしている人の数 */
+  priority: number;
 }
 
 /** 時間を決めて有効にするもの (ランキングの公開・参加の受付) の状態 */

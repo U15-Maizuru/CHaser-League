@@ -167,6 +167,10 @@ export interface AdminBridge {
   updateGroup(id: number, changes: GroupChanges): Promise<Result<GroupView[]>>;
   /** このグループの全員をログアウトさせる (コードもプログラムも、そのまま。講習会の終わりに) */
   cutGroupSessions(id: number): Promise<Result<null>>;
+  /** グループの、試合を待っている人の順番を優先にする (true) / 全員の優先をやめる (false)。変わった人数を返す */
+  setGroupPriority(id: number, priority: boolean): Promise<Result<number>>;
+  /** 選んだ人の試合の順番を優先にする (試合を待っている人だけ) / やめる。変わった人数を返す */
+  setPriority(serials: number[], priority: boolean): Promise<Result<number>>;
   /** グループを消す (メンバーがいないものだけ)。一覧を返す */
   deleteGroup(id: number): Promise<Result<GroupView[]>>;
   /** 選んだコードを、既存のグループへ移す (一般参加のグループへは、移せない)。移した数を返す */
@@ -349,6 +353,8 @@ export const METHODS = [
   'createGroup',
   'updateGroup',
   'cutGroupSessions',
+  'setGroupPriority',
+  'setPriority',
   'deleteGroup',
   'moveCodes',
   'setLoginKeep',

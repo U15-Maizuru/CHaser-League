@@ -14,7 +14,9 @@ import {
   expiryDayOf,
   isLoginKeep,
   normalizeForMatch,
+  serialOfUserId,
   userIdOf,
+  userIdOfSerial,
   type CodeView,
   type GroupChanges,
   type GroupView,
@@ -214,9 +216,21 @@ export class CodeAdmin {
 
   /** グループの一覧 (一般参加のグループが先頭) */
   groups(): GroupView[] {
+    // グループごとの、試合を待っている人と、優先にしている人の数
+    const now = this.now();
+    const counts = new Map<number, { waiting: number; priority: number }>();
+    for (const userId of new Set(this.service.league.allEntries().filter((e) => !e.fixed && !e.candidate && e.status === 'active').map((e) => e.userId))) {
+      const group = this.ledger.groupOf(serialOfUserId(userId) ?? -1);
+      if (group === undefined) continue;
+      const c = counts.get(group) ?? { waiting: 0, priority: 0 };
+      if (this.service.league.isWaiting(userId, now)) c.waiting += 1;
+      if (this.service.league.isPriority(userId)) c.priority += 1;
+      counts.set(group, c);
+    }
     return this.ledger.groupList(this.config.codeDays).map((g) => {
       const organizer = this.organizerOf(g.id);
-      return organizer ? { ...g, organizer } : g;
+      const c = counts.get(g.id);
+      return { ...g, ...(c?.waiting ? { waiting: c.waiting } : {}), ...(c?.priority ? { priority: c.priority } : {}), ...(organizer ? { organizer } : {}) };
     });
   }
 
@@ -354,6 +368,30 @@ export class CodeAdmin {
     const gid = this.groupIdOf(id);
     if (!this.ledger.cutGroupSessions(gid)) throw new UserError('そのグループはありません', 404);
     console.log(`[league] 管理 API で、グループ ${gid} の全員をログアウトさせました`);
+  }
+
+  /** 選んだ人の試合の順番を優先にする / やめる。優先にできるのは、試合を待っている人だけ (ほかは、何もしない)。変わった人数を返す */
+  setPriority(serials: unknown, priority: unknown): number {
+    const list = this.serialList(serials);
+    if (typeof priority !== 'boolean') throw new UserError('優先にするかどうかの指定が正しくありません');
+    if (list.some((s) => !this.ledger.isIssued(s))) throw new UserError('発行したコードではない番号が入っています', 404);
+    return this.applyPriority(list.map(userIdOfSerial), priority);
+  }
+
+  /** グループの、いまのメンバーのうち、試合を待っている人を優先にする (あとから入った人は、入らない) / 全員の優先をやめる。変わった人数を返す */
+  setGroupPriority(id: unknown, priority: unknown): number {
+    const gid = this.groupIdOf(id);
+    if (typeof priority !== 'boolean') throw new UserError('優先にするかどうかの指定が正しくありません');
+    if (!this.ledger.groupById(gid)) throw new UserError('そのグループはありません', 404);
+    const users = new Set(this.service.league.allEntries().filter((e) => !e.fixed).map((e) => e.userId));
+    return this.applyPriority([...users].filter((u) => this.ledger.groupOf(serialOfUserId(u) ?? -1) === gid), priority);
+  }
+
+  private applyPriority(userIds: string[], priority: boolean): number {
+    const changed = this.service.league.setPriority(userIds, priority, this.now());
+    if (changed > 0) this.service.save();
+    console.log(`[league] 管理 API で、${changed} 人の試合の優先を${priority ? '始め' : 'やめ'}ました`);
+    return changed;
   }
 
   /** 通し番号の一覧 (重複は除く)。形が正しくなければ UserError */

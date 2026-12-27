@@ -115,7 +115,7 @@ export class LeagueService {
   constructor(
     private readonly store: FileStore,
     private readonly config: ServiceConfig,
-    private readonly now: () => number = Date.now,
+    readonly now: () => number = Date.now,
   ) {
     const snapshot = store.loadLeague();
     // 許可待ちの人の 1 日の試合の上限は、一般参加の決まり (SELF_JOIN) に合わせる
@@ -646,7 +646,7 @@ export class LeagueService {
       load: this.league.loadStatus(now),
       ...this.runner.state(),
       paused: this.operations.isPaused(),
-      matches: { ...this.league.workStatus(now), lastPairAt: this.league.allPairs().at(-1)?.at ?? null },
+      matches: { ...this.league.workStatus(now), lastPairAt: this.league.allPairs().at(-1)?.at ?? null, priority: this.league.priorityCount() },
       matchPc: this.operations.matchPc(),
       lastBackupAt: this.operations.lastBackupAt(),
       languages: this.config.languages,

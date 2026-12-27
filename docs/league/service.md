@@ -152,12 +152,14 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/groups` `{name, validityDays?, loginKeep?}` | グループを作る (同じ名前は 409。コードの期限（日数）を省くとサーバーの既定、`null` は期限なし。`loginKeep`: `"browser"` か 1〜30 の日数) |
 | `POST /api/admin/groups/:id` `{name?, validityDays?, loginKeep?, showRanking?, visibility?}` | グループの名前・既定のコードの期限（日数）・ログインを残す長さ・参加者にグループの中の順位を見せるか (`showRanking`。既定は見せる。一覧では、見せないグループに `hideRanking: true`)・順位表と名前を見せる範囲の「はじめは」と「選べるのは」 (`visibility`: `{rankingDefault?, rankingMax?, nicknameDefault?, nicknameMax?}`。まるごと置き換える。`{}` で決まりなし。「はじめは」が「選べるのは」より広いと 400)・控えの数 (`candidates`: 0〜5。`null` は「決めない」= 0) を変える (`loginKeep: null` は「決めない」。一般参加のグループで変えられるのは `candidates` だけで、ほかは 409) |
 | `POST /api/admin/groups/:id/cut-sessions` | このグループの全員をログアウトさせる (コードもプログラムも、そのまま) |
+| `POST /api/admin/groups/:id/priority` `{priority}` | グループのいまのメンバーのうち、試合を待っている人の順番を優先にする (`true`) / 全員の優先をやめる (`false`)。変わった人数を `changed` で返す。グループの一覧には、待っている人の数 `waiting` と優先の数 `priority` が付く |
 | `POST /api/admin/groups/:id/delete` | グループを消す (メンバーがいる・一般参加のグループは 409) |
 | `POST /api/admin/codes/move` `{serials, group}` | 選んだコードを、既存のグループへ移す (一般参加のグループへは移せない) |
 | `POST /api/admin/codes/revoke` `{serials}` | 選んだコードを、まとめて失効させる (プログラムも消す。すでに失効している人は、残っているプログラムだけ消す) |
 | `POST /api/admin/codes/login-keep` `{serials, loginKeep}` | 選んだ人だけのログインを残す長さを決める (`null`: グループに従う)。次にログインしたときから効く |
 | `POST /api/admin/codes/cut-sessions` `{serials}` | 選んだ人をログアウトさせる (失効した人は数えない)。ログアウトさせた数を `cut` で返す |
 | `POST /api/admin/codes/candidates` `{serials, candidates}` | 選んだ人だけの、控えの数を決める (0〜5。`null`: グループに従う)。下げても控えは消さず、数を超えたぶん (古いほう) はお休み |
+| `POST /api/admin/codes/priority` `{serials, priority}` | 選んだ人の試合の順番を優先にする (試合を待っている人だけ) / やめる。変わった人数を `changed` で返す。落ち着いたら自動で外れる ([scheduling.md](scheduling.md#試合の順番の優先))。参加者の一覧には `waiting`・`priority` が付く |
 | `POST /api/admin/codes/extend` `{serials, days?, noExpiry?}` | 選んだコードの期限を延ばす (縮めない。日数を省くと、それぞれのグループの既定)。コードは変わらない |
 | `GET /api/admin/participants` | 参加者 (提出した人) の一覧。ユーザーごとに、いちばん新しい代表の名前・成績・状態と、対戦から外しているか。控え (`candidates`: 名前・成績・状態・お休みか) と、持てる数 (`candidateLimit`) |
 | `POST /api/admin/participants/:userId/nickname` `{nickname}` | ニックネームの付け直し (検査を通ったものだけ)。台帳・リーグの表示名・提出・棋譜の名前を、まとめて変える |
