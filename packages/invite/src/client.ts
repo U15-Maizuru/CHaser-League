@@ -154,9 +154,12 @@ export class AdminClient {
     return (await this.call<{ backup: Record<string, unknown> }>('GET', `/backup${options.includePairs ? '?pairs=1' : ''}`)).backup;
   }
 
-  /** 完全バックアップから戻す。confirm が false なら、中身を確かめて要約を返すだけ (何も変えない) */
-  async restore(backup: unknown, confirm: boolean): Promise<{ restored: boolean; summary: BackupSummary }> {
-    const r = await this.call<{ restored: boolean; summary: BackupSummary }>('POST', '/restore', { backup, confirm });
+  /**
+   * 完全バックアップから戻す。confirm が false なら、中身を確かめて要約を返すだけ (何も変えない)。
+   * latest: いちばん新しいバックアップのとき。戻したスマホと主催者を止めない (付けなければ、管理者が再開するまで止まる)
+   */
+  async restore(backup: unknown, confirm: boolean, options: { latest?: boolean } = {}): Promise<{ restored: boolean; summary: BackupSummary }> {
+    const r = await this.call<{ restored: boolean; summary: BackupSummary }>('POST', '/restore', { backup, confirm, ...(options.latest === true ? { latest: true } : {}) });
     return { restored: r.restored, summary: r.summary };
   }
 

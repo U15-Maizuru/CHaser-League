@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentReport, AgentReportReply, WatchSettings } from '@league/invite/client';
-import { BackupManager, ExpiryAlert, RunnerAlert } from '@league/ops';
+import { BackupManager, ExpiryAlert, RevocationBackup, RunnerAlert } from '@league/ops';
 import { AGENT_PROTOCOL, BackupLister, DEFAULT_WATCH, NoteBuffer, resolveSettings, RestoreStore, runCycle, SettingsCache, type WatchClient } from './cycle.js';
 
 const FULL = { format: 'league-backup', version: 1, createdAt: 1, includesPairs: false, files: { 'league.json': {}, 'submissions/u1.1.json': { source: 'x' } } };
@@ -13,17 +13,17 @@ let dir: string;
 beforeEach(() => void (dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watcher-'))));
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-function setup(opts: { empty?: boolean; watch?: WatchSettings | null; runnerSeen?: number | null; request?: { name: string; requestedAt: number } | null; restoreFails?: boolean } = {}) {
+function setup(opts: { empty?: boolean; watch?: WatchSettings | null; runnerSeen?: number | null; request?: { name: string; requestedAt: number } | null; restoreFails?: boolean; revokedAt?: number } = {}) {
   const calls: string[] = [];
   const logs: string[] = [];
   const reports: AgentReport[] = [];
   let request = opts.request ?? null;
   const client: WatchClient = {
-    status: async () => ({ now: NOW, empty: opts.empty ?? false, runner: { lastSeenAt: opts.runnerSeen ?? null }, expires: { publicRanking: null, apply: null } }) as never,
+    status: async () => ({ now: NOW, empty: opts.empty ?? false, runner: { lastSeenAt: opts.runnerSeen ?? null }, expires: { publicRanking: null, apply: null }, accessRevokedAt: opts.revokedAt ?? null }) as never,
     watchSettings: async () => opts.watch ?? null,
     backup: async () => (calls.push('backup'), FULL as never),
-    restore: async (_b, confirm) => {
-      calls.push(`restore:${String(confirm)}`);
+    restore: async (_b, confirm, o) => {
+      calls.push(`restore:${String(confirm)}${o?.latest ? ':latest' : ''}`);
       if (opts.restoreFails) throw new Error('サーバーが断りました');
       return { restored: true, summary: {} as never };
     },
@@ -40,6 +40,7 @@ function setup(opts: { empty?: boolean; watch?: WatchSettings | null; runnerSeen
     notes,
     restoreStore: new RestoreStore(path.join(dir, 'last-restore.json')),
     lister: new BackupLister(manager),
+    revocation: new RevocationBackup(),
     agentId: 'station-1',
     now: () => NOW,
     log: (m: string) => (logs.push(m), notes.add(m)),
@@ -66,11 +67,30 @@ describe('runCycle: バックアップと自動復元', () => {
     expect(t.calls).toEqual([]);
   });
 
+  it('資格を取り上げたら (スマホの解除・主催者の停止)、間隔が来ていなくても (自動で取らない設定でも)、1 回だけ取る', async () => {
+    const t = setup({ watch: { ...ON, backupHours: 0 }, revokedAt: 555 });
+    await runCycle(t.deps);
+    await runCycle(t.deps);
+    expect(t.calls).toEqual(['backup']);
+  });
+
+  it('依頼の復元: いちばん新しいバックアップなら、そう伝える。古いものなら伝えない (スマホを止める)', async () => {
+    const t = setup({ watch: ON });
+    const older = new BackupManager({ dir: t.manager.dir, now: () => NOW - 3_600_000 });
+    const old = (await older.run(5, async () => FULL))!.file.name;
+    const latest = (await t.manager.run(5, async () => ({ ...FULL, files: { ...FULL.files, 'submissions/u2.1.json': {} } })))!.file.name;
+    t.setRequest({ name: old, requestedAt: 1 });
+    await runCycle(t.deps);
+    t.setRequest({ name: latest, requestedAt: 2 });
+    await runCycle(t.deps);
+    expect(t.calls).toEqual(['restore:true', 'restore:true:latest']);
+  });
+
   it('サーバーが空で、バックアップがあれば、自動で戻す', async () => {
     const t = setup({ empty: true, watch: ON });
     await t.manager.run(5, async () => FULL);
     await runCycle(t.deps);
-    expect(t.calls).toEqual(['restore:true']);
+    expect(t.calls).toEqual(['restore:true:latest']);
     expect(t.logs.join('\n')).toContain('自動で戻しました');
   });
 
@@ -86,7 +106,7 @@ describe('runCycle: バックアップと自動復元', () => {
     await t.manager.run(5, async () => FULL);
     await runCycle(t.deps);
     await expect(runCycle(t.deps)).rejects.toThrow('また空');
-    expect(t.calls).toEqual(['restore:true']);
+    expect(t.calls).toEqual(['restore:true:latest']);
   });
 
   it('試合の実行プログラムとの通信が 10 分以上なければ、知らせる', async () => {
@@ -113,7 +133,7 @@ describe('runCycle: 報告と、管理アプリからの復元の依頼', () => 
     const name = (await t.manager.run(5, async () => FULL))!.file.name;
     t.setRequest({ name, requestedAt: 777 });
     await runCycle(t.deps);
-    expect(t.calls).toEqual(['restore:true']);
+    expect(t.calls).toEqual(['restore:true:latest']);
     expect(t.deps.restoreStore.load()).toMatchObject({ name, ok: true, requestedAt: 777 });
     // 次の報告に、結果が入る
     await runCycle(t.deps);
@@ -126,11 +146,11 @@ describe('runCycle: 報告と、管理アプリからの復元の依頼', () => 
     t.setRequest({ name, requestedAt: 777 });
     await runCycle(t.deps);
     await runCycle(t.deps);
-    expect(t.calls.filter((c) => c === 'restore:true')).toHaveLength(1);
+    expect(t.calls.filter((c) => c === 'restore:true:latest')).toHaveLength(1);
     // 同じバックアップでも、新しい依頼 (別の識別子) なら、戻す
     t.setRequest({ name, requestedAt: 888 });
     await runCycle(t.deps);
-    expect(t.calls.filter((c) => c === 'restore:true')).toHaveLength(2);
+    expect(t.calls.filter((c) => c === 'restore:true:latest')).toHaveLength(2);
   });
 
   it('戻せなかったら、理由を結果に残す (例外にしない)。置き場にない名前でも同じ', async () => {

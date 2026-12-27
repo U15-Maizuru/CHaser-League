@@ -8,8 +8,11 @@
 // スマホの管理 (devices.json: 登録したスマホ・通知の宛先、vapid.json: 通知の鍵) も入れる。ディスクを失っても、スマホが
 // 登録し直しなしで使えるようにするため。ほかのファイルと違い、戻すときは「このサーバーに、スマホの登録がまだないとき」だけ戻す:
 // 古いバックアップで戻したときに、そのあとで解除したスマホ (なくしたスマホ) が、また使えるようになってしまわないように。
-// 登録がないときに戻したスマホも、そのままでは使わせない: バックアップのあとで解除したものが混ざりうるので、
-// 全部を「戻したので止めている」にして、管理者が管理アプリで見直して再開する (heldAfterRestore)。
+// 登録がないときに戻すスマホは、
+//   - いちばん新しいバックアップから戻すとき (呼ぶ側が latest と伝える): そのまま使える。スマホを解除すると、保守プログラムと管理アプリが
+//     すぐにバックアップを取り直すので、いちばん新しいものには、解除したスマホが入っていない (devices.ts の lastRemovedAt)
+//   - それ以外 (古いバックアップを選んで戻すとき): バックアップのあとで解除したものが混ざりうるので、全部を「戻したので止めている」にして、
+//     管理者が管理アプリで見直して再開する (heldAfterRestore)
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +28,9 @@ const STATE_FILES = ['league.json', 'settings.json', 'profiles.json', 'invite-le
 export const DEVICE_FILES = ['devices.json', 'vapid.json'] as const;
 /**
  * 主催者の台帳 (主催者・パスキーの公開鍵・主催者コードの HMAC・通知の宛先)。戻すときは、バックアップにあれば戻し、なければいまのものを残す。
- * どちらでも、戻したあとは、主催者を全部「見直し待ち」(heldAfterRestore) にする: 戻した台帳では、グループの番号が巻き戻り、
+ * いちばん新しいバックアップの台帳を戻すとき (latest) は、主催者はそのまま使える (資格を取り上げると、すぐにバックアップを取り直すので、
+ * いちばん新しいものには反映されている。organizers.ts の lastRevokedAt)。
+ * それ以外 (古いバックアップ・台帳のないバックアップ) は、全部「見直し待ち」(heldAfterRestore) にする: グループの番号が巻き戻り、
  * バックアップのあとで止めた・消した主催者や、解除したパスキーも戻るため。管理者が管理アプリで見直して再開する
  */
 export const ORGANIZER_FILE = 'organizers.json';
@@ -163,9 +168,10 @@ export function summarize(b: Backup): BackupSummary {
 
 /**
  * バックアップの内容で、置き場を置き換える。バックアップにないファイルは消す (棋譜は、バックアップに含まれているときだけ置き換える)。
- * 呼ぶ前に、いまの状態のバックアップを取っておくこと (routes-admin.ts)。動いているプロセスのメモリは更新しないので、呼んだあとに再起動する
+ * 呼ぶ前に、いまの状態のバックアップを取っておくこと (routes-admin.ts)。動いているプロセスのメモリは更新しないので、呼んだあとに再起動する。
+ * latest: いちばん新しいバックアップか。そうなら、戻したスマホと主催者を止めない (このファイルの先頭と、ORGANIZER_FILE の説明)
  */
-export function restoreBackup(dir: string, b: Backup, now: number = Date.now()): BackupSummary {
+export function restoreBackup(dir: string, b: Backup, now: number = Date.now(), options: { latest?: boolean } = {}): BackupSummary {
   // スマホの管理のファイルは、このサーバーにスマホの登録がまだないときだけ戻す (ディスクを失ったあと)。
   // 登録がすでにあれば、いまの登録を守る (古いバックアップで、解除したスマホが復活しないように)。
   // vapid.json は、起動のときに作られているので、「ない」ではなく、devices.json で見分ける
@@ -175,18 +181,19 @@ export function restoreBackup(dir: string, b: Backup, now: number = Date.now()):
   try {
     for (const [key, value] of Object.entries(b.files)) {
       if (!restoreDevices && (DEVICE_FILES as readonly string[]).includes(key)) continue;
-      if (key === ORGANIZER_FILE) continue; // 下で、見直し待ちにして書く
+      if (key === ORGANIZER_FILE) continue; // 下で書く (見直し待ちにするかを決める)
       const target = path.join(dir, ...key.split('/'));
       fs.mkdirSync(path.dirname(target), { recursive: true });
       const tmp = `${target}.restore.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(key === 'devices.json' ? holdDevices(value, now) : value), 'utf8');
+      fs.writeFileSync(tmp, JSON.stringify(key === 'devices.json' && options.latest !== true ? holdDevices(value, now) : value), 'utf8');
       staged.push({ target, tmp });
     }
-    // 主催者の台帳: バックアップのもの (なければ、いまのもの) を、全部「見直し待ち」にして書く
+    // 主催者の台帳: バックアップのもの (なければ、いまのもの) を書く。いちばん新しいバックアップのもの以外は、全部「見直し待ち」にする
+    const keepOrganizers = options.latest === true && b.files[ORGANIZER_FILE] !== undefined;
     const organizers = (b.files[ORGANIZER_FILE] ?? readJson(path.join(dir, ORGANIZER_FILE))) as { version: 1; organizers: Record<string, unknown>[] } | undefined;
     const target = path.join(dir, ORGANIZER_FILE);
     if (organizers !== undefined) {
-      fs.writeFileSync(`${target}.restore.tmp`, JSON.stringify({ ...organizers, organizers: organizers.organizers.map((o) => ({ ...o, heldAfterRestore: now })) }), 'utf8');
+      fs.writeFileSync(`${target}.restore.tmp`, JSON.stringify({ ...organizers, organizers: organizers.organizers.map((o) => (keepOrganizers ? o : { ...o, heldAfterRestore: now })) }), 'utf8');
       staged.push({ target, tmp: `${target}.restore.tmp` });
     }
   } catch (e) {

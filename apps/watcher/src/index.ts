@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 import { AdminClient } from '@league/invite/client';
-import { BackupManager, ExpiryAlert, RunnerAlert, ServerEmptyAgainError } from '@league/ops';
+import { BackupManager, ExpiryAlert, RevocationBackup, RunnerAlert, ServerEmptyAgainError } from '@league/ops';
 import { ConfigError, defaultAgentId, loadConfig } from './config.js';
 import { BackupLister, NoteBuffer, RestoreStore, runCycle, SettingsCache } from './cycle.js';
 
@@ -49,6 +49,7 @@ const deps = {
   notes,
   restoreStore: new RestoreStore(path.join(config.dataDir, 'last-restore.json')),
   lister: new BackupLister(manager),
+  revocation: new RevocationBackup(),
   agentId: config.agentId ?? defaultAgentId(),
   log,
 };

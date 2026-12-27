@@ -187,7 +187,7 @@ describe('完全バックアップと、スマホの管理', () => {
     return c;
   };
   const backupOf = async () => (await h.admin().req('GET', '/api/admin/backup')).json.backup as { files: Record<string, any> };
-  const restore = (backup: unknown) => h.admin().req('POST', '/api/admin/restore', { backup, confirm: true });
+  const restore = (backup: unknown, latest?: boolean) => h.admin().req('POST', '/api/admin/restore', { backup, confirm: true, latest });
 
   it('バックアップに、登録したスマホと通知の鍵が入る。ディスクを失った (空の) サーバーに戻すと、同じスマホが、管理者の「再開」のあと、登録し直しも通知の登録し直しもなく使える', async () => {
     await h.start();
@@ -224,6 +224,35 @@ describe('完全バックアップと、スマホの管理', () => {
     const after = await phoneWith(cookie).req('GET', '/api/mobile/me');
     expect(after.status).toBe(200);
     expect(after.json).toMatchObject({ device: { name: '先生のスマホ' }, pushEnabled: true, vapidPublicKey: original.vapidPublicKey });
+  });
+
+  it('いちばん新しいバックアップ (latest) で空のサーバーに戻すと、スマホも主催者も、再開しなくてもそのまま使える', async () => {
+    await h.start();
+    const cookie = await pairPhone('先生のスマホ');
+    await h.admin().req('POST', '/api/admin/organizers', { name: '講習会の人' });
+    const backup = await backupOf();
+    await h.s!.close();
+    const fresh = makeConfig();
+    h.s = await startService(fresh, { now });
+    expect((await restore(backup, true)).json).toMatchObject({ restored: true });
+    await h.s!.close();
+    h.s = await startService(fresh, { now });
+    expect((await phoneWith(cookie).req('GET', '/api/mobile/me')).status).toBe(200);
+    expect((await h.admin().req('GET', '/api/admin/devices')).json.devices).toEqual([expect.objectContaining({ held: false })]);
+    const saved = JSON.parse(fs.readFileSync(path.join(fresh.dataDir, 'organizers.json'), 'utf8')) as { organizers: { heldAfterRestore?: number }[] };
+    expect(saved.organizers).toHaveLength(1);
+    expect(saved.organizers[0]!.heldAfterRestore).toBeUndefined();
+  });
+
+  it('スマホを解除すると、その時刻が状況に出る (保守プログラムが、すぐにバックアップを取り直すため)', async () => {
+    await h.start();
+    await pairPhone('なくしたスマホ');
+    const removedAt = async () => (await h.admin().req('GET', '/api/admin/status')).json.accessRevokedAt as number | null;
+    expect(await removedAt()).toBeNull();
+    const id = ((await h.admin().req('GET', '/api/admin/devices')).json.devices as { id: string }[])[0]!.id;
+    await h.admin().req('POST', `/api/admin/devices/${id}/delete`, {});
+    expect(await removedAt()).toBeTypeOf('number');
+    expect((await backupOf()).files['devices.json'].devices).toEqual([]);
   });
 
   it('登録したスマホがあるサーバーでは、古いバックアップで戻しても、いまの登録と通知の鍵を変えない (解除したスマホは復活しない)', async () => {

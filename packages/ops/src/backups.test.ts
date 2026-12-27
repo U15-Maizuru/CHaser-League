@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AUTO_RESTORE_COOLDOWN_MS, autoRestoreIfEmpty, BackupManager, clampBackupHours, clampBackupKeep, countBackup, fetchBackupUnlessEmpty, hasContent, ServerEmptyAgainError } from './backups.js';
+import { AUTO_RESTORE_COOLDOWN_MS, autoRestoreIfEmpty, BackupManager, clampBackupHours, clampBackupKeep, countBackup, fetchBackupUnlessEmpty, hasContent, RevocationBackup, ServerEmptyAgainError } from './backups.js';
 
 const FULL = { format: 'league-backup', version: 1, createdAt: 1, includesPairs: false, files: { 'league.json': {}, 'submissions/u1.1.json': { source: 'x' } } };
 
@@ -67,7 +67,7 @@ describe('サーバーとのやりとり', () => {
     ({
       status: async () => ({ empty }),
       backup: async () => (calls.push('backup'), FULL),
-      restore: async (_b: unknown, confirm: boolean) => void calls.push(`restore:${String(confirm)}`),
+      restore: async (_b: unknown, confirm: boolean, o?: { latest?: boolean }) => void calls.push(`restore:${String(confirm)}${o?.latest ? ':latest' : ''}`),
     }) as never;
 
   it('fetchBackupUnlessEmpty: サーバーが空なら、取らない', async () => {
@@ -89,7 +89,7 @@ describe('サーバーとのやりとり', () => {
     const calls: string[] = [];
     expect(await autoRestoreIfEmpty(fake(false, calls), m)).toBeNull();
     expect(await autoRestoreIfEmpty(fake(true, calls), m)).toBe('league-backup-20261120-120000.json');
-    expect(calls).toEqual(['restore:true']);
+    expect(calls).toEqual(['restore:true:latest']); // いちばん新しいものだと伝える (スマホを止めない)
   });
 
   it('autoRestoreIfEmpty: 戻した直後にまた空なら、続けて戻さない (再起動の繰り返しを防ぐ)。待ち時間が過ぎれば、また戻す', async () => {
@@ -103,16 +103,27 @@ describe('サーバーとのやりとり', () => {
     const err = await autoRestoreIfEmpty(empty, m).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ServerEmptyAgainError);
     expect((err as Error).message).toBe('サーバーのデータが、また空になっています。自動で戻してから 6 時間以内なので、自動では戻しません。');
-    expect(calls).toEqual(['restore:true']);
+    expect(calls).toEqual(['restore:true:latest']);
     now += AUTO_RESTORE_COOLDOWN_MS + 1;
     expect(await autoRestoreIfEmpty(empty, m)).not.toBeNull();
-    expect(calls).toEqual(['restore:true', 'restore:true']);
+    expect(calls).toEqual(['restore:true:latest', 'restore:true:latest']);
   });
 
   it('autoRestoreIfEmpty: 戻す価値のあるバックアップがなければ、何もしない', async () => {
     const m = new BackupManager({ dir, now: () => at(3) });
     await m.run(5, async () => ({ ...FULL, files: { 'league.json': {} } }));
     expect(await autoRestoreIfEmpty(fake(true), m)).toBeNull();
+  });
+});
+
+describe('RevocationBackup', () => {
+  it('スマホを解除した時刻が変わったら、取り終えるまで、取るべきと答える。null と、前の版のサーバー (値なし) では取らない', () => {
+    const r = new RevocationBackup();
+    expect([r.due(null), r.due(undefined)]).toEqual([false, false]);
+    expect([r.due(100), r.due(100)]).toEqual([true, true]); // 失敗したときは、次も取る
+    r.done(100);
+    expect(r.due(100)).toBe(false);
+    expect(r.due(200)).toBe(true);
   });
 });
 

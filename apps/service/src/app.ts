@@ -141,7 +141,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
       },
       groupDeleted: (g) => organizers.forgetGroup(g),
     });
-    const status = () => buildStatus({ service, join, ledger, codes, agent, nameRequests, pendingGroupCount: () => organizers.pendingGroupCount() });
+    const status = () => buildStatus({ service, join, ledger, codes, agent, nameRequests, pendingGroupCount: () => organizers.pendingGroupCount(), accessRevokedAt: () => Math.max(devices.lastRemovedAt() ?? 0, organizers.lastRevokedAt() ?? 0) || null });
     const mobileNotifier = new MobileNotifier({ devices, sender, ledger, now, status });
     notifier = mobileNotifier;
     organizerNotifier = new OrganizerNotifier({ registry: organizers, ops: organizerOps, sender, now, notifyAdmins: (p, u) => mobileNotifier.notifyAdmins(p, u) });

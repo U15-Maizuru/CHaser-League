@@ -100,7 +100,7 @@ export function OrganizersPage({ serverUrl }: { serverUrl: string }) {
     <>
       <ActionMessages error={error ?? loadError} message={message} />
       {organizers.some((o) => o.state === 'held') ? (
-        <Banner tone="warn">サーバーのデータをバックアップから戻したので、主催者を停止しています。バックアップのあとで停止した・消した主催者が混ざっていないか確かめて、続けてよい主催者は「再開」してください。</Banner>
+        <Banner tone="warn">サーバーのデータを古いバックアップから戻したので、主催者を停止しています。バックアップのあとで停止した・消した主催者が混ざっていないか確かめて、続けてよい主催者は「再開」してください。</Banner>
       ) : null}
       {shown ? <CodePanel code={shown.code} name={shown.name} serverUrl={serverUrl} onClose={() => setShown(null)} /> : null}
       {editingOrg ? <EditForm key={editingOrg.id} o={editingOrg} run={run} onDone={(v) => (updated(v), setEditing(null))} onCancel={() => setEditing(null)} /> : null}
