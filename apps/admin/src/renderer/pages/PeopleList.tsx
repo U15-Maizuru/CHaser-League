@@ -533,6 +533,7 @@ export function PeopleList({
                           {p ? (
                             <div className="muted small">
                               {p.rating} ({p.games} 試合){has === false ? '・プログラムなし' : ''}
+                              {p.candidates && p.candidates.length > 0 ? ` ・ 控え ${p.candidates.length}` : ''}
                             </div>
                           ) : has ? (
                             <div className="muted small">プログラムあり</div>

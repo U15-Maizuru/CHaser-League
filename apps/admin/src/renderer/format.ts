@@ -55,6 +55,11 @@ export function candidatesValue(n: number | undefined): string {
   return n === undefined ? '' : String(n);
 }
 
+/** いまの控えの数と、持てる数 (スマホの管理画面と同じ書き方)。控えを使わない人は「控えなし」 */
+export function reserveCountText(count: number, limit: number): string {
+  return limit === 0 && count === 0 ? '控えなし' : `${count} つ (持てるのは ${limit} つまで)`;
+}
+
 /** 控えの数の表示 */
 export function candidatesText(n: number): string {
   return n === 0 ? '控えなし' : `控え ${n} つまで`;
