@@ -77,6 +77,8 @@ export class ParticipantAdmin {
           status: e.status,
           candidates: candidateViews(e.userId),
           candidateLimit: this.service.candidateLimitOf(e.userId),
+          ...(league.isWaiting(e.userId, this.service.now()) ? { waiting: true as const } : {}),
+          ...(league.isPriority(e.userId) ? { priority: true as const } : {}),
         };
       });
   }

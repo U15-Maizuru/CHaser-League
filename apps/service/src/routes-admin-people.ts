@@ -52,6 +52,14 @@ export function registerPeopleRoutes(router: Router, deps: AdminRouteDeps): void
       res.json({ ok: true });
     }),
   );
+  // このグループの、試合を待っている人の順番を優先にする / 全員の優先をやめる
+  router.post(
+    '/groups/:id/priority',
+    requireJson,
+    handle((req, res) => {
+      res.json({ ok: true, changed: codes.setGroupPriority(groupId(String(req.params.id)), (req.body as { priority?: unknown } | undefined)?.priority) });
+    }),
+  );
   router.post(
     '/groups/:id/delete',
     requireJson,
@@ -96,6 +104,16 @@ export function registerPeopleRoutes(router: Router, deps: AdminRouteDeps): void
     requireJson,
     handle((req, res) => {
       res.json({ ok: true, cut: codes.cutSessions((req.body as { serials?: unknown } | undefined)?.serials) });
+    }),
+  );
+
+  // 選んだ人の、試合の順番を優先にする / やめる (変わるのは順番だけ。落ち着いたら自動で外れる)
+  router.post(
+    '/codes/priority',
+    requireJson,
+    handle((req, res) => {
+      const body = (req.body ?? {}) as { serials?: unknown; priority?: unknown };
+      res.json({ ok: true, changed: codes.setPriority(body.serials, body.priority) });
     }),
   );
 

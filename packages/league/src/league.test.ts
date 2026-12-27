@@ -424,6 +424,43 @@ describe('負荷の制御', () => {
     expect(saved.entry('p1')!.rating).toBe(before);
   });
 
+  it('優先にした人の試合が、先に組まれる。落ち着いたら自動で外れ、待っていない人は優先にできない', () => {
+    const league = setup(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+    league.ensureAnchor({ id: 'ai', name: 'AI', rating: 1500, now: NOW });
+    converge(league, 'h', NOW);
+    expect(league.setPriority(['u-g', 'u-h', 'u-いない人'], true, NOW)).toBe(1); // 落ち着いた人・いない人は、優先にならない
+    expect([league.isPriority('u-g'), league.isPriority('u-h'), league.priorityCount()]).toEqual([true, false, 1]);
+    for (let i = 0; i < 5; i++) {
+      const plan = nextPlan(league, NOW + i * MIN);
+      expect([plan.a, plan.b]).toContain('g'); // 最初の 10 試合は、続けて g の試合
+      league.applyPairResult(plan, games(plan, 'draw'), NOW + i * MIN);
+    }
+    // 保存しても残る。プログラムを入れ替えても、待っているあいだは続く
+    const saved = League.fromJSON(JSON.parse(JSON.stringify(league.toJSON())), {}, () => 0.5);
+    expect(saved.isPriority('u-g')).toBe(true);
+    saved.submit({ id: 'g2', userId: 'u-g', name: 'g', now: NOW + 10 * MIN });
+    expect(saved.isPriority('u-g')).toBe(true);
+    converge(saved, 'g2', NOW + 10 * MIN);
+    const plan = nextPlan(saved, NOW + 11 * MIN);
+    saved.applyPairResult(plan, games(plan, 'draw'), NOW + 11 * MIN);
+    expect(saved.isPriority('u-g')).toBe(false);
+    expect(saved.toJSON().priority).toBeUndefined();
+    // 手でやめる
+    expect(league.setPriority(['u-g', 'u-a'], false, NOW)).toBe(1);
+    expect(league.priorityCount()).toBe(0);
+  });
+
+  it('優先は、控えの試合には効かない。止めている人は、優先にできない', () => {
+    const league = setup(['a', 'b']);
+    league.ensureAnchor({ id: 'ai', name: 'AI', rating: 1500, now: NOW });
+    league.setCandidateLimit(() => 1);
+    league.submit({ id: 'c', userId: 'u-a', name: 'a', now: NOW, candidate: true });
+    league.setPriority(['u-a'], true, NOW);
+    expect([nextPlan(league, NOW).a, nextPlan(league, NOW).b]).not.toContain('c');
+    league.setStopped((u) => u === 'u-b');
+    expect(league.setPriority(['u-b'], true, NOW)).toBe(0);
+  });
+
   it('対戦の相手がいない人は、待っている人に数えない', () => {
     const league = setup(['a']);
     expect(league.workStatus(NOW)).toEqual({ state: 'done', waiting: 0, candidates: 0, longestWaitMs: null });

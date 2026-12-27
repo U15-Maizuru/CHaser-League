@@ -25,6 +25,8 @@ export interface PairingInput {
   readonly config: LeagueConfig;
   readonly daily: DailyCounters;
   readonly lastOpponent: ReadonlyMap<EntryId, EntryId>;
+  /** 管理者が優先にした人 (userId) */
+  readonly priority: ReadonlySet<string>;
   /** 組み込みの AI とだけ対戦するか */
   isAnchorsOnly(e: Readonly<Entry>): boolean;
   rng(): number;
@@ -70,6 +72,11 @@ export function need(p: PairingInput, e: Readonly<Entry>, now: number): number {
 /** 落ち着いたとみなす RD。順位表にのらないもの (控え・許可待ち) は、ゆるくする */
 export function targetOf(p: PairingInput, e: Readonly<Entry>): number {
   return p.isAnchorsOnly(e) ? p.config.trialRdTarget : p.config.rdTarget;
+}
+
+/** 組み合わせを選ぶときの重み。優先の人の代表は、必要度を大きくみる */
+function weightOf(p: PairingInput, e: Readonly<Entry>): number {
+  return !e.candidate && !e.fixed && p.priority.has(e.userId) ? p.config.priorityWeight : 1;
 }
 
 /**
@@ -121,7 +128,7 @@ export function bestPair(p: PairingInput, pool: readonly Entry[], now: number, k
       let factor = 1 / (1 + pairCount);
       if (pool.length > 2 && (p.lastOpponent.get(a.id) === b.id || p.lastOpponent.get(b.id) === a.id)) factor *= 0.5;
       if (kind === 'ranking' && (restrictedA || restrictedB)) factor *= p.config.anchorsOnlyPriority;
-      const score = Math.max(needA, needB) * (0.1 + 0.9 * quality) * certainty * factor * (1 + 0.05 * p.rng());
+      const score = Math.max(needA * weightOf(p, a), needB * weightOf(p, b)) * (0.1 + 0.9 * quality) * certainty * factor * (1 + 0.05 * p.rng());
       if (!best || score > best.score) best = { a, b, score };
     }
   }

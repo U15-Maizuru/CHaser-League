@@ -276,6 +276,16 @@ export class AdminClient {
     return (await this.call<{ changed: number }>('POST', '/codes/candidates', { serials, candidates })).changed;
   }
 
+  /** 選んだ人の試合の順番を優先にする / やめる。優先にできるのは、試合を待っている人だけ。変わった人数を返す */
+  async setPriority(serials: number[], priority: boolean): Promise<number> {
+    return (await this.call<{ changed: number }>('POST', '/codes/priority', { serials, priority })).changed;
+  }
+
+  /** グループのいまのメンバーのうち、試合を待っている人を優先にする / グループの全員の優先をやめる。変わった人数を返す */
+  async setGroupPriority(id: number, priority: boolean): Promise<number> {
+    return (await this.call<{ changed: number }>('POST', `/groups/${id}/priority`, { priority })).changed;
+  }
+
   /** 選んだ人をログアウトさせる (コードもプログラムも、そのまま。その人は、コードでもう一度ログインする)。ログアウトさせた数を返す */
   async cutSessions(serials: number[]): Promise<number> {
     return (await this.call<{ cut: number }>('POST', '/codes/cut-sessions', { serials })).cut;

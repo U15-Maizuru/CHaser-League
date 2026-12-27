@@ -44,6 +44,8 @@ export interface LeagueConfig {
   trialRdTarget: number;
   /** 優先度の重み */
   weights: { placement: number; uncertainty: number };
+  /** 管理者が優先にした人の、必要度にかける倍率 (League.setPriority)。10 で、最初の 10 試合はほぼ先に済み、ほかの人の試合もまったく止まりはしない (docs/league/scheduling.md) */
+  priorityWeight: number;
   /** 相手の候補は、レーティングが近い順にこの人数まで見る (人数が多いときの計算量の上限) */
   neighborWindow: number;
   /** マップのシードを決める元の値 */
@@ -96,6 +98,7 @@ export const DEFAULT_CONFIG: LeagueConfig = {
   rdTarget: 50,
   trialRdTarget: 80,
   weights: { placement: 1, uncertainty: 0.8 },
+  priorityWeight: 10,
   neighborWindow: 24,
   seedBase: 20_260_101,
 

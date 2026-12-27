@@ -51,6 +51,7 @@ describe('参加者の操作', () => {
         status: 'active',
         candidates: [],
         candidateLimit: 0,
+        waiting: true,
       },
     ]);
   });
