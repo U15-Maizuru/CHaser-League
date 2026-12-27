@@ -4,7 +4,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AdminClient, AgentBackup, AgentNote, AgentRestoreResult, WatchSettings } from '@league/invite/client';
+import type { AdminClient, AdminStatus, AgentBackup, AgentNote, AgentRestoreResult, WatchSettings } from '@league/invite/client';
 import {
   autoRestoreIfEmpty,
   BACKUP_HOURS_DEFAULT,
@@ -18,6 +18,8 @@ import {
   type RevocationBackup,
   RunnerAlert,
 } from '@league/ops';
+
+import type { WatchState } from './state.js';
 
 /** サーバーへの報告の形の版 (サーバーの AGENT_PROTOCOL と合わせる) */
 export const AGENT_PROTOCOL = 1;
@@ -132,6 +134,8 @@ export interface CycleDeps {
   revocation: RevocationBackup;
   agentId: string;
   now?: () => number;
+  /** 状態が変わったかもしれないとき (常設の PC のアプリに渡す)。null: 確かめられなかった (前の状態は、もう当てにならない) */
+  onState?: (state: WatchState | null) => void;
   /** 記録に出す (標準出力と、サーバーへの報告に使う記録の両方に、同じ内容を入れる。呼ぶ側で決める) */
   log: (message: string) => void;
 }
@@ -163,13 +167,32 @@ async function restoreByRequest(deps: CycleDeps, name: string, requestedAt: numb
   deps.restoreStore.save(result);
 }
 
+/** 最後の試合のあとに、この PC にバックアップを残してあるか。サーバーとこの PC の時計は比べず、「どれだけ前か」で比べる */
+function isBackedUp(status: AdminStatus, manager: BackupManager, now: number): boolean {
+  const pairAt = status.matches?.lastPairAt ?? null;
+  const backupAt = manager.lastAt();
+  if (pairAt === null) return true; // 試合がなければ、残すものも増えていない
+  return backupAt !== null && now - backupAt <= status.now - pairAt;
+}
+
 /** 1 回の確認。通信に失敗したり、自動復元を断ったりしたときは、例外を投げる (呼ぶ側が、記録して、待つ) */
 export async function runCycle(deps: CycleDeps): Promise<void> {
+  let told = false;
+  try {
+    await cycle({ ...deps, onState: (s) => ((told = true), deps.onState?.(s)) });
+  } finally {
+    if (!told) deps.onState?.(null); // つながらない・空・戻している途中
+  }
+}
+
+async function cycle(deps: CycleDeps): Promise<void> {
   const { client, manager, log } = deps;
   const status = await client.status();
   const settings = await resolveSettings(client, deps.cache);
 
-  deps.runnerAlert.update(status.runner, status.now);
+  // PC を動かせるときだけ動かす設定なら、実行プログラムが止まっているのは、ふつうのこと
+  if (status.matchPc === 'whenever') deps.runnerAlert.reset();
+  else deps.runnerAlert.update(status.runner, status.now);
   deps.expiryAlert.update(status.expires, status.now);
 
   // 管理アプリが見られるように、報告する。返事に、「このバックアップで戻して」の依頼があれば、受け取る
@@ -195,7 +218,33 @@ export async function runCycle(deps: CycleDeps): Promise<void> {
     if (name) log(`サーバーのデータが空だったので、バックアップ (${name}) から自動で戻しました`);
     return;
   }
-  if (!manager.due(settings.backupHours) && !deps.revocation.due(status.accessRevokedAt)) return;
+  const now = deps.now ?? Date.now;
+  const tell = (error: string | null = null): void =>
+    deps.onState?.({
+      matches: status.matches ?? null,
+      busy: status.runner.busy,
+      paused: status.paused,
+      backupAt: manager.lastAt(),
+      backedUp: isBackedUp(status, manager, now()),
+      error,
+    });
+  tell();
+  // 必要な試合が終わったら (今日の分が終わったときも)、間隔に関係なくバックアップを取る。そのあとで、PC を切ってもよいように
+  const over = status.matches?.state === 'done' || status.matches?.state === 'capped';
+  const finished = over && !status.runner.busy && !isBackedUp(status, manager, now());
+  if (!finished && !manager.due(settings.backupHours) && !deps.revocation.due(status.accessRevokedAt)) return;
+  try {
+    await takeBackup(deps, settings, status);
+  } catch (e) {
+    tell(e instanceof Error ? e.message : String(e));
+    throw e;
+  }
+  tell();
+}
+
+/** バックアップを取って、記録する */
+async function takeBackup(deps: CycleDeps, settings: WatchSettings, status: AdminStatus): Promise<void> {
+  const { client, manager, log } = deps;
   const done = await manager.run(settings.backupKeep, () => fetchBackupUnlessEmpty(client));
   if (done === null) return;
   deps.revocation.done(status.accessRevokedAt);
