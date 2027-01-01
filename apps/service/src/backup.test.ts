@@ -1,8 +1,9 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { startService } from './app.js';
-import { Client, clock, harness, makeConfig, now, SECRET } from './test-harness.js';
+import { claimRaw, Client, clock, fixture, harness, makeConfig, now, reportRaw, SECRET, TOKEN } from './test-harness.js';
 
 describe('完全バックアップと復元', () => {
   const h = harness();
@@ -166,6 +167,104 @@ describe('完全バックアップと復元', () => {
     expect(r.json.restarting).toBe(true);
     await new Promise((res) => setTimeout(res, 400));
     expect(called).toBe(1);
+  });
+
+  describe('戻したあと、読み直すまでのあいだ', () => {
+    /** 2 人がエントリーして、試合が 1 つ渡された状態で、1 人だけのころのバックアップを用意する。読み直し (onRestored) は、数えるだけで、行わない */
+    async function beforeRestore() {
+      const config = makeConfig();
+      h.s = await startService(config, { now, onRestored: () => undefined });
+      const entry = async (serial: number) => {
+        const c = h.anon();
+        await c.login(serial);
+        expect((await c.req('POST', '/api/league/submissions', { language: 'javascript', source: fixture('blockly_random.js') })).status).toBe(201);
+        return c;
+      };
+      const first = await entry(101);
+      const backup = (await h.admin().req('GET', '/api/admin/backup')).json.backup;
+      await entry(202);
+      const jobId = (await claimRaw(h.s)).json!.job!.jobId;
+      const onDisk = (name: string): unknown => JSON.parse(fs.readFileSync(path.join(config.dataDir, name), 'utf8'));
+      const restore = async () => expect((await h.admin().req('POST', '/api/admin/restore', { backup, confirm: true })).json).toMatchObject({ restored: true });
+      return { config, backup, first, jobId, onDisk, restore };
+    }
+
+    it('試合の結果が届いても、戻したデータを、戻す前の記録で上書きしない', async () => {
+      const t = await beforeRestore();
+      await t.restore();
+      const reply = await reportRaw(h.s!, t.jobId, { ok: false, error: '届いた結果' });
+      expect(t.onDisk('league.json')).toEqual(t.backup.files['league.json']);
+      expect(reply.status).toBe(503);
+    });
+
+    it('戻す前に受け付け始めて、途中だった要求も、上書きしない', async () => {
+      const t = await beforeRestore();
+      const body = JSON.stringify({ ok: false, error: '届いた結果' });
+      let finish!: () => void;
+      const status = new Promise<number>((resolve, reject) => {
+        const req = http.request(
+          `${h.url()}/api/runner/jobs/${t.jobId}/report`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Authorization: `Bearer ${TOKEN}` } },
+          (res) => (res.resume(), resolve(res.statusCode!)),
+        );
+        req.on('error', reject);
+        req.write(body.slice(0, 5));
+        finish = () => void req.end(body.slice(5));
+      });
+      await new Promise((r) => setTimeout(r, 100)); // 前半だけ届いて、後半を待っている
+      await t.restore();
+      finish();
+      const code = await status;
+      expect(t.onDisk('league.json')).toEqual(t.backup.files['league.json']);
+      expect(code).toBe(503);
+    });
+
+    it('試合の結果が届き続けていても、読み直したあとは、バックアップの状態になり、また書ける', async () => {
+      const t = await beforeRestore();
+      const old = h.s!;
+      await old.close();
+      // 本番 (index.ts) と同じに、同じプロセスの中で作り直す
+      let reloaded!: () => void;
+      const done = new Promise<void>((r) => (reloaded = r));
+      h.s = await startService(t.config, {
+        now,
+        onRestored: () =>
+          void (async () => {
+            await h.s!.close();
+            h.s = await startService(t.config, { now });
+            reloaded();
+          })(),
+      });
+      const jobId = (await claimRaw(h.s)).json!.job!.jobId;
+      let sending = true;
+      const sender = (async () => {
+        while (sending) {
+          await reportRaw(h.s!, jobId, { ok: false, error: '届いた結果' }).catch(() => undefined); // 作り直しのあいだは、つながらない
+          await new Promise((r) => setTimeout(r, 5));
+        }
+      })();
+      await t.restore();
+      await done;
+      await new Promise((r) => setTimeout(r, 50));
+      sending = false;
+      await sender;
+      const ids = (v: unknown) => (v as { entries: { id: string }[] }).entries.map((e) => e.id);
+      expect(ids(t.onDisk('league.json'))).toEqual(ids(t.backup.files['league.json']));
+      const again = h.anon();
+      await again.login(202);
+      expect((await again.req('POST', '/api/league/submissions', { language: 'javascript', source: fixture('blockly_random.js') })).status).toBe(201);
+    });
+
+    it('参加者と管理の要求は、少し待つように断る。サーバーが動いているかの確かめ (/healthz) には答える', async () => {
+      const t = await beforeRestore();
+      await t.restore();
+      const r = await t.first.req('POST', '/api/league/submissions', { language: 'javascript', source: fixture('blockly_random.js') });
+      expect(r.status).toBe(503);
+      expect(r.json.error).toContain('復元');
+      expect((await h.admin().req('GET', '/api/admin/status')).status).toBe(503);
+      expect((await h.anon().req('GET', '/healthz')).status).toBe(200);
+      for (const name of ['league.json', 'invite-ledger.json', 'profiles.json']) if (t.backup.files[name]) expect(t.onDisk(name), name).toEqual(t.backup.files[name]);
+    });
   });
 });
 

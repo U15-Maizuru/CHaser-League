@@ -181,7 +181,7 @@ HTTP に依存しない中身 (左) と、HTTP とつなぐ部分 (右) に分�
 | `POST /api/admin/agent/report` | 保守プログラム (常設の PC、[watcher.md](watcher.md)) からの報告 (バックアップの一覧・知らせ・最後の復元の結果)。返事に、復元の依頼が入る。報告はメモリに持つ (再起動で消え、次の報告で戻る) |
 | `GET /api/admin/agent` / `POST /api/admin/agent/restore-request` `{name}` | 管理アプリが見る、保守プログラムの状態 / 保守プログラムの置き場のバックアップで戻してほしいと頼む |
 | `GET /api/admin/watch` / `POST /api/admin/watch` `{backupHours, backupKeep, autoRestore}` | 保守プログラムの設定 (管理アプリで決めて、保守プログラムが読んで従う。`settings.json` に残る) |
-| `POST /api/admin/restore` `{backup, confirm?}` | 完全バックアップから戻す。`confirm` がなければ、確かめて中身の要約を返すだけ。戻す前の状態を `pre-restore.json` に残し、戻したあとは、同じプロセスでサービスを作り直してファイルを読み直す。古い形式の台帳・空のバックアップは断る |
+| `POST /api/admin/restore` `{backup, confirm?}` | 完全バックアップから戻す。`confirm` がなければ、確かめて中身の要約を返すだけ。戻す前の状態を `pre-restore.json` に残し、戻したあとは、同じプロセスでサービスを作り直してファイルを読み直す。古い形式の台帳・空のバックアップは断る。戻してから読み直すまでの数秒は、`/api` は 503 を返し、ファイルにも書かない（その間に届いた試合の結果で、戻したデータを上書きしないため） |
 | `GET /api/admin/reviews` | 許可待ちの人 (古い順)。わけ (`cause`: 一般参加 `join`・警告で自動で戻した `warning`・管理者が許可を取り消した `manual`)・いまのプログラム (代表) と AI との成績・最近の印 (`flags`)・控え (`candidates`) |
 | `GET /api/admin/reviews/:serial/source` `?entry=ID` | 許可待ちの人の、いまのプログラム (代表) の中身 (`program`。まだエントリーしていなければ null)。`entry` で、その人の控えの中身 |
 | `POST /api/admin/reviews/:serial/ok` ・ `.../hold` | 対戦を許可する (ほかの参加者とも対戦し、順位表にのる)・対戦の許可を取り消す |

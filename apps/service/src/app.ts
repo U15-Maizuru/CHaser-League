@@ -42,7 +42,7 @@ import { leagueRouter } from './routes-league.js';
 import { runnerRouter } from './routes-runner.js';
 import { ServerLedger } from './server-ledger.js';
 import { SessionSigner } from './session.js';
-import { FileStore } from './store.js';
+import { FileStore, RESTORING_MESSAGE } from './store.js';
 
 export interface RunningService {
   httpServer: http.Server;
@@ -121,6 +121,12 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   app.disable('x-powered-by');
   app.use('/api', helmet({ contentSecurityPolicy: false }));
   app.get('/healthz', (_req, res) => void res.json({ ok: true }));
+  // バックアップから戻したあと、読み直すまでのあいだは、メモリに戻す前の状態が残っているので、API では答えない (途中だった要求の保存は、FileStore が断る)
+  app.use('/api', (_req, res, next) => {
+    if (!store.closedForRestore) return next();
+    res.status(503).setHeader('Retry-After', '5');
+    res.json({ ok: false, error: RESTORING_MESSAGE });
+  });
   app.use('/api/league', leagueRouter({ service, ledger, join, nameRequests, signer, config, now, loginLimit: options.loginLimit ?? 30, joinLimit: options.joinLimit ?? 30 }));
   if (config.runnerToken) app.use('/api/runner', runnerRouter({ service, token: config.runnerToken }));
   let notifier: MobileNotifier | null = null;
@@ -175,6 +181,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
         agent,
         dataDir: config.dataDir,
         now,
+        store,
         ...(options.onRestored ? { onRestored: options.onRestored } : {}),
       }),
     );
@@ -233,6 +240,7 @@ export async function startService(config: ServiceConfig, options: StartOptions 
   // 実行プログラムが止まって試合を返さないとき、次の問い合わせを待たずに期限切れにする
   let lastTidy = -Infinity;
   const leaseTimer = setInterval(() => {
+    if (store.closedForRestore) return; // 戻したデータの読み直しを待っている
     service.expireLease();
     // 増え続けるデータの掃除 (失効した人の完全な削除・古い版の Entry の整理)。1 時間に 1 回
     if (now() - lastTidy >= 3_600_000) {
