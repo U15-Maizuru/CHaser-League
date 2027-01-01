@@ -21,6 +21,7 @@ import type { BotLanguage } from '@league/driver';
 import { loadLedger, saveLedger, type FlagView, type LeagueContact, type Ledger, type NicknameScope, type RankingScope, type WatchSettings } from '@league/invite';
 import type { LeagueSnapshot } from '@league/league';
 import type { MatchRecord, MatchResult } from '@league/referee';
+import { UserError } from './errors.js';
 import type { StoredOrganizers } from './organizers.js';
 
 export interface Submission {
@@ -169,9 +170,31 @@ const ORGANIZER_AUDIT_KEEP_LINES = 10_000;
 
 const SAFE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
+/** 戻したデータを読み直しているあいだ (数秒) に、届いた要求への返事 */
+export const RESTORING_MESSAGE = 'サーバーのデータを復元しています。少し待ってから、もう一度ためしてください';
+
 type Kind = 'submissions' | 'pairs' | 'applications' | 'anchors';
 
 export class FileStore {
+  private closed = false;
+
+  /**
+   * バックアップでファイルを置き換えたので、ここからは書かせない。メモリにあるのは戻す前の状態なので、読み直し (index.ts) までのあいだに
+   * 試合の結果などが届いて保存すると、戻したデータを上書きしてしまう。読み直しでは FileStore も作り直すので、元には戻さない
+   */
+  closeForRestore(): void {
+    this.closed = true;
+  }
+
+  get closedForRestore(): boolean {
+    return this.closed;
+  }
+
+  /** 書く・消す前に、必ず呼ぶ */
+  assertWritable(): void {
+    if (this.closed) throw new UserError(RESTORING_MESSAGE, 503);
+  }
+
   constructor(readonly dir: string) {
     fs.mkdirSync(path.join(dir, 'submissions'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'pairs'), { recursive: true });
@@ -185,6 +208,7 @@ export class FileStore {
   }
 
   private write(file: string, value: unknown): void {
+    this.assertWritable();
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(value), 'utf8');
     fs.renameSync(tmp, file);
@@ -232,6 +256,7 @@ export class FileStore {
   }
 
   deleteSubmission(entryId: string): void {
+    this.assertWritable();
     if (SAFE_ID.test(entryId)) fs.rmSync(this.file('submissions', entryId), { force: true });
   }
 
@@ -304,6 +329,7 @@ export class FileStore {
   }
 
   deleteAnchor(id: string): void {
+    this.assertWritable();
     if (SAFE_ID.test(id)) fs.rmSync(this.file('anchors', id), { force: true });
   }
 
@@ -318,6 +344,7 @@ export class FileStore {
 
   /** before より前に書かれた棋譜を消す。消した数を返す */
   prunePairs(before: number): number {
+    this.assertWritable();
     const dir = path.join(this.dir, 'pairs');
     let removed = 0;
     for (const name of fs.readdirSync(dir)) {
@@ -402,6 +429,7 @@ export class FileStore {
 
   /** スマホからの操作の記録 (1 行 1 件の JSON)。大きくなりすぎたら、新しい側だけ残す */
   appendAudit(line: string): void {
+    this.assertWritable();
     const file = path.join(this.dir, 'mobile-audit.jsonl');
     fs.appendFileSync(file, `${line}\n`, 'utf8');
     if (fs.statSync(file).size > AUDIT_MAX_BYTES) {
@@ -437,6 +465,7 @@ export class FileStore {
 
   /** 主催者の操作の記録 (1 行 1 件の JSON)。主催者ごとに見るので、スマホの記録より多く残す */
   appendOrganizerAudit(line: string): void {
+    this.assertWritable();
     const file = path.join(this.dir, 'organizer-audit.jsonl');
     fs.appendFileSync(file, `${line}\n`, 'utf8');
     if (fs.statSync(file).size > ORGANIZER_AUDIT_MAX_BYTES) {
@@ -461,6 +490,7 @@ export class FileStore {
   }
 
   saveInviteLedger(ledger: Ledger): void {
+    this.assertWritable();
     saveLedger(path.join(this.dir, 'invite-ledger.json'), ledger);
   }
 }

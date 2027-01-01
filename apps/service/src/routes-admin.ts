@@ -20,6 +20,7 @@ import type { ReviewAdmin } from './reviews.js';
 import { registerOperationRoutes } from './routes-admin-operations.js';
 import { registerPeopleRoutes } from './routes-admin-people.js';
 import type { ServerLedger } from './server-ledger.js';
+import type { FileStore } from './store.js';
 import type { AdminStatus } from '@league/invite';
 import { registerOrganizerAdminRoutes, type OrganizerAdminDeps } from './routes-admin-organizers.js';
 
@@ -47,6 +48,8 @@ export interface AdminRouteDeps {
   now: () => number;
   /** 復元でファイルを置き換えたあとに呼ぶ (メモリの状態を捨てて、ファイルを読み直すため)。応答を返したあとに呼ばれる */
   onRestored?: () => void;
+  /** 戻したあと、読み直すまで、書かせないようにするため */
+  store: FileStore;
 }
 
 export function adminRouter(deps: AdminRouteDeps): Router {
@@ -76,10 +79,12 @@ export function adminRouter(deps: AdminRouteDeps): Router {
       const backup = parseBackup(body.backup);
       const summary = summarize(backup);
       if (body.confirm !== true) return void res.json({ ok: true, restored: false, summary });
+      deps.store.assertWritable(); // 管理アプリと常設の PC が、ほとんど同時に戻そうとしたときは、先の 1 つだけ
       fs.writeFileSync(path.join(deps.dataDir, 'pre-restore.json'), JSON.stringify(createBackup(deps.dataDir, deps.now(), { includePairs: true })), 'utf8');
       // latest: いちばん新しいバックアップだと、呼ぶ側が伝えたとき (戻したスマホと主催者を止めない)。伝えなければ、止める
       restoreBackup(deps.dataDir, backup, deps.now(), { latest: body.latest === true });
       service.operations.markBackup(deps.now()); // 戻した中身は、バックアップにあるもの
+      if (deps.onRestored) deps.store.closeForRestore(); // 読み直すまでに届いた試合の結果などで、戻したデータを上書きしないように
       console.log(`[league] 管理アプリの操作で、${new Date(backup.createdAt).toISOString()} のバックアップから復元しました (復元前の状態は pre-restore.json)`);
       res.json({ ok: true, restored: true, summary, restarting: deps.onRestored !== undefined });
       if (deps.onRestored) res.once('finish', () => setTimeout(deps.onRestored!, 200));
